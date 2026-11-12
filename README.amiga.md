@@ -79,6 +79,8 @@ with `DPROF=1` does all of it on a real Amiga.
     gmake gog-data     the player's game files into dist/Doom64
     gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
     gmake autotest T=LevelProf   FS-UAE: the same, profiled
+    gmake autotest T=LevelFlats  FS-UAE: the faster flats against upstream's,
+                                 byte for byte (Doom64Tune=V)
     gmake clean
 
 Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's

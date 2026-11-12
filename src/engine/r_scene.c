@@ -68,6 +68,9 @@ static boolean ProcessWalls(vtxlist_t* vl, int* drawcount) {
 // ProcessFlats
 //
 
+#ifdef DOOM64_AMIGA
+#define ProcessFlats ProcessFlatsUpstream
+#endif
 static boolean ProcessFlats(vtxlist_t* vl, int* drawcount) {
 	int j;
 	fixed_t tx;
@@ -168,6 +171,199 @@ static boolean ProcessFlats(vtxlist_t* vl, int* drawcount) {
 
 	return true;
 }
+
+#ifdef DOOM64_AMIGA
+#undef ProcessFlats
+/* ProcessFlats with everything that is the same for the whole subsector --
+ * the height, the light, the scroll offsets, the flags -- worked out once
+ * before the vertex loop instead of once per vertex (the flats were ~5% of
+ * the A4000D's frame, 2026-11-12). The additions to tu and tv keep
+ * upstream's order: the same bits on the 060, whose float adds round to
+ * single after every step (Emu68 runs them in double). */
+static boolean ProcessFlatsHoisted(vtxlist_t* vl, int* drawcount) {
+	int j, n, count, step, water1, water2, scroll;
+	fixed_t tx, ty;
+	leaf_t* leaf;
+	subsector_t* ss;
+	sector_t* sector;
+	light_t* light;
+	vtx_t* v;
+	rfloat z, su = 0, sv = 0, wf = 0;
+	byte r, g, b, a;
+
+	ss = (subsector_t*)vl->data;
+	sector = ss->sector;
+	n = ss->numleafs;
+	count = *drawcount;
+
+	for (j = 0; j < n - 2; j++) {
+		dglTriangle(count, count + 1 + j, count + 2 + j);
+	}
+
+	leaf = &leafs[ss->leaf];
+	tx = (leaf->vertex->x >> 6) & ~(FRACUNIT - 1);
+	ty = (leaf->vertex->y >> 6) & ~(FRACUNIT - 1);
+
+	if (vl->flags & DLF_CEILING) {
+		leaf = &leafs[ss->leaf + n - 1];
+		step = -1;
+		z = F2D3D(i_interpolateframes.value ? sector->frame_z2[1] : sector->ceilingheight);
+		scroll = (sector->flags & MS_SCROLLCEILING) != 0;
+		light = &lights[sector->colors[LIGHT_CEILING]];
+	}
+	else {
+		step = 1;
+		z = F2D3D(i_interpolateframes.value ? sector->frame_z1[1] : sector->floorheight);
+		scroll = (sector->flags & MS_SCROLLFLOOR) != 0;
+		light = &lights[sector->colors[LIGHT_FLOOR]];
+	}
+	if (scroll) {
+		su = F2D3D(sector->xoffset >> 6);
+		sv = F2D3D(sector->yoffset >> 6);
+	}
+	water1 = (vl->flags & DLF_WATER1) != 0;
+	water2 = (vl->flags & DLF_WATER2) != 0;
+	if (water1 || water2)
+		wf = F2D3D(scrollfrac >> 6);
+	r = light->active_r;
+	g = light->active_g;
+	b = light->active_b;
+	a = water1 ? 0xA0 : 0xff;
+
+	v = &drawVertex[count];
+	for (j = 0; j < n; j++, leaf += step, v++) {
+		fixed_t x = leaf->vertex->x, y = leaf->vertex->y;
+		rfloat tu, tv;
+
+		v->x = F2D3D(x);
+		v->y = F2D3D(y);
+		v->z = z;
+		tu = F2D3D((x >> 6) - tx);
+		tv = -F2D3D((y >> 6) - ty);
+		if (scroll) {
+			tu += su;
+			tv += sv;
+		}
+		if (water1)
+			tv -= wf;
+		if (water2)
+			tu += wf;
+		v->tu = tu;
+		v->tv = tv;
+		v->r = r;
+		v->g = g;
+		v->b = b;
+		v->a = a;
+	}
+
+	*drawcount = count + n;
+
+	return true;
+}
+
+/* Doom64Tune=V: both versions on every subsector, compared byte for byte
+ * (vertices and indices). Each subsector is compared twice: once as the
+ * level has it, once with water layers 1 and 2, scrolling and odd offsets
+ * forced on for the comparison only (restored before upstream's version
+ * draws the frame) -- so the branches no early map has (MAP01, 02, 04, 09:
+ * no scrolling flats, no water) are checked on every subsector too.
+ * The totals come at -quitafter. */
+#define FLATS_VMAX 1024
+static unsigned long flats_calls, flats_bad, flats_skipped, flats_cov[4];
+
+static void FlatsCompare(vtxlist_t* vl, int* drawcount, const char* what) {
+	static vtx_t vbuf[FLATS_VMAX];
+	static unsigned short ibuf[FLATS_VMAX * 3];
+	subsector_t* ss = (subsector_t*)vl->data;
+	int c0 = *drawcount, i0 = Amiga_DglIndexCount(), n, ni, scroll;
+	const unsigned short* idx;
+
+	ProcessFlatsHoisted(vl, drawcount);
+	n = *drawcount - c0;
+	ni = Amiga_DglIndexCount() - i0;
+	*drawcount = c0;
+	Amiga_DglSetIndexCount(i0);
+	if (n > FLATS_VMAX || ni > FLATS_VMAX * 3) {
+		flats_skipped++;
+		return;
+	}
+	idx = Amiga_DglIndices();
+	memcpy(vbuf, &drawVertex[c0], n * sizeof(vtx_t));
+	memcpy(ibuf, &idx[i0], ni * sizeof(unsigned short));
+	ProcessFlatsUpstream(vl, drawcount);
+
+	flats_calls++;
+	if (vl->flags & DLF_CEILING)
+		flats_cov[0]++;
+	scroll = (vl->flags & DLF_CEILING) ? (ss->sector->flags & MS_SCROLLCEILING) : (ss->sector->flags & MS_SCROLLFLOOR);
+	if (scroll)
+		flats_cov[1]++;
+	if (vl->flags & DLF_WATER1)
+		flats_cov[2]++;
+	if (vl->flags & DLF_WATER2)
+		flats_cov[3]++;
+	if (*drawcount - c0 != n || Amiga_DglIndexCount() - i0 != ni ||
+	    memcmp(vbuf, &drawVertex[c0], n * sizeof(vtx_t)) != 0 ||
+	    memcmp(ibuf, &idx[i0], ni * sizeof(unsigned short)) != 0) {
+		if (flats_bad++ < 5) {
+			int k;
+
+			for (k = 0; k < n && memcmp(&vbuf[k], &drawVertex[c0 + k], sizeof(vtx_t)) == 0; k++)
+				;
+			I_Printf("[flats] MISMATCH (%s) subsector %d flags 0x%x: %d/%d vertices, %d/%d indices, first vertex %d\n",
+				 what, (int) (ss - subsectors), vl->flags, n, *drawcount - c0, ni,
+				 Amiga_DglIndexCount() - i0, k);
+		}
+	}
+	*drawcount = c0;
+	Amiga_DglSetIndexCount(i0);
+}
+
+static boolean ProcessFlatsVerify(vtxlist_t* vl, int* drawcount) {
+	subsector_t* ss = (subsector_t*)vl->data;
+	sector_t* sec = ss->sector;
+	int vflags = vl->flags, sflags = sec->flags;
+	fixed_t xo = sec->xoffset, yo = sec->yoffset, sf = scrollfrac;
+
+	vl->flags |= DLF_WATER1 | DLF_WATER2;
+	sec->flags |= MS_SCROLLFLOOR | MS_SCROLLCEILING;
+	sec->xoffset = 0x01234567;
+	sec->yoffset = -0x00765433;
+	scrollfrac = 0x00abcdef;
+	FlatsCompare(vl, drawcount, "forced");
+	vl->flags = vflags;
+	sec->flags = sflags;
+	sec->xoffset = xo;
+	sec->yoffset = yo;
+	scrollfrac = sf;
+
+	FlatsCompare(vl, drawcount, "level");
+	return ProcessFlatsUpstream(vl, drawcount);
+}
+
+void Amiga_FlatsReport(void)
+{
+	if (flats_calls == 0 && flats_skipped == 0)
+		return;
+	I_Printf("[flats] check: %lu comparisons, %lu mismatches, %lu skipped (too big); "
+		 "ceilings %lu, scrolling %lu, water1 %lu, water2 %lu\n", flats_calls, flats_bad,
+		 flats_skipped, flats_cov[0], flats_cov[1], flats_cov[2], flats_cov[3]);
+}
+
+/* Doom64Tune=X uses upstream's version (an A/B in one binary), V checks
+ * the two against each other */
+static boolean ProcessFlats(vtxlist_t* vl, int* drawcount) {
+	static int mode = -1;
+
+	if (mode < 0)
+		mode = Amiga_Tune('X') ? 1 : Amiga_Tune('V') ? 2 : 0;
+	if (mode == 1)
+		return ProcessFlatsUpstream(vl, drawcount);
+	if (mode == 2)
+		return ProcessFlatsVerify(vl, drawcount);
+	return ProcessFlatsHoisted(vl, drawcount);
+}
+#endif
 
 //
 // ProcessSprites

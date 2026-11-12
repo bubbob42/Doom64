@@ -334,6 +334,7 @@ void I_StartTic(void)
 			I_Printf("[input] %lu frames in %lu ms since the level started: %lu.%lu fps\n", n, ms,
 				 n * 1000UL / ms, (n * 10000UL / ms) % 10UL);
 		Amiga_ProfStop();
+		Amiga_FlatsReport();
 		I_Quit();
 	}
 

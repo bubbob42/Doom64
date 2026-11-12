@@ -48,6 +48,25 @@ word statindice = 0;
 static word indicecnt = 0;
 static word drawIndices[MAXINDICES];
 
+#ifdef DOOM64_AMIGA
+/* the index list for r_scene.c's flats check (Doom64Tune=V): it runs both
+ * versions of ProcessFlats on one subsector and compares what each added */
+int Amiga_DglIndexCount(void)
+{
+	return indicecnt;
+}
+
+void Amiga_DglSetIndexCount(int n)
+{
+	indicecnt = (word) n;
+}
+
+const unsigned short *Amiga_DglIndices(void)
+{
+	return drawIndices;
+}
+#endif
+
 //
 // dglLogError
 //

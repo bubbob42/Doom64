@@ -1,0 +1,38 @@
+; LevelFlats -- the flats check (Doom64Tune=V): on every subsector both
+; versions of ProcessFlats run and their vertices and indices are compared
+; byte for byte, twice: as the level has it, and with both water layers,
+; scrolling and odd offsets forced on (these maps have neither scrolling
+; flats nor water). MAP01, MAP02, MAP04 and MAP09, 200 game tics each; the
+; [flats] line per map gives the comparisons, the mismatches and what was
+; exercised (ceilings, scrolling, water layers 1 and 2).
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 2400
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-#? DEV:Test/heartbeat.log
+SetEnv Doom64Tune V
+Echo "=== MAP01 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel f1 1 200 0 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-f1.done
+Search DEV:Test/lvl-f1.log "[flats]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-f1.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== MAP02 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel f2 2 200 0 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-f2.done
+Search DEV:Test/lvl-f2.log "[flats]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-f2.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== MAP04 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel f4 4 200 0 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-f4.done
+Search DEV:Test/lvl-f4.log "[flats]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-f4.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== MAP09 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel f9 9 200 0 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-f9.done
+Search DEV:Test/lvl-f9.log "[flats]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-f9.log "rc=" NONUM >>DEV:Test/auto.log
+UnSetEnv Doom64Tune
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

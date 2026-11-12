@@ -80,6 +80,12 @@ void Amiga_Tour(void);
 
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);
+/* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */
+int Amiga_DglIndexCount(void);
+void Amiga_DglSetIndexCount(int n);
+const unsigned short *Amiga_DglIndices(void);
+/* r_scene.c: the flats check's totals (Doom64Tune=V), printed at -quitafter */
+void Amiga_FlatsReport(void);
 
 /* store an rcolor (R in the low byte, upstream's D_RGBA) as the bytes
  * R, G, B, A -- what glColorPointer(4, GL_UNSIGNED_BYTE) and glColor4ubv
