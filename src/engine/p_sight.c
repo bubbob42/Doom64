@@ -298,6 +298,237 @@ boolean P_CrossBSPNode(int bspnum) {
 	return P_CrossBSPNode(bsp->children[side ^ 1]);
 }
 
+#ifdef DOOM64_AMIGA
+//
+// The sight check with P_DivlineSide inlined: the same code, generated from
+// upstream's functions above. Its calls were a large part of the ~9% the
+// sight checks took on the A4000D (PC profile, 2026-11-12); the results are
+// identical. Doom64Tune=S: upstream's path (A/B in one binary).
+//
+
+static inline __attribute__((always_inline)) int Amiga_DivlineSide(fixed_t x, fixed_t y, divline_t* node) {
+	fixed_t    dx;
+	fixed_t    dy;
+	fixed_t    left;
+	fixed_t    right;
+
+	if (!node->dx) {
+		if (x == node->x) {
+			return 2;
+		}
+
+		if (x <= node->x) {
+			return node->dy > 0;
+		}
+
+		return node->dy < 0;
+	}
+
+	if (!node->dy) {
+		if (x == node->y) {
+			return 2;
+		}
+
+		if (y <= node->y) {
+			return node->dx < 0;
+		}
+
+		return node->dx > 0;
+	}
+
+	dx = (x - node->x);
+	dy = (y - node->y);
+
+	left = F2INT(node->dy) * F2INT(dx);
+	right = F2INT(dy) * F2INT(node->dx);
+
+	if (right < left) {
+		return 0;    // front side
+	}
+
+	if (left == right) {
+		return 2;
+	}
+
+	return 1;        // back side
+}
+
+//
+// P_CrossSubsector
+// Returns true if strace crosses the given subsector successfully.
+//
+
+static boolean Amiga_CrossSubsector(int num) {
+	seg_t* seg;
+	line_t* line;
+	int             s1;
+	int             s2;
+	int             count;
+	subsector_t* sub;
+	sector_t* front;
+	sector_t* back;
+	fixed_t         opentop;
+	fixed_t         openbottom;
+	divline_t       divl;
+	vertex_t* v1;
+	vertex_t* v2;
+	fixed_t         frac;
+	fixed_t         slope;
+
+#ifdef RANGECHECK
+	if (num >= numsubsectors)
+		I_Error("P_CrossSubsector: ss %i with numss = %i",
+			num,
+			numsubsectors);
+#endif
+
+	sub = &subsectors[num];
+
+	// check lines
+	count = sub->numlines;
+	seg = &segs[sub->firstline];
+
+	for (; count; seg++, count--) {
+		line = seg->linedef;
+		if (!line) { //miniseg!
+			continue;
+		}
+
+		// allready checked other side?
+		if (line->validcount == validcount) {
+			continue;
+		}
+
+		line->validcount = validcount;
+
+		v1 = line->v1;
+		v2 = line->v2;
+		s1 = Amiga_DivlineSide(v1->x, v1->y, &strace);
+		s2 = Amiga_DivlineSide(v2->x, v2->y, &strace);
+
+		// line isn't crossed?
+		if (s1 == s2) {
+			continue;
+		}
+
+		divl.x = v1->x;
+		divl.y = v1->y;
+		divl.dx = v2->x - v1->x;
+		divl.dy = v2->y - v1->y;
+		s1 = Amiga_DivlineSide(strace.x, strace.y, &divl);
+		s2 = Amiga_DivlineSide(t2x, t2y, &divl);
+
+		// line isn't crossed?
+		if (s1 == s2) {
+			continue;
+		}
+
+		// stop because it is not two sided anyway
+		// might do this after updating validcount?
+		if (!(line->flags & ML_TWOSIDED)) {
+			return false;
+		}
+
+		// crosses a two sided line
+		front = seg->frontsector;
+		back = seg->backsector;
+
+		// no wall to block sight with?
+		if (front->floorheight == back->floorheight
+			&& front->ceilingheight == back->ceilingheight) {
+			continue;
+		}
+
+		// possible occluder
+		// because of ceiling height differences
+		if (front->ceilingheight < back->ceilingheight) {
+			opentop = front->ceilingheight;
+		}
+		else {
+			opentop = back->ceilingheight;
+		}
+
+		// because of ceiling height differences
+		if (front->floorheight > back->floorheight) {
+			openbottom = front->floorheight;
+		}
+		else {
+			openbottom = back->floorheight;
+		}
+
+		// quick test for totally closed doors
+		if (openbottom >= opentop) {
+			return false;    // stop
+		}
+
+		frac = P_InterceptVector2(&strace, &divl);
+
+		if (front->floorheight != back->floorheight) {
+			slope = FixedDiv(openbottom - sightzstart, frac);
+			if (slope > bottomslope) {
+				bottomslope = slope;
+			}
+		}
+
+		if (front->ceilingheight != back->ceilingheight) {
+			slope = FixedDiv(opentop - sightzstart, frac);
+			if (slope < topslope) {
+				topslope = slope;
+			}
+		}
+
+		if (topslope <= bottomslope) {
+			return false;    // stop
+		}
+	}
+
+	// passed the subsector ok
+	return true;
+}
+
+//
+// P_CrossBSPNode
+// Returns true if strace crosses the given node successfully.
+//
+
+static boolean Amiga_CrossBSPNode(int bspnum) {
+	node_t* bsp;
+	int     side;
+
+	if (bspnum & NF_SUBSECTOR) {
+		if (bspnum == -1) {
+			return Amiga_CrossSubsector(0);
+		}
+		else {
+			return Amiga_CrossSubsector(bspnum & (~NF_SUBSECTOR));
+		}
+	}
+
+	bsp = &nodes[bspnum];
+
+	// decide which side the start point is on
+	side = Amiga_DivlineSide(strace.x, strace.y, (divline_t*)bsp);
+	if (side == 2) {
+		side = 0;    // an "on" should cross both sides
+	}
+
+	// cross the starting side
+	if (!Amiga_CrossBSPNode(bsp->children[side])) {
+		return false;
+	}
+
+	// the partition plane is crossed here
+	if (side == Amiga_DivlineSide(t2x, t2y, (divline_t*)bsp)) {
+		// the line doesn't touch the other side
+		return true;
+	}
+
+	// cross the ending side
+	return Amiga_CrossBSPNode(bsp->children[side ^ 1]);
+}
+
+#endif
+
 //
 // P_CheckSight
 // Returns true if a straight line between t1 and t2 is unobstructed.
@@ -346,6 +577,16 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 	strace.dy = t2->y - t1->y;
 
 	// the head node is the last node output
+#ifdef DOOM64_AMIGA
+	{
+		static int upstream = -1;
+
+		if (upstream < 0)
+			upstream = Amiga_Tune('S');
+		if (!upstream)
+			return Amiga_CrossBSPNode(numnodes - 1);
+	}
+#endif
 	return P_CrossBSPNode(numnodes - 1);
 }
 
