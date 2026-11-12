@@ -85,6 +85,7 @@ static void Shutdown(void)
 	if (shut_done)
 		return;
 	shut_done = 1;
+	Amiga_ProfStop();       /* before the task goes: the sampler reads it */
 	Amiga_AudioShutdown();
 	Amiga_InputShutdown();
 	Amiga_VideoShutdown();

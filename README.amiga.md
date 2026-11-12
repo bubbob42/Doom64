@@ -58,11 +58,27 @@ Test aids: `-quitafter N` quits after N game tics; the variable
 the log and level/frame marks to the serial port (it works with
 multitasking stopped).
 
+Profiling: `Doom64Profile=<file>` samples the game task's program counter
+every 5 ms from the first frame of a level until `-quitafter` ends the run
+(RadeonGL's PC sampler, `../RadeonGL/glsmoke/pcprof.c`);
+`Doom64ProfileLongs=n` (64..512) keeps more of the stack per sample, so
+library time can be traced back to the game function that called it. On
+the host:
+
+    python3 tools/prof_report.py <file> <the Doom64 that ran> \
+        --progsyms <its build/Doom64.syms> [--libfuncs <minigl function list>]
+
+shows the split (game, library, outside, waiting), the hot functions, the
+library time by calling game function, and inclusive times. The sampler
+costs a few percent, so time a run without it. `tools/hw/doom64_run.py`
+with `DPROF=1` does all of it on a real Amiga.
+
 ## Building
 
     gmake              dist/Doom64/Doom64
     gmake gog-data     the player's game files into dist/Doom64
     gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
+    gmake autotest T=LevelProf   FS-UAE: the same, profiled
     gmake clean
 
 Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's

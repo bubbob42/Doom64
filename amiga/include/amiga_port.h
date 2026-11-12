@@ -70,6 +70,9 @@ extern int amiga_mirror_wrap;
 
 /* "$key" -> the player's own string from Doom64.kpf (amiga/kpf_amiga.c) */
 const char *Amiga_Localize(const char *s);
+/* prof_amiga.c: the PC sampler (Doom64Profile=<file>) */
+void Amiga_ProfStart(void);
+void Amiga_ProfStop(void);
 
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);

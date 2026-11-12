@@ -61,17 +61,25 @@ AMIGA_SRC   := $(wildcard amiga/*.c)
 AMIGA_ASM   := amiga/snd_int68k_gas.s
 
 SRCS     := $(ENGINE_SRC) $(AMIGA_SRC)
-OBJS     := $(addprefix build/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o))
+# RadeonGL's PC sampler (Doom64Profile=<file>, amiga/prof_amiga.c)
+PCPROF_O := build/rgl/pcprof.o
+OBJS     := $(addprefix build/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o)) $(PCPROF_O)
 DEPS     := $(OBJS:.o=.d)
 
 OUT      := dist/$(PROJECT_NAME)
 EXE      := $(OUT)/$(PROJECT_NAME)
 
 .PHONY: all clean gog-data
-all: $(EXE)
+all: $(EXE) dist/Test/FileSplit
 
 # i_main.c's main() runs on main_amiga.c's own stack
 build/src/engine/i_main.o: CFLAGS += -Dmain=doom64_main
+
+$(PCPROF_O): $(RGL_DIR)/glsmoke/pcprof.c $(RGL_DIR)/glsmoke/pcprof.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -O2 -Wall -Wno-pointer-sign -c -o $@ $<
+
+build/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
 
 build/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -84,11 +92,17 @@ build/%.o: %.s
 $(EXE): $(OBJS)
 	@mkdir -p $(OUT)
 	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) -Wl,-Map=build/$(PROJECT_NAME).map
+	$(PYTHON) -I tools/fullsyms.py $@ build/$(PROJECT_NAME).map build/$(PROJECT_NAME).syms
 	@if [ -f "$(RGL_DIR)/tools/check_fpu060.py" ]; then \
 	    GCC_OBJDUMP=$(OBJDUMP) $(PYTHON) -I $(RGL_DIR)/tools/check_fpu060.py $@; fi
 
+# test aid for the hardware runner: big files fetched in parts
+dist/Test/FileSplit: test/amiga/filesplit.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -o $@ $<
+
 clean:
-	rm -rf build $(EXE)
+	rm -rf build $(EXE) dist/Test/FileSplit
 
 -include $(DEPS)
 

@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""prof_report.py <samples.prof> <program> [--progsyms FILE] [--libfuncs FILE] [--top N]
+
+Where Doom 64 spends a played level's time, from a PC-sample file written
+with Doom64Profile=<file> (amiga/prof_amiga.c, RadeonGL's pcprof sampler;
+tools/hw/doom64_run.py DPROF=1 fetches it to build/hw/<tag>.prof).
+
+  program     the UNSTRIPPED binary that ran (dist/Doom64/Doom64 of the same
+              build: a rebuild shifts every address); its symbols come from
+              m68k-amigaos-nm -- globals only: a static function's samples
+              go to the global in front of it, so give
+  --progsyms  the full function list of that build (tools/fullsyms.py; the
+              Makefile writes build/Doom64.syms, the runner keeps a copy as
+              build/hw/<tag>.syms)
+  --libfuncs  a function list of the minigl.library that ran ("offset name"
+              per line, offsets from the start of its code hunk; RadeonGL
+              build/map-0.11/minigl-0.11-functions.txt is the released 0.11
+              with statics). Without it -- PiStorm3D, or a RadeonGL build
+              without a list -- library samples are shown as 1 KB pages
+              relative to the glTexCoord2f hook ("lib?+0x1400").
+
+Four tables: the split (program / library / outside / waiting), the hot
+functions, the program functions whose calls the library time belongs to
+(the first program address on the stack after the PC: the caller of the GL
+call, or of the OS call for "outside"), and the program functions by
+inclusive time (each function counted once per sample if any of its
+addresses is on the stack -- stale stack words make this an upper bound).
+
+File: 'PROF', anchor_lib (the library's glTexCoord2f hook), anchor_prog
+(the program's main), count, then per sample the task state and N
+longwords at its saved stack pointer. The PC is the slot (nearly) always
+inside known code with the most distinct values; on the 060 the FPU's
+FPIAR sits in front of it and also points into code (RadeonGL memory).
+"""
+import argparse
+import bisect
+import collections
+import os
+import struct
+import subprocess
+
+NM = os.environ.get('GCC_NM', os.path.expanduser('~/amiga-arm/bin/m68k-amigaos-nm'))
+TS_WAIT = 4
+LIB_WINDOW = 0x200000       # without a function list: "near the hook" = the library
+
+
+def prog_symbols(path):
+    out = subprocess.run([NM, '-n', path], capture_output=True, text=True).stdout
+    syms = []
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) == 3 and p[1] in 'tT':
+            syms.append((int(p[0], 16), p[2]))
+    syms.sort()
+    return syms
+
+
+def lib_symbols(path):
+    syms = []
+    for line in open(path):
+        if line.startswith('#') or not line.strip():
+            continue
+        off, name = line.split()[:2]
+        syms.append((int(off, 16), name))
+    syms.sort()
+    return syms
+
+
+class Syms:
+    def __init__(self, syms):
+        self.syms = syms
+        self.keys = [s[0] for s in syms]
+
+    def name(self, off):
+        i = bisect.bisect_right(self.keys, off) - 1
+        return self.syms[i][1] if i >= 0 else '?'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('samples')
+    ap.add_argument('prog')
+    ap.add_argument('--progsyms')
+    ap.add_argument('--libfuncs')
+    ap.add_argument('--libsize', type=lambda x: int(x, 0), default=0x29130,
+                    help='code size of the library (with --libfuncs; default 0.11)')
+    ap.add_argument('--slot', type=int, help='the PC slot, when the guess is wrong')
+    ap.add_argument('--top', type=int, default=40)
+    a = ap.parse_args()
+
+    data = open(a.samples, 'rb').read()
+    magic, hook, mainaddr, n = struct.unpack('>4I', data[:16])
+    assert magic == 0x50524f46, 'not a profile file'
+    assert n > 0, 'no samples'
+    rec = (len(data) - 16) // (4 * n)
+    samples = [struct.unpack('>%dI' % rec, data[16 + i * rec * 4:16 + (i + 1) * rec * 4])
+               for i in range(n)]
+
+    psyms = lib_symbols(a.progsyms) if a.progsyms else prog_symbols(a.prog)
+    poff = dict((nm, o) for o, nm in psyms)
+    if '_main' not in poff:
+        raise SystemExit('%s has no _main symbol (stripped?)' % a.prog)
+    pbase = mainaddr - poff['_main']
+    psize = psyms[-1][0] + 0x100
+    pnames = Syms(psyms)
+
+    lnames = None
+    if a.libfuncs:
+        lsyms = lib_symbols(a.libfuncs)
+        hooks = [nm for o, nm in lsyms if nm.endswith('Hook_GLTexCoord2f')]
+        if not hooks:
+            raise SystemExit('%s has no ..Hook_GLTexCoord2f: not a RadeonGL list?' % a.libfuncs)
+        lbase = hook - dict((nm, o) for o, nm in lsyms)[hooks[0]]
+        lnames = Syms(lsyms)
+
+    def in_prog(pc):
+        return pbase <= pc < pbase + psize
+
+    def where(pc):
+        if pc & 1:
+            return None
+        if in_prog(pc):
+            return 'prog', pnames.name(pc - pbase)
+        if lnames is not None:
+            if lbase <= pc < lbase + a.libsize:
+                return 'lib', lnames.name(pc - lbase)
+        elif abs(pc - hook) < LIB_WINDOW:
+            d = (pc - hook) & ~0x3ff
+            return 'lib', 'lib?%s0x%x' % ('+' if d >= 0 else '-', abs(d))
+        return None
+
+    running = [s for s in samples if s[0] != TS_WAIT]
+    waiting = len(samples) - len(running)
+    if not running:
+        raise SystemExit('%d samples, all with the task waiting' % len(samples))
+
+    slot = a.slot
+    if slot is None:
+        best = None
+        for k in range(1, rec):
+            vals = [s[k] for s in running]
+            known = sum(1 for v in vals if where(v))
+            distinct = len(set(vals))
+            if known >= 0.6 * len(vals) and (best is None or distinct > best[1]):
+                best = (k, distinct, known)
+        if best is None:
+            raise SystemExit('no slot holds code addresses in 60% of the samples: try --slot')
+        slot = best[0]
+
+    flat = collections.Counter()
+    side = collections.Counter()
+    caller = collections.Counter()
+    incl = collections.Counter()
+    for s in running:
+        w = where(s[slot])
+        if w is None:
+            w = ('other', 'outside (OS, ROM, other code)')
+        flat[w] += 1
+        side[w[0]] += 1
+        if w[0] != 'prog':
+            for v in s[slot + 1:]:
+                if not (v & 1) and in_prog(v):
+                    caller[(w[0], pnames.name(v - pbase))] += 1
+                    break
+            else:
+                caller[(w[0], '(no program address on the stack)')] += 1
+        seen = set()
+        if w[0] == 'prog':
+            seen.add(w[1])
+        for v in s[slot + 1:]:
+            if not (v & 1) and in_prog(v):
+                seen.add(pnames.name(v - pbase))
+        for f in seen:
+            incl[f] += 1
+
+    tot = len(running)
+    alln = len(samples)
+    print('%d samples (5 ms), %d longwords each, PC slot %d' % (alln, rec - 1, slot))
+    print('task waiting %.1f%% of all samples (vsync, Delay, the card)' % (100.0 * waiting / alln))
+    print('of the running samples: program %.1f%%, library %.1f%%, outside %.1f%%'
+          % (100.0 * side['prog'] / tot, 100.0 * side['lib'] / tot, 100.0 * side['other'] / tot))
+    print()
+    print('hot functions (share of running samples):')
+    for (kind, name), c in flat.most_common(a.top):
+        print('  %5.1f%% %6d  %-5s %s' % (100.0 * c / tot, c, kind, name))
+    print()
+    print('library and outside time by the program function that called it:')
+    for (kind, name), c in caller.most_common(a.top // 2):
+        print('  %5.1f%% %6d  %-5s %s' % (100.0 * c / tot, c, kind, name))
+    print()
+    print('program functions, inclusive (on the stack; an upper bound):')
+    for name, c in incl.most_common(a.top // 2):
+        print('  %5.1f%% %6d  %s' % (100.0 * c / tot, c, name))
+
+
+if __name__ == '__main__':
+    main()

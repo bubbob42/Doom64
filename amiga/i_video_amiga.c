@@ -10,7 +10,8 @@
  * 320 x 240; the cvars follow, so the engine's viewport matches.
  *
  * Test aid: the variable Doom64Shot=N reads frame N back before it is shown
- * and writes PROGDIR:Doom64Shot-N.ppm (MiniGL's mglWriteShotPPM), so no
+ * and writes Doom64Shot-N.ppm (MiniGL's mglWriteShotPPM) into PROGDIR:, or
+ * into the drawer Doom64ShotDir names (the hardware runner: RAM:), so no
  * screenshot from outside is needed while GL draws (memory
  * glquake-harness-traps: outside grabs during GL drawing hung the A4000D).
  *
@@ -85,6 +86,7 @@ static void ProbeMirror(void)
 }
 static struct Window *in_win;
 static long shot_frame = -2;
+static char shot_dir[128] = "PROGDIR:";
 static unsigned long swaps;
 
 int Amiga_VideoOpen(void)
@@ -100,16 +102,21 @@ struct Window *Amiga_VideoWindow(void)
 /* called by I_FinishUpdate (i_input_amiga.c) before the swap */
 void Amiga_VideoBeforeSwap(void)
 {
-	char buf[16], name[48];
+	char buf[16], name[160];
 
 	if (shot_frame == -2) {
 		shot_frame = -1;
 		if (GetVar((CONST_STRPTR) "Doom64Shot", (STRPTR) buf, sizeof(buf), 0) > 0)
 			shot_frame = atol(buf);
+		if (GetVar((CONST_STRPTR) "Doom64ShotDir", (STRPTR) name, sizeof(shot_dir) - 1, 0) > 0) {
+			strcpy(shot_dir, name);
+			if (shot_dir[strlen(shot_dir) - 1] != ':' && shot_dir[strlen(shot_dir) - 1] != '/')
+				strcat(shot_dir, "/");
+		}
 	}
 	swaps++;
 	if (shot_frame > 0 && swaps == (unsigned long) shot_frame) {
-		sprintf(name, "PROGDIR:Doom64Shot-%ld.ppm", shot_frame);
+		snprintf(name, sizeof(name), "%sDoom64Shot-%ld.ppm", shot_dir, shot_frame);
 		mglWriteShotPPM(name);
 		I_Printf("[video] frame %ld written to %s\n", shot_frame, name);
 	}

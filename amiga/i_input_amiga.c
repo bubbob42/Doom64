@@ -331,6 +331,7 @@ void I_StartTic(void)
 		if (ms > 0)
 			I_Printf("[input] %lu frames in %lu ms since the level started: %lu.%lu fps\n", n, ms,
 				 n * 1000UL / ms, (n * 10000UL / ms) % 10UL);
+		Amiga_ProfStop();
 		I_Quit();
 	}
 
@@ -358,6 +359,7 @@ void I_FinishUpdate(void)
 	if (level_ms == 0 && gamestate == GS_LEVEL && gametic > 0) {
 		level_frames = frames_shown;
 		level_ms = Amiga_Ticks();
+		Amiga_ProfStart();      /* Doom64Profile: the level's frames only */
 	}
 	if ((frames_shown % 30) == 1)
 		Amiga_Trace("[trace] frame %lu, gametic %d, %lu ms\n", frames_shown, gametic, Amiga_Ticks());

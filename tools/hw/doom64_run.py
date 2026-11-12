@@ -6,21 +6,31 @@ untouched for some game tics (-quitafter), then quit.
              is 192.168.2.132 -- only when the user frees it)
   DMAP=n     the map (default 1)
   DTICS=n    game tics before quitting (default 600 = 20 s of game time)
-  DSHOT=N    Doom64 writes frame N to Work:Doom64/Doom64Shot-N.ppm (its own
+  DSHOT=N    Doom64 writes frame N to Doom64Shot-N.ppm (its own
              read-back through mglWriteShotPPM; no AmiAgent screenshot while
              GL draws -- those coincided with hangs on the A4000D)
   DSOUND=1   with sound (default -nosound)
+  DPROF=1    a PC profile of the level (Doom64Profile) -> build/hw/<tag>.prof;
+             read it with tools/prof_report.py (the sampler costs a few
+             percent: time profiled runs separately); DPROFLONGS=n (64..512)
+             keeps more of the stack per sample
   DTRACE=1   the serial trace (Doom64Trace)
   DLIMIT=s   how long to wait for the end (default 600)
   DUPLOAD=0  skip copying the program; the data files go up only when missing
              or of another size
 
-Files go to Work:Doom64 only. The game data (DOOM64.WAD) comes from dist/,
-where `gmake gog-data` put the player's own GOG copy; DOOM64.WAD goes up in
+The program and data go to Work:Doom64; everything the run writes (log,
+library log, profile, shot) goes to RAM:Doom64Log while Doom64 runs and is
+copied to Work:Doom64 after it, before the done file. The game data
+(DOOM64.WAD) comes from dist/, where `gmake gog-data` put the player's own
+GOG copy; DOOM64.WAD goes up in
 4 MB pieces joined on the Amiga (a single 15 MB AmiAgent put dies with a
 broken pipe). Before a run NewMode/Blanker/DPMSManager get CTRL-C (CxBreak);
 the run refuses to start while a blank screen is up or a GL program runs.
-The program's text goes to Work:Doom64/<tag>.out, fetched to build/hw/.
+The program's text ends up in Work:Doom64/<tag>.out, fetched to build/hw/;
+RadeonGL's own log (RadeonGLLog, the library's statistics) in <tag>-lib.log
+beside it (PiStorm3D ignores the variable). Files over 64 KB come back in
+64 KB parts (dist/Test/FileSplit on the Amiga, pauses between the parts).
 
 Uses RadeonGL's AmiAgent helper (docs/hw/a4000d/a4k.py; the token comes from
 ~/.claude.json and is never printed).
@@ -37,6 +47,7 @@ from a4k import connect, token  # noqa: E402
 import amiga  # noqa: E402  (a4k put its folder on the path)
 
 DEST = 'Work:Doom64'
+LOG = 'RAM:Doom64Log'       # the run's output while it runs; copied to DEST after
 OUT = os.path.join(ROOT, 'build', 'hw')
 DIST = os.path.join(ROOT, 'dist', 'Doom64')
 PIECE = 4 * 1024 * 1024
@@ -44,6 +55,24 @@ PIECE = 4 * 1024 * 1024
 
 def connect_slow():
     return amiga.Amiga(os.environ['A4K_HOST'], 7846, token=token(), timeout=180.0)
+
+
+def fetch_big(a, path):
+    """A file of the Amiga's in 64 KB parts with pauses (GLTron's runner: one
+    long read_file coincided with the A4000D's network dropping)."""
+    tool = os.path.join(ROOT, 'dist', 'Test', 'FileSplit')
+    a.write_file(DEST + '/FileSplit', open(tool, 'rb').read())
+    a.exec_command('Protect %s/FileSplit +rwed' % DEST, timeout=20)
+    rc, out = a.exec_command('%s/FileSplit "%s" 65536' % (DEST, path), timeout=60)
+    if rc != 0:
+        raise RuntimeError('FileSplit: %s' % out.strip())
+    n = int(out.strip().splitlines()[-1])
+    data = b''
+    for i in range(n):
+        data += a.read_file('%s.p%02d' % (path, i))
+        time.sleep(2)
+    a.exec_command('Delete >NIL: "%s.p#?"' % path, timeout=30)
+    return data
 
 
 def amiga_size(a, path):
@@ -75,13 +104,18 @@ def put_big(a, name):
     print('%s joined (%d bytes)' % (name, got))
 
 
+def still_running(cx):
+    """the names CxBreak reports as 'sent CTRL-C, STILL RUNNING'"""
+    return [l.split(':')[0].strip() for l in cx.splitlines() if 'STILL RUNNING' in l]
+
+
 def quit_blankers(a):
     host = os.environ['A4K_HOST']
-    cmd = 'Work:RadeonGL/CxBreak' if host == '192.168.2.132' else \
+    cmd = 'Work:RadeonGL/CxBreak NewMode Blanker DPMSManager' if host == '192.168.2.132' else \
         'Work:Testing/C/CxBreak NewMode Blanker DPMSManager'
     cx = a.exec_command(cmd, timeout=30)[1]
     print('CxBreak:', ' | '.join(l.strip() for l in cx.splitlines() if l.strip()))
-    if 'STILL RUNNING' in cx:
+    if [n for n in still_running(cx) if n != 'NewMode']:
         # a blanking blanker ignores CTRL-C until it wakes: a small mouse move
         # (GLTron's runner does the same), then once more
         a.input_move_rel(5, 0)
@@ -90,8 +124,16 @@ def quit_blankers(a):
         time.sleep(1.5)
         cx = a.exec_command(cmd, timeout=30)[1]
         print('CxBreak again:', ' | '.join(l.strip() for l in cx.splitlines() if l.strip()))
+    still = still_running(cx)
+    # NewMode (screen promoter) can hold a program's OpenScreen (the PiStorm,
+    # 2026-11-11). On the A4000D it ignores CTRL-C (MEASURED 2026-11-12) and
+    # every RadeonGL/GLTron/Herald run there went fine beside it: a warning,
+    # and a hang gets a screenshot first. Blankers stay fatal.
+    if 'NewMode' in still:
+        print('WARNING: NewMode keeps running (ignores CTRL-C); a hang -> screenshot first')
     titles = [s['title'] for s in a.screens()]
-    if 'STILL RUNNING' in cx or any('dpms' in t.lower() or 'blank' in t.lower() for t in titles):
+    if [n for n in still if n != 'NewMode'] or \
+            any('dpms' in t.lower() or 'blank' in t.lower() for t in titles):
         raise SystemExit('NOT STARTED: a blanker is still running or its screen is up %r' % titles)
 
 
@@ -118,22 +160,36 @@ def main():
     put_big(a, 'Doom64.kpf')     # map names and story texts ($keys)
 
     shot = os.environ.get('DSHOT', '')
+    prof = os.environ.get('DPROF')
     sound = '' if os.environ.get('DSOUND') else '-nosound '
-    lines = ['FailAt 1000', 'Avail >NIL: FLUSH', 'CD %s' % DEST,
-             'Version LIBS:minigl.library FULL >%s/%s.out' % (DEST, tag)]
+    # everything the run writes goes to RAM: while Doom64 runs and is copied
+    # to Work: after it (standing rule: a crash must not leave a disk to
+    # validate, and no disk writes during the measured frames)
+    lines = ['FailAt 1000', 'Avail >NIL: FLUSH',
+             'Delete >NIL: %s ALL QUIET FORCE' % LOG, 'MakeDir %s' % LOG, 'CD %s' % DEST,
+             'Version LIBS:minigl.library FULL >%s/%s.out' % (LOG, tag),
+             'SetEnv RadeonGLLog %s/%s-lib.log' % (LOG, tag)]
+    if prof:
+        lines.append('SetEnv Doom64Profile %s/%s.prof' % (LOG, tag))
+        if os.environ.get('DPROFLONGS'):
+            lines.append('SetEnv Doom64ProfileLongs %s' % os.environ['DPROFLONGS'])
     if shot:
-        lines.append('SetEnv Doom64Shot %s' % shot)
+        lines += ['SetEnv Doom64Shot %s' % shot, 'SetEnv Doom64ShotDir %s' % LOG]
         a.exec_command('Delete >NIL: %s/Doom64Shot-#?.ppm' % DEST, timeout=20)
     if os.environ.get('DTRACE'):
         lines.append('SetEnv Doom64Trace 1')
     lines += ['%s/Doom64 -warp %s -skill 3 -quitafter %s %s%s >>%s/%s.out' %
               (DEST, os.environ.get('DMAP', '1'), os.environ.get('DTICS', '600'), sound, args,
-               DEST, tag),
-              'Echo "Doom64 rc=$RC" >>%s/%s.out' % (DEST, tag),
-              'UnSetEnv Doom64Shot', 'UnSetEnv Doom64Trace',
+               LOG, tag),
+              'Echo "Doom64 rc=$RC" >>%s/%s.out' % (LOG, tag),
+              'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
+              'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
+              'Copy %s/#? TO %s QUIET' % (LOG, DEST),
+              'Delete >NIL: %s ALL QUIET FORCE' % LOG,
               'Echo >%s/done done' % DEST]
     a.write_file(DEST + '/run', ('\n'.join(lines) + '\n').encode('latin-1'))
-    a.exec_command('Delete >NIL: %s/done %s/%s.out' % (DEST, DEST, tag), timeout=20)
+    a.exec_command('Delete >NIL: %s/done %s/%s.out %s/%s-lib.log %s/%s.prof' %
+                   (DEST, DEST, tag, DEST, tag, DEST, tag), timeout=20)
 
     quit_blankers(a)
     a.exec_command('Run >NIL: Execute %s/run' % DEST, timeout=30)
@@ -148,17 +204,55 @@ def main():
         except Exception:
             time.sleep(3)
     print('done' if done else 'NOT DONE after %.0f s' % limit, '%.0f s' % (time.time() - t0))
+    if not done:
+        # standing rule: a run that overstays gets a screenshot first (a
+        # commodity's requester looks exactly like a GL hang)
+        try:
+            g = connect_slow().screenshot(x=0, y=0, w=640, h=480)
+            path = os.path.join(OUT, tag + '-hang.ppm')
+            with open(path, 'wb') as f:
+                f.write(b'P6\n%d %d\n255\n' % (g.width, g.height))
+                f.write(g.pixels if g.palette is None else
+                        bytes(c for p in g.pixels for c in g.palette[p]))
+            print('hang screenshot', path)
+        except Exception as e:
+            print('no screenshot', e)
     try:
-        data = a.read_file('%s/%s.out' % (DEST, tag))
+        # not done: the log is still in RAM: (the copy comes after the program)
+        data = a.read_file('%s/%s.out' % (DEST if done else LOG, tag))
         open(os.path.join(OUT, tag + '.out'), 'wb').write(data)
         print('=== %s.out' % tag)
         print(data.decode('latin-1').replace('\r', '\n'))
     except Exception as e:
         print('no output', e)
+    try:
+        data = connect_slow().read_file('%s/%s-lib.log' % (DEST, tag))
+        open(os.path.join(OUT, tag + '-lib.log'), 'wb').write(data)
+        print('=== %s-lib.log (%d bytes)' % (tag, len(data)))
+        print(data.decode('latin-1').replace('\r', '\n')[-3000:])
+    except Exception:
+        pass
+    if prof and done:
+        try:
+            data = fetch_big(connect_slow(), '%s/%s.prof' % (DEST, tag))
+            path = os.path.join(OUT, tag + '.prof')
+            open(path, 'wb').write(data)
+            # the profile is only readable with the binary that ran
+            exe = os.path.join(OUT, tag + '.Doom64')
+            if os.environ.get('DUPLOAD', '1') == '0':
+                print('  DUPLOAD=0: the saved binary is dist\'s -- check it is the one that ran')
+            open(exe, 'wb').write(open(os.path.join(DIST, 'Doom64'), 'rb').read())
+            syms = os.path.join(OUT, tag + '.syms')
+            open(syms, 'wb').write(open(os.path.join(ROOT, 'build', 'Doom64.syms'), 'rb').read())
+            print('profile', path, len(data))
+            print('  python3 tools/prof_report.py %s %s --progsyms %s [--libfuncs ...]' %
+                  (path, exe, syms))
+        except Exception as e:
+            print('no profile', e)
     if shot and done:
         name = 'Doom64Shot-%s.ppm' % shot
         try:
-            data = connect_slow().read_file(DEST + '/' + name)
+            data = fetch_big(connect_slow(), DEST + '/' + name)
             path = os.path.join(OUT, '%s-%s' % (tag, name))
             open(path, 'wb').write(data)
             print('shot', path, len(data))

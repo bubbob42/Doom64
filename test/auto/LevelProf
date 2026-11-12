@@ -1,0 +1,21 @@
+; LevelProf -- the PC sampler end to end: MAP01, 300 game tics untouched,
+; with Doom64Profile set (amiga/prof_amiga.c). Checks that the sampler
+; starts at the first level frame, stops at -quitafter and writes
+; DEV:Test/lvl-prof.prof for tools/prof_report.py. RadeonGL 0.11 null card
+; (packet checker on), 640 x 480 screen, no sound, no frame dump.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-#? DEV:Test/heartbeat.log
+Echo "=== MAP01, 300 tics, profiled ===" >>DEV:Test/auto.log
+SetEnv Doom64Profile DEV:Test/lvl-prof.prof
+Run >NIL: Execute DEV:Test/RunLevel prof 1 300 999999 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-prof.done
+UnSetEnv Doom64Profile
+Type DEV:Test/lvl-prof.log >>DEV:Test/auto.log
+List DEV:Test/lvl-prof.prof >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
