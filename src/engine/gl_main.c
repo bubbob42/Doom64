@@ -351,6 +351,10 @@ void GL_SetDefaultCombiner(void) {
 
     GL_CheckFillMode();
 
+#ifdef DOOM64_AMIGA
+    GL_SetTextureUnit(0, true);     /* without multitexture: unit 0 again */
+#endif
+
     if(r_texturecombiner.value > 0) {
         dglTexCombModulate(GL_TEXTURE0_ARB, GL_PRIMARY_COLOR);
     }

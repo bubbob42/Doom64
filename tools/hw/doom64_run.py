@@ -15,6 +15,7 @@ untouched for some game tics (-quitafter), then quit.
              percent: time profiled runs separately); DPROFLONGS=n (64..512)
              keeps more of the stack per sample
   DTRACE=1   the serial trace (Doom64Trace)
+  DTUNE=xy   test switches for the run (Doom64Tune, see amiga/sys_amiga.c users)
   DLIMIT=s   how long to wait for the end (default 600)
   DUPLOAD=0  skip copying the program; the data files go up only when missing
              or of another size
@@ -178,12 +179,15 @@ def main():
         a.exec_command('Delete >NIL: %s/Doom64Shot-#?.ppm' % DEST, timeout=20)
     if os.environ.get('DTRACE'):
         lines.append('SetEnv Doom64Trace 1')
+    if os.environ.get('DTUNE'):
+        lines.append('SetEnv Doom64Tune %s' % os.environ['DTUNE'])
     lines += ['%s/Doom64 -warp %s -skill 3 -quitafter %s %s%s >>%s/%s.out' %
               (DEST, os.environ.get('DMAP', '1'), os.environ.get('DTICS', '600'), sound, args,
                LOG, tag),
               'Echo "Doom64 rc=$RC" >>%s/%s.out' % (LOG, tag),
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
               'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
+              'UnSetEnv Doom64Tune',
               'Copy %s/#? TO %s QUIET' % (LOG, DEST),
               'Delete >NIL: %s ALL QUIET FORCE' % LOG,
               'Echo >%s/done done' % DEST]

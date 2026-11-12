@@ -45,4 +45,9 @@ typedef struct {
     byte        buttons2;
 } ticcmd_t;
 
+#ifdef DOOM64_AMIGA
+/* i_input_amiga.c: -autopilot, a fixed walk by game tic (test runs) */
+void Amiga_Autopilot(ticcmd_t *cmd);
+#endif
+
 #endif

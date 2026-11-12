@@ -65,6 +65,29 @@ static unsigned long BE32(const byte *p)
 	       ((unsigned long) p[2] << 8) | (unsigned long) p[3];
 }
 
+/* The remaster's tone curve: a picture of its MAP01 start (the user,
+ * 2026-11-12) is (texture x light x 4)^0.85, 255-normalised -- the darks
+ * lifted, as a display gamma. (t x l)^g = t^g x l^g, so the curve goes on
+ * the texture colours here and on the light colours (r_lights.c), which
+ * minigl.library can do without any shader. Doom64Tune=C turns it off. */
+byte Amiga_ToneCurve(int c)
+{
+	static byte table[256];
+	static int state;   /* 0 unset, 1 on, 2 off */
+	int i;
+
+	if (state == 0) {
+		state = Amiga_Tune('C') ? 2 : 1;
+		for (i = 0; i < 256; i++)
+			table[i] = (byte) (255.0 * pow(i / 255.0, 0.85) + 0.5);
+	}
+	if (c < 0)
+		c = 0;
+	if (c > 255)
+		c = 255;
+	return state == 1 ? table[c] : (byte) c;
+}
+
 static byte GammaByte(int c)
 {
 	float v = (float) pow((float) c, (1.0f + (0.01f * i_gamma.value)));
@@ -346,9 +369,9 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				a = Sample(src, x * 4 + 3, depth);
 				break;
 			}
-			dst[0] = (byte) r;
-			dst[1] = (byte) g;
-			dst[2] = (byte) b;
+			dst[0] = Amiga_ToneCurve(r);
+			dst[1] = Amiga_ToneCurve(g);
+			dst[2] = Amiga_ToneCurve(b);
 			if (outch == 4)
 				dst[3] = (byte) a;
 		}

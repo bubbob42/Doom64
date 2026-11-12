@@ -214,6 +214,16 @@ void R_SetLightFactor(float lightfactor) {
 	float f;
 
 	f = lightfactor / 100.0f;
+#ifdef DOOM64_AMIGA
+	/* The remaster lights the world at TWICE what EX+'s default gives:
+	 * measured against a picture of the remaster's MAP01 start (the user,
+	 * 2026-11-12): floor = texture x raw light x 4.1, upper wall x ~4, where
+	 * i_brightness 100 gives x 2. EX+ would need a texture-unit colour scale
+	 * (GL_RGB_SCALE, r_colorscale) that minigl.library does not have, so the
+	 * factor goes into the light colours (HSV value, clamped at 255). The
+	 * menu's brightness keeps its meaning: 100 = the remaster's look. */
+	f *= 2.0f;
+#endif
 
 	for (l = 0; l < numlights; l++) {
 		light = &lights[l];
@@ -245,6 +255,12 @@ void R_SetLightFactor(float lightfactor) {
 			light->base_r = light->base_g = light->base_b = MIN((int)((float)l * f), 255);
 		}
 
+#ifdef DOOM64_AMIGA
+		/* the tone curve's light half (i_png_amiga.c has the texture half) */
+		light->base_r = Amiga_ToneCurve(light->base_r);
+		light->base_g = Amiga_ToneCurve(light->base_g);
+		light->base_b = Amiga_ToneCurve(light->base_b);
+#endif
 		light->active_r = light->base_r;
 		light->active_g = light->base_g;
 		light->active_b = light->base_b;

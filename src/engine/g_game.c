@@ -892,6 +892,10 @@ void G_BuildTiccmd(ticcmd_t* cmd) {
 	cmd->forwardmove += forward;
 	cmd->sidemove += side;
 
+#ifdef DOOM64_AMIGA
+	Amiga_Autopilot(cmd);   /* -autopilot: a fixed walk for test runs */
+#endif
+
 	// special buttons
 	if (sendpause) {
 		sendpause = false;

@@ -21,10 +21,13 @@ tools/hw/doom64_run.py DPROF=1 fetches it to build/hw/<tag>.prof).
 
 Four tables: the split (program / library / outside / waiting), the hot
 functions, the program functions whose calls the library time belongs to
-(the first program address on the stack after the PC: the caller of the GL
-call, or of the OS call for "outside"), and the program functions by
-inclusive time (each function counted once per sample if any of its
+(the first return address into the program on the stack after the PC: the
+caller of the GL call, or of the OS call for "outside"; a stack word counts
+as a return address only when the program's code before it is a JSR/BSR),
+and the program functions by inclusive time (each function counted once per sample if any of its
 addresses is on the stack -- stale stack words make this an upper bound).
+The stack is read at every 2-byte offset: exec's switch frame ends on a
+halfword, so the task's own longwords straddle the sample's longwords.
 
 File: 'PROF', anchor_lib (the library's glTexCoord2f hook), anchor_prog
 (the program's main), count, then per sample the task state and N
@@ -66,6 +69,42 @@ def lib_symbols(path):
     return syms
 
 
+def code_hunk(path):
+    """the bytes of the program's first code hunk (AmigaOS HUNK format)"""
+    d = open(path, 'rb').read()
+    L = lambda o: struct.unpack('>I', d[o:o + 4])[0]
+    assert L(0) == 0x3F3, '%s is no AmigaOS executable' % path
+    o = 4
+    while L(o):                          # resident library names (none)
+        o += 4 + 4 * L(o)
+    o += 4
+    first, last = L(o + 4), L(o + 8)
+    o += 12 + 4 * (last - first + 1)
+    while o < len(d):
+        t = L(o) & 0x3fffffff
+        if t == 0x3E9:                   # HUNK_CODE
+            n = L(o + 4) & 0x3fffffff
+            return d[o + 8:o + 8 + 4 * n]
+        raise SystemExit('%s: unexpected hunk 0x%x before the code' % (path, t))
+    raise SystemExit('%s: no code hunk' % path)
+
+
+def after_call(code, off):
+    """True when the program code at off follows a JSR/BSR, i.e. off can be
+    a return address (stale data words on the stack mostly cannot)"""
+    def w(o):
+        return (code[o] << 8 | code[o + 1]) if 0 <= o < len(code) - 1 else -1
+    if 0x4E90 <= w(off - 2) <= 0x4E97:                      # jsr (An)
+        return True
+    if 0x4EA8 <= w(off - 4) <= 0x4EBB or w(off - 4) == 0x6100:   # jsr d16(An)/(d8,An,Xn)/d16(PC), bsr.w
+        return True
+    if w(off - 6) in (0x4EB9, 0x61FF):                      # jsr abs.l, bsr.l
+        return True
+    if (w(off - 2) & 0xFF00) == 0x6100 and w(off - 2) & 0xFF not in (0, 0xFF):   # bsr.b
+        return True
+    return 0x4EB0 <= w(off - 6) <= 0x4EB7 or 0x4EB0 <= w(off - 8) <= 0x4EB7   # jsr with full extension
+
+
 class Syms:
     def __init__(self, syms):
         self.syms = syms
@@ -103,6 +142,7 @@ def main():
     pbase = mainaddr - poff['_main']
     psize = psyms[-1][0] + 0x100
     pnames = Syms(psyms)
+    code = code_hunk(a.prog)
 
     lnames = None
     if a.libfuncs:
@@ -116,6 +156,9 @@ def main():
     def in_prog(pc):
         return pbase <= pc < pbase + psize
 
+    def is_return(v):
+        return not (v & 1) and in_prog(v) and after_call(code, v - pbase)
+
     def where(pc):
         if pc & 1:
             return None
@@ -128,6 +171,13 @@ def main():
             d = (pc - hook) & ~0x3ff
             return 'lib', 'lib?%s0x%x' % ('+' if d >= 0 else '-', abs(d))
         return None
+
+    def stack_words(s, slot):
+        """the 32-bit values above the PC at EVERY 2-byte offset: exec's
+        switch frame ends on a halfword (MEASURED 2026-11-12, FS-UAE 040 and
+        the A4000D's 060), so a longword view splits every return address"""
+        raw = struct.pack('>%dI' % (len(s) - slot - 1), *s[slot + 1:])
+        return [struct.unpack('>I', raw[o:o + 4])[0] for o in range(0, len(raw) - 3, 2)]
 
     running = [s for s in samples if s[0] != TS_WAIT]
     waiting = len(samples) - len(running)
@@ -157,9 +207,10 @@ def main():
             w = ('other', 'outside (OS, ROM, other code)')
         flat[w] += 1
         side[w[0]] += 1
+        above = stack_words(s, slot)
         if w[0] != 'prog':
-            for v in s[slot + 1:]:
-                if not (v & 1) and in_prog(v):
+            for v in above:
+                if is_return(v):
                     caller[(w[0], pnames.name(v - pbase))] += 1
                     break
             else:
@@ -167,8 +218,8 @@ def main():
         seen = set()
         if w[0] == 'prog':
             seen.add(w[1])
-        for v in s[slot + 1:]:
-            if not (v & 1) and in_prog(v):
+        for v in above:
+            if is_return(v):
                 seen.add(pnames.name(v - pbase))
         for f in seen:
             incl[f] += 1

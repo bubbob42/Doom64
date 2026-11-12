@@ -133,12 +133,68 @@ void dglTriangle(int v0, int v1, int v2) {
 // dglDrawGeometry
 //
 
+#ifdef DOOM64_AMIGA
+/* Doom64Tune test switches for the PiStorm3D dark world (2026-11-12):
+ *   P  set the three array pointers again before every draw (upstream sets
+ *      them once per vertex buffer and refills the buffer in place)
+ *   F  hand the colours to GL as floats (a copy) instead of bytes
+ *   W  as F, but every colour white: what the picture is without lights */
+#define AMIGA_FCOLOR_MAX 65536    /* the indices are 16 bits */
+static float *amiga_fcolor;         /* allocated on the first F draw */
+#endif
+
 void dglDrawGeometry(int count, vtx_t* vtx) {
 #ifdef LOG_GLFUNC_CALLS
 	I_Printf("dglDrawGeometry(count=0x%x, vtx=0x%p)\n", count, vtx);
 #endif
 
+#ifdef DOOM64_AMIGA
+	{
+		static int tune = -1;
+		int i, n;
+
+		if (tune < 0) {
+			tune = (Amiga_Tune('P') ? 1 : 0) | (Amiga_Tune('F') ? 2 : 0) |
+			       (Amiga_Tune('W') ? 6 : 0);
+			if (tune & 2) {
+				amiga_fcolor = malloc(4 * AMIGA_FCOLOR_MAX * sizeof(float));
+				if (amiga_fcolor == NULL)
+					tune &= ~2;
+			}
+		}
+		if (tune & 1) {
+			dglTexCoordPointer(2, GL_FLOAT, sizeof(vtx_t), &vtx->tu);
+			dglVertexPointer(3, GL_FLOAT, sizeof(vtx_t), vtx);
+			dglColorPointer(4, GL_UNSIGNED_BYTE, sizeof(vtx_t), &vtx->r);
+			dgl_prevptr = vtx;
+		}
+		if (tune & 2) {
+			n = 0;
+			for (i = 0; i < indicecnt; i++)
+				if (drawIndices[i] >= n)
+					n = drawIndices[i] + 1;
+			if (n > AMIGA_FCOLOR_MAX)
+				n = AMIGA_FCOLOR_MAX;
+			for (i = 0; i < n; i++) {
+				if (tune & 4) {
+					amiga_fcolor[i * 4 + 0] = amiga_fcolor[i * 4 + 1] = amiga_fcolor[i * 4 + 2] = 1.0f;
+				} else {
+					amiga_fcolor[i * 4 + 0] = vtx[i].r * (1.0f / 255.0f);
+					amiga_fcolor[i * 4 + 1] = vtx[i].g * (1.0f / 255.0f);
+					amiga_fcolor[i * 4 + 2] = vtx[i].b * (1.0f / 255.0f);
+				}
+				amiga_fcolor[i * 4 + 3] = vtx[i].a * (1.0f / 255.0f);
+			}
+			dglColorPointer(4, GL_FLOAT, 0, amiga_fcolor);
+			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
+			dglColorPointer(4, GL_UNSIGNED_BYTE, sizeof(vtx_t), &dgl_prevptr->r);
+		} else {
+			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
+		}
+	}
+#else
 	dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
+#endif
 
 	if (devparm) {
 		statindice += indicecnt;

@@ -215,6 +215,14 @@ static void SetupFog(void) {
         return;
     }
 
+#ifdef DOOM64_AMIGA
+	/* Doom64Tune=G: no fog at all (a test switch for the PiStorm3D dark
+	 * world, 2026-11-12) */
+	if (Amiga_Tune('G')) {
+		dglDisable(GL_FOG);
+		return;
+	}
+#endif
 	if (!skyflatnum) {
 		dglDisable(GL_FOG);
 	}

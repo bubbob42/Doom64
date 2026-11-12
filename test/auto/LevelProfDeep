@@ -1,0 +1,25 @@
+; LevelProfDeep -- LevelProf with 512 longwords per sample (Doom64ProfileLongs):
+; do the return addresses into Doom64 show up above RadeonGL's draw-path
+; frames once the copy reaches deep enough? (1,500 samples, ~7.5 s.)
+; Otherwise as LevelProf: the sampler
+; starts at the first level frame, stops at -quitafter and writes
+; DEV:Test/lvl-prof.prof for tools/prof_report.py. RadeonGL 0.11 null card
+; (packet checker on), 640 x 480 screen, no sound, no frame dump.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-#? DEV:Test/heartbeat.log
+Echo "=== MAP01, 300 tics, profiled ===" >>DEV:Test/auto.log
+SetEnv Doom64Profile DEV:Test/lvl-prof.prof
+SetEnv Doom64ProfileLongs 512
+Run >NIL: Execute DEV:Test/RunLevel prof 1 300 999999 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-prof.done
+UnSetEnv Doom64Profile
+UnSetEnv Doom64ProfileLongs
+Type DEV:Test/lvl-prof.log >>DEV:Test/auto.log
+List DEV:Test/lvl-prof.prof >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

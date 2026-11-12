@@ -36,6 +36,8 @@
 #include "i_xinput.h"
 #include "d_main.h"
 #include "con_cvar.h"
+#include "d_ticcmd.h"
+#include "d_event.h"
 
 #include "SDL_opengl.h"
 
@@ -351,6 +353,40 @@ void I_StartTic(void)
 	I_MouseAccelChange();
 	I_ReadJoystick();
 	ReadMouse();
+}
+
+/* test aid: -autopilot walks a fixed course by game tic, so a profiled or
+ * timed run sees motion (turning, walking, a door used, shots that wake the
+ * monsters) and every run the same course: the commands depend only on the
+ * tic they are built for (maketic), never on the frame rate. An 8 s cycle:
+ * an arc to the left, straight on with Use and fire, back in an arc to the
+ * right, a slow strafing turn. */
+void Amiga_Autopilot(ticcmd_t *cmd)
+{
+	static int on = -1;
+	int t;
+
+	if (on < 0)
+		on = M_CheckParm("-autopilot") != 0;
+	if (!on || gamestate != GS_LEVEL)
+		return;
+	t = maketic % 240;
+	if (t < 60) {
+		cmd->forwardmove = 25;
+		cmd->angleturn = 546;           /* half a turn in 2 s */
+	} else if (t < 120) {
+		cmd->forwardmove = 25;
+		if ((t % 15) == 0)
+			cmd->buttons |= BT_USE;
+		if ((t % 20) == 10)
+			cmd->buttons |= BT_ATTACK;
+	} else if (t < 180) {
+		cmd->forwardmove = -25;
+		cmd->angleturn = -546;
+	} else {
+		cmd->sidemove = 24;
+		cmd->angleturn = 273;
+	}
 }
 
 void I_FinishUpdate(void)

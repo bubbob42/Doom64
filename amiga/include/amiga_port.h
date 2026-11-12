@@ -73,6 +73,8 @@ const char *Amiga_Localize(const char *s);
 /* prof_amiga.c: the PC sampler (Doom64Profile=<file>) */
 void Amiga_ProfStart(void);
 void Amiga_ProfStop(void);
+/* i_png_amiga.c: the remaster's tone curve (textures and light colours) */
+unsigned char Amiga_ToneCurve(int c);
 
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);

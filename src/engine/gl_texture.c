@@ -667,8 +667,23 @@ void GL_UnloadTexture(dtexture* texture) {
 // GL_SetTextureUnit
 //
 
+#ifdef DOOM64_AMIGA
+/* Without multitexture upstream still says GL_SetTextureUnit(1) and then
+ * sets that unit's mode (GL_ADD of the light level's env texture: the world
+ * in R_RenderWorld, the weapon in R_DrawPSprite, ...). GL_SetTextureUnit
+ * returned at once, the current unit stayed 0, and the mode landed on the
+ * one real unit: RadeonGL 0.11 took GL_ADD there and drew texture + light
+ * (far too bright, MEASURED on the A4000D 2026-11-12, against a picture of
+ * the remaster's MAP01 start). The unit asked for is remembered here, and
+ * GL_SetTextureMode ignores modes meant for a unit that does not exist. */
+static int amiga_virtual_unit;
+#endif
+
 void GL_SetTextureUnit(int unit, int enable) {
 	if (!has_GL_ARB_multitexture) {
+#ifdef DOOM64_AMIGA
+		amiga_virtual_unit = unit;
+#endif
 		return;
 	}
 
@@ -696,6 +711,12 @@ void GL_SetTextureUnit(int unit, int enable) {
 
 void GL_SetTextureMode(int mode) {
 	gl_env_state_t* state;
+
+#ifdef DOOM64_AMIGA
+	if (!has_GL_ARB_multitexture && amiga_virtual_unit != 0) {
+		return;     /* a mode for a unit that does not exist, see above */
+	}
+#endif
 
 	state = &gl_env_state[curunit];
 
