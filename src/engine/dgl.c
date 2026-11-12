@@ -146,7 +146,12 @@ void dglTriangle(int v0, int v1, int v2) {
  *      each vertex once and the card follows the 16-bit indices
  *   D  with L: glHint(GL_RGL_DYNAMIC_ARRAYS_HINT, GL_NICEST) when the
  *      library has GL_RGL_dynamic_arrays -- new vertices each draw, so no
- *      upload-cache hashing */
+ *      upload-cache hashing
+ *   l  never lock
+ * THE DEFAULT (MEASURED 2026-11-12, -tour on the A4000D, ABCCBA, one
+ * binary): where the library has GL_RGL_dynamic_arrays (RadeonGL) the
+ * arrays are locked with the hint -- 42.2 -> 47.35 fps (+12.2%), GL command
+ * dwords 2.9M -> 0.8M; elsewhere (PiStorm3D 30.0: L was 3% slower) not. */
 
 #define AMIGA_FCOLOR_MAX 65536    /* the indices are 16 bits */
 static float *amiga_fcolor;         /* allocated on the first F draw */
@@ -163,18 +168,18 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 		int i, n;
 
 		if (tune < 0) {
-			tune = (Amiga_Tune('P') ? 1 : 0) | (Amiga_Tune('F') ? 2 : 0) |
-			       (Amiga_Tune('W') ? 6 : 0) | (Amiga_Tune('L') ? 8 : 0);
-			if ((tune & 8) && Amiga_Tune('D')) {
-				{
-					const char* ext = (const char*)dglGetString(GL_EXTENSIONS);
+			const char* ext = (const char*)dglGetString(GL_EXTENSIONS);
+			int rgl_dyn = ext != NULL && strstr(ext, "GL_RGL_dynamic_arrays") != NULL;
 
-					if (ext != NULL && strstr(ext, "GL_RGL_dynamic_arrays") != NULL)
-						dglHint(0x52474c03 /* GL_RGL_DYNAMIC_ARRAYS_HINT */, GL_NICEST);
-					else
-						I_Printf("[amiga] Doom64Tune D: no GL_RGL_dynamic_arrays\n");
-				}
-			}
+			tune = (Amiga_Tune('P') ? 1 : 0) | (Amiga_Tune('F') ? 2 : 0) |
+			       (Amiga_Tune('W') ? 6 : 0);
+			/* locked by default where the dynamic-arrays hint exists */
+			if (Amiga_Tune('L') || (rgl_dyn && !Amiga_Tune('l')))
+				tune |= 8;
+			if ((tune & 8) && rgl_dyn && (Amiga_Tune('D') || !Amiga_Tune('L')))
+				dglHint(0x52474c03 /* GL_RGL_DYNAMIC_ARRAYS_HINT */, GL_NICEST);
+			I_Printf("[amiga] arrays %s%s\n", (tune & 8) ? "locked per draw" : "not locked",
+				 ((tune & 8) && rgl_dyn) ? ", dynamic-arrays hint" : "");
 			if (tune & 2) {
 				amiga_fcolor = malloc(4 * AMIGA_FCOLOR_MAX * sizeof(float));
 				if (amiga_fcolor == NULL)
