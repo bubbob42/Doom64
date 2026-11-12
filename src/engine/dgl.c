@@ -138,7 +138,16 @@ void dglTriangle(int v0, int v1, int v2) {
  *   P  set the three array pointers again before every draw (upstream sets
  *      them once per vertex buffer and refills the buffer in place)
  *   F  hand the colours to GL as floats (a copy) instead of bytes
- *   W  as F, but every colour white: what the picture is without lights */
+ *   W  as F, but every colour white: what the picture is without lights
+ * and for speed (A/B in one binary, 2026-11-12):
+ *   L  lock the arrays around every draw (glLockArraysEXT over the indexed
+ *      range): RadeonGL's unlocked glDrawElements emits a whole vertex per
+ *      INDEX (walls 6 per 4 vertices, flats 3(n-2) per n); locked it packs
+ *      each vertex once and the card follows the 16-bit indices
+ *   D  with L: glHint(GL_RGL_DYNAMIC_ARRAYS_HINT, GL_NICEST) when the
+ *      library has GL_RGL_dynamic_arrays -- new vertices each draw, so no
+ *      upload-cache hashing */
+
 #define AMIGA_FCOLOR_MAX 65536    /* the indices are 16 bits */
 static float *amiga_fcolor;         /* allocated on the first F draw */
 #endif
@@ -155,7 +164,17 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 
 		if (tune < 0) {
 			tune = (Amiga_Tune('P') ? 1 : 0) | (Amiga_Tune('F') ? 2 : 0) |
-			       (Amiga_Tune('W') ? 6 : 0);
+			       (Amiga_Tune('W') ? 6 : 0) | (Amiga_Tune('L') ? 8 : 0);
+			if ((tune & 8) && Amiga_Tune('D')) {
+				{
+					const char* ext = (const char*)dglGetString(GL_EXTENSIONS);
+
+					if (ext != NULL && strstr(ext, "GL_RGL_dynamic_arrays") != NULL)
+						dglHint(0x52474c03 /* GL_RGL_DYNAMIC_ARRAYS_HINT */, GL_NICEST);
+					else
+						I_Printf("[amiga] Doom64Tune D: no GL_RGL_dynamic_arrays\n");
+				}
+			}
 			if (tune & 2) {
 				amiga_fcolor = malloc(4 * AMIGA_FCOLOR_MAX * sizeof(float));
 				if (amiga_fcolor == NULL)
@@ -188,6 +207,14 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 			dglColorPointer(4, GL_FLOAT, 0, amiga_fcolor);
 			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
 			dglColorPointer(4, GL_UNSIGNED_BYTE, sizeof(vtx_t), &dgl_prevptr->r);
+		} else if (tune & 8) {
+			n = 0;
+			for (i = 0; i < indicecnt; i++)
+				if (drawIndices[i] >= n)
+					n = drawIndices[i] + 1;
+			glLockArrays(0, n);     /* minigl.library's own (GL_EXT_compiled_vertex_array) */
+			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
+			glUnlockArrays();
 		} else {
 			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
 		}

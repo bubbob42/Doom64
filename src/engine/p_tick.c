@@ -409,6 +409,10 @@ void P_Drawer(void) {
 int P_Ticker(void) {
 	int i;
 
+#ifdef DOOM64_AMIGA
+	Amiga_Tour();   /* -tour: before the frame states are kept */
+#endif
+
 	if (i_interpolateframes.value) {
 		P_UpdateFrameStates();
 	}

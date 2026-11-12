@@ -95,6 +95,106 @@ static int SortSprites(const void* a, const void* b) {
 	return xb->dist - xa->dist;
 }
 
+#ifdef DOOM64_AMIGA
+//
+// Amiga_SortDrawList
+//
+// qsort with a comparison callback over the wall and flat lists, every
+// frame, was ~6% of a frame on the A4000D (PC profile, 2026-11-12). Three
+// stable counting passes give the order upstream's qsort gives -- texid
+// (flags << 16 | texture) descending, so empty entries (texid 0) stay at
+// the end where the draw loop stops -- and, within one texid, the entries
+// grouped by params, so batches that may merge (same texid AND params)
+// lie side by side; upstream left equal texids in any params order. The
+// draw order inside a texture group changes; the depth test makes that
+// invisible for the opaque walls and flats.
+//
+// Returns false when a key is out of range (then qsort as upstream).
+//
+
+static vtxlist_t* amiga_sortbuf;
+static int amiga_sortcap;
+static int* amiga_counts;
+static int amiga_countcap;
+
+static boolean Amiga_CountPass(vtxlist_t* src, vtxlist_t* dst, int n, int pass, int buckets) {
+	int i, k, sum;
+
+	for (k = 0; k < buckets; k++) {
+		amiga_counts[k] = 0;
+	}
+	for (i = 0; i < n; i++) {
+		k = pass == 0 ? src[i].params : pass == 1 ? (int)(src[i].texid & 0xffff) : (int)(src[i].texid >> 16);
+		amiga_counts[k]++;
+	}
+	// descending keys, each bucket keeping its input order (stable)
+	sum = 0;
+	for (k = buckets - 1; k >= 0; k--) {
+		int c = amiga_counts[k];
+
+		amiga_counts[k] = sum;
+		sum += c;
+	}
+	for (i = 0; i < n; i++) {
+		k = pass == 0 ? src[i].params : pass == 1 ? (int)(src[i].texid & 0xffff) : (int)(src[i].texid >> 16);
+		dst[amiga_counts[k]++] = src[i];
+	}
+	return true;
+}
+
+static boolean Amiga_SortDrawList(drawlist_t* dl) {
+	int n = dl->index;
+	int i;
+	int maxp = 0, maxt = 0, maxf = 0, need;
+	vtxlist_t* list = dl->list;
+
+	if (n < 2) {
+		return true;
+	}
+	for (i = 0; i < n; i++) {
+		int p = list[i].params;
+		unsigned int t = (unsigned int)list[i].texid;
+
+		if (p < 0 || p > 255 || (t >> 16) > 255) {
+			return false;
+		}
+		if (p > maxp) maxp = p;
+		if ((int)(t & 0xffff) > maxt) maxt = (int)(t & 0xffff);
+		if ((int)(t >> 16) > maxf) maxf = (int)(t >> 16);
+	}
+	need = maxt + 1;
+	if (need < 256) {
+		need = 256;
+	}
+	if (n > amiga_sortcap) {
+		vtxlist_t* b = (vtxlist_t*)realloc(amiga_sortbuf, n * sizeof(vtxlist_t));
+
+		if (b == NULL) {
+			return false;
+		}
+		amiga_sortbuf = b;
+		amiga_sortcap = n;
+	}
+	if (need > amiga_countcap) {
+		int* c = (int*)realloc(amiga_counts, need * sizeof(int));
+
+		if (c == NULL) {
+			return false;
+		}
+		amiga_counts = c;
+		amiga_countcap = need;
+	}
+	// least significant first: params, texture, flags
+	Amiga_CountPass(list, amiga_sortbuf, n, 0, maxp + 1);
+	Amiga_CountPass(amiga_sortbuf, list, n, 1, maxt + 1);
+	if (maxf > 0) {
+		Amiga_CountPass(list, amiga_sortbuf, n, 2, maxf + 1);
+		memcpy(list, amiga_sortbuf, n * sizeof(vtxlist_t));
+	}
+	return true;
+}
+#endif
+
 //
 // DL_ProcessDrawList
 //
@@ -117,6 +217,14 @@ void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
 		int palette = 0;
 
 		if (tag != DLT_SPRITE) {
+#ifdef DOOM64_AMIGA
+			/* Doom64Tune=q: upstream's qsort (A/B) */
+			static int oldsort = -1;
+
+			if (oldsort < 0)
+				oldsort = Amiga_Tune('q');
+			if (oldsort || !Amiga_SortDrawList(dl))
+#endif
 			qsort(dl->list, dl->index, sizeof(vtxlist_t), SortDrawList);
 		}
 		else if (dl->index >= 2) {

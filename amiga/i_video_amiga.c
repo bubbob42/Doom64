@@ -85,7 +85,9 @@ static void ProbeMirror(void)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 }
 static struct Window *in_win;
-static long shot_frame = -2;
+#define MAX_SHOTS 8
+static long shot_frame = -2;    /* -2 unread, -1 none, else the count */
+static long shot_list[MAX_SHOTS];
 static char shot_dir[128] = "PROGDIR:";
 static unsigned long swaps;
 
@@ -102,12 +104,25 @@ struct Window *Amiga_VideoWindow(void)
 /* called by I_FinishUpdate (i_input_amiga.c) before the swap */
 void Amiga_VideoBeforeSwap(void)
 {
-	char buf[16], name[160];
+	char buf[96], name[160];
+	int k;
 
 	if (shot_frame == -2) {
 		shot_frame = -1;
-		if (GetVar((CONST_STRPTR) "Doom64Shot", (STRPTR) buf, sizeof(buf), 0) > 0)
-			shot_frame = atol(buf);
+		/* Doom64Shot=N or N,M,... (up to MAX_SHOTS frames) */
+		if (GetVar((CONST_STRPTR) "Doom64Shot", (STRPTR) buf, sizeof(buf), 0) > 0) {
+			char *p = buf;
+
+			shot_frame = 0;
+			while (*p && shot_frame < MAX_SHOTS) {
+				long v = strtol(p, &p, 10);
+
+				if (v > 0)
+					shot_list[shot_frame++] = v;
+				while (*p && (*p < '0' || *p > '9'))
+					p++;
+			}
+		}
 		if (GetVar((CONST_STRPTR) "Doom64ShotDir", (STRPTR) name, sizeof(shot_dir) - 1, 0) > 0) {
 			strcpy(shot_dir, name);
 			if (shot_dir[strlen(shot_dir) - 1] != ':' && shot_dir[strlen(shot_dir) - 1] != '/')
@@ -115,10 +130,12 @@ void Amiga_VideoBeforeSwap(void)
 		}
 	}
 	swaps++;
-	if (shot_frame > 0 && swaps == (unsigned long) shot_frame) {
-		snprintf(name, sizeof(name), "%sDoom64Shot-%ld.ppm", shot_dir, shot_frame);
-		mglWriteShotPPM(name);
-		I_Printf("[video] frame %ld written to %s\n", shot_frame, name);
+	for (k = 0; k < shot_frame; k++) {
+		if (swaps == (unsigned long) shot_list[k]) {
+			snprintf(name, sizeof(name), "%sDoom64Shot-%ld.ppm", shot_dir, shot_list[k]);
+			mglWriteShotPPM(name);
+			I_Printf("[video] frame %ld written to %s\n", shot_list[k], name);
+		}
 	}
 }
 

@@ -66,8 +66,8 @@ static unsigned long BE32(const byte *p)
 }
 
 /* The remaster's tone curve: a picture of its MAP01 start (the user,
- * 2026-11-12) is (texture x light x 4)^0.85, 255-normalised -- the darks
- * lifted, as a display gamma. (t x l)^g = t^g x l^g, so the curve goes on
+ * 2026-11-12, fade-in finished) fits (texture x light x 3.7)^0.92,
+ * 255-normalised -- the darks lifted, as a display gamma. (t x l)^g = t^g x l^g, so the curve goes on
  * the texture colours here and on the light colours (r_lights.c), which
  * minigl.library can do without any shader. Doom64Tune=C turns it off. */
 byte Amiga_ToneCurve(int c)
@@ -78,8 +78,15 @@ byte Amiga_ToneCurve(int c)
 
 	if (state == 0) {
 		state = Amiga_Tune('C') ? 2 : 1;
-		for (i = 0; i < 256; i++)
-			table[i] = (byte) (255.0 * pow(i / 255.0, 0.85) + 0.5);
+		for (i = 0; i < 256; i++) {
+			/* through an int, clamped: libm's pow(1.0, 0.85) on the 68k
+			 * is a hair over 1, and (byte) 256.x wrapped table[255] to 0
+			 * -- every light at full value lost that channel (MAP01's
+			 * start light turned the weapon green, MEASURED 2026-11-12) */
+			int t = (int) (255.0 * pow(i / 255.0, 0.92) + 0.5);
+
+			table[i] = (byte) (t < 0 ? 0 : t > 255 ? 255 : t);
+		}
 	}
 	if (c < 0)
 		c = 0;

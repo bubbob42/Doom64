@@ -6,7 +6,7 @@ untouched for some game tics (-quitafter), then quit.
              is 192.168.2.132 -- only when the user frees it)
   DMAP=n     the map (default 1)
   DTICS=n    game tics before quitting (default 600 = 20 s of game time)
-  DSHOT=N    Doom64 writes frame N to Doom64Shot-N.ppm (its own
+  DSHOT=N    Doom64 writes frame N to Doom64Shot-N.ppm (N,M,... for several; its own
              read-back through mglWriteShotPPM; no AmiAgent screenshot while
              GL draws -- those coincided with hangs on the A4000D)
   DSOUND=1   with sound (default -nosound)
@@ -254,14 +254,15 @@ def main():
         except Exception as e:
             print('no profile', e)
     if shot and done:
-        name = 'Doom64Shot-%s.ppm' % shot
-        try:
-            data = fetch_big(connect_slow(), DEST + '/' + name)
-            path = os.path.join(OUT, '%s-%s' % (tag, name))
-            open(path, 'wb').write(data)
-            print('shot', path, len(data))
-        except Exception as e:
-            print('no shot', e)
+        for one in shot.split(','):      # DSHOT=N or N,M,...
+            name = 'Doom64Shot-%s.ppm' % one.strip()
+            try:
+                data = fetch_big(connect_slow(), DEST + '/' + name)
+                path = os.path.join(OUT, '%s-%s' % (tag, name))
+                open(path, 'wb').write(data)
+                print('shot', path, len(data))
+            except Exception as e:
+                print('no shot', name, e)
 
 
 if __name__ == '__main__':

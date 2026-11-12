@@ -215,14 +215,15 @@ void R_SetLightFactor(float lightfactor) {
 
 	f = lightfactor / 100.0f;
 #ifdef DOOM64_AMIGA
-	/* The remaster lights the world at TWICE what EX+'s default gives:
-	 * measured against a picture of the remaster's MAP01 start (the user,
-	 * 2026-11-12): floor = texture x raw light x 4.1, upper wall x ~4, where
-	 * i_brightness 100 gives x 2. EX+ would need a texture-unit colour scale
-	 * (GL_RGB_SCALE, r_colorscale) that minigl.library does not have, so the
-	 * factor goes into the light colours (HSV value, clamped at 255). The
-	 * menu's brightness keeps its meaning: 100 = the remaster's look. */
-	f *= 2.0f;
+	/* The remaster lights the world brighter than EX+'s default: fitted to
+	 * a picture of the remaster's MAP01 start (the user, 2026-11-12), with
+	 * the level's fade-in finished, together with the tone curve 0.92
+	 * (i_png_amiga.c): x 1.86 on top of i_brightness 100's x 2. EX+ would
+	 * need a texture-unit colour scale (GL_RGB_SCALE, r_colorscale) that
+	 * minigl.library does not have, so the factor goes into the light
+	 * colours (HSV value, clamped at 255). The menu's brightness keeps its
+	 * meaning: 100 = the remaster's look. */
+	f *= 1.86f;
 #endif
 
 	for (l = 0; l < numlights; l++) {
@@ -243,9 +244,13 @@ void R_SetLightFactor(float lightfactor) {
 				int r, g, b;
 
 				R_LightGetRGB(h, s, v, &r, &g, &b);
-				light->base_r = (byte)r;
-				light->base_g = (byte)g;
-				light->base_b = (byte)b;
+				/* clamped: at v 255 the float hue sectors can give 256,
+				 * and a byte wraps that to 0 -- MAP01's start light
+				 * (73,43,33) lost its red the moment the fade-in pushed v
+				 * to 255 (the weapon turned green, MEASURED 2026-11-12) */
+				light->base_r = (byte)(r < 0 ? 0 : r > 255 ? 255 : r);
+				light->base_g = (byte)(g < 0 ? 0 : g > 255 ? 255 : g);
+				light->base_b = (byte)(b < 0 ? 0 : b > 255 ? 255 : b);
 			}
 #else
 			R_LightGetRGB(h, s, v, (int*)&light->base_r, (int*)&light->base_g, (int*)&light->base_b);

@@ -1,0 +1,26 @@
+; LevelLock -- the locked-array switch against the default, in one boot:
+; MAP01, 300 game tics untouched, frame 60 dumped, twice -- first plain,
+; then with Doom64Tune=LD (glLockArrays around every draw + RadeonGL's
+; dynamic-arrays hint). RadeonGL 0.11 null card: the packet checker sees
+; every command of both; r200view renders both dumps for a comparison.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1800
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-#? DEV:Test/heartbeat.log
+Echo "=== MAP01, 300 tics, plain ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel base 1 300 60 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-base.done
+Type DEV:Test/lvl-base.log >>DEV:Test/auto.log
+Type DEV:Test/lvl-base-lib.log >>DEV:Test/auto.log
+Echo "=== MAP01, 300 tics, Doom64Tune=LD ===" >>DEV:Test/auto.log
+SetEnv Doom64Tune LD
+Run >NIL: Execute DEV:Test/RunLevel lock 1 300 60 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-lock.done
+UnSetEnv Doom64Tune
+Type DEV:Test/lvl-lock.log >>DEV:Test/auto.log
+Type DEV:Test/lvl-lock-lib.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

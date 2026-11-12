@@ -75,6 +75,8 @@ void Amiga_ProfStart(void);
 void Amiga_ProfStop(void);
 /* i_png_amiga.c: the remaster's tone curve (textures and light colours) */
 unsigned char Amiga_ToneCurve(int c);
+/* tour_amiga.c: -tour, the camera tour for timing (P_Ticker, every tic) */
+void Amiga_Tour(void);
 
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);
