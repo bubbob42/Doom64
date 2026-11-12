@@ -106,6 +106,7 @@ def main():
         a.exec_command('Protect %s/Doom64 +rwed' % DEST, timeout=20)
         print('program uploaded')
     put_big(a, 'DOOM64.WAD')
+    put_big(a, 'Doom64.kpf')     # map names and story texts ($keys)
 
     shot = os.environ.get('DSHOT', '')
     sound = '' if os.environ.get('DSOUND') else '-nosound '

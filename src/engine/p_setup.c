@@ -1126,7 +1126,14 @@ static void P_InitMapInfo(void) {
 
 			// read level name
 			sc_parser.find(false);
+#ifdef DOOM64_AMIGA
+			/* the remaster names maps by key ($map_name_01): the player's
+			 * own string from Doom64.kpf; bounded (upstream copied the
+			 * token's whole length into 64 bytes) */
+			dstrncpy(mapdef.mapname, Amiga_Localize(sc_parser.token), sizeof(mapdef.mapname) - 1);
+#else
 			dstrncpy(mapdef.mapname, sc_parser.token, dstrlen(sc_parser.token));
+#endif
 
 			sc_parser.compare("{");  // must expect open bracket
 
@@ -1252,11 +1259,19 @@ static void P_InitMapInfo(void) {
 					else if (!dstricmp(sc_parser.token, "ENTERTEXT")) {
 						cluster.enteronly = true;
 						text = sc_parser.getstring();
+#ifdef DOOM64_AMIGA
+						dstrncpy(cluster.text, Amiga_Localize(text), sizeof(cluster.text) - 1);
+#else
 						dstrncpy(cluster.text, text, dstrlen(text));
+#endif
 					}
 					else if (!dstricmp(sc_parser.token, "EXITTEXT")) {
 						text = sc_parser.getstring();
+#ifdef DOOM64_AMIGA
+						dstrncpy(cluster.text, Amiga_Localize(text), sizeof(cluster.text) - 1);
+#else
 						dstrncpy(cluster.text, text, dstrlen(text));
+#endif
 					}
 					else {
 						sc_parser.error("P_InitMapInfo");
@@ -1295,6 +1310,25 @@ static void P_InitMapInfo(void) {
 
 	CON_DPrintf("%i map definitions\n", nummapdef);
 	CON_DPrintf("%i cluster definitions\n", numclusterdef);
+#ifdef DOOM64_AMIGA
+	/* The remaster's MAPINFO defines no episodes (EX+'s own WAD did): the
+	 * two the remaster has, named from its strings. */
+	if (numepisodedef == 0) {
+		static const struct { int mapid; const char* key; char letter; } eps[2] = {
+			{ 1, "$m_doom64", 'd' }, { 34, "$m_lost_levels", 'l' }
+		};
+		int e;
+
+		for (e = 0; e < 2; e++) {
+			dmemset(&episode, 0, sizeof(episodedef_t));
+			episode.mapid = eps[e].mapid;
+			dstrncpy(episode.name, Amiga_Localize(eps[e].key), sizeof(episode.name) - 1);
+			episode.key = eps[e].letter;
+			episodedefs = Z_Realloc(episodedefs, sizeof(episodedef_t) * ++numepisodedef, PU_STATIC, 0);
+			dmemcpy(&episodedefs[numepisodedef - 1], &episode, sizeof(episodedef_t));
+		}
+	}
+#endif
 	CON_DPrintf("%i episode definitions\n", numepisodedef);
 }
 

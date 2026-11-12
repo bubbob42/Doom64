@@ -183,10 +183,20 @@ void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
 
 			// non sprite textures must repeat or mirrored-repeat
 			if (tag == DLT_WALL) {
+#ifdef DOOM64_AMIGA
+				/* GL_REPEAT where the library refuses mirroring (RadeonGL 0.11) */
+				dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
+					head->flags & DLF_MIRRORS ? amiga_mirror_wrap : GL_REPEAT);
+#else
 				dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
 					head->flags & DLF_MIRRORS ? GL_MIRRORED_REPEAT : GL_REPEAT);
+#endif
 				dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,
+#ifdef DOOM64_AMIGA
+					head->flags & DLF_MIRRORT ? amiga_mirror_wrap : GL_REPEAT);
+#else
 					head->flags & DLF_MIRRORT ? GL_MIRRORED_REPEAT : GL_REPEAT);
+#endif
 			}
 			
             if(r_texturecombiner.value > 0) {

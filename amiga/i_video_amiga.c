@@ -64,8 +64,25 @@ CVAR_CMD(v_vsync, 0) {
 		mglEnableSync(cvar->value != 0.0f ? GL_TRUE : GL_FALSE);
 }
 
+int amiga_mirror_wrap = GL_MIRRORED_REPEAT;
+
 static int mgl_open;
 static int ctx_open;
+
+/* does the library take GL_MIRRORED_REPEAT? (on the default texture) */
+static void ProbeMirror(void)
+{
+	while (glGetError() != GL_NO_ERROR)
+		;
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+	if (glGetError() == GL_NO_ERROR) {
+		amiga_mirror_wrap = GL_MIRRORED_REPEAT;
+	} else {
+		amiga_mirror_wrap = GL_REPEAT;
+		I_Printf("[video] the library refuses GL_MIRRORED_REPEAT: mirrored walls repeat\n");
+	}
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+}
 static struct Window *in_win;
 static long shot_frame = -2;
 static unsigned long swaps;
@@ -196,6 +213,7 @@ void I_InitScreen(void)
 	}
 
 	mglEnableSync(v_vsync.value != 0.0f ? GL_TRUE : GL_FALSE);
+	ProbeMirror();
 	glClearColor(0, 0, 0, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
 	mglSwitchDisplay();

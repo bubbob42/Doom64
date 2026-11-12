@@ -64,6 +64,13 @@ void Amiga_VideoShutdown(void);
 int Amiga_TraceOn(void);
 void Amiga_Trace(const char *fmt, ...);
 
+/* GL_MIRRORED_REPEAT, or GL_REPEAT when the library refuses it (probed
+ * per context, amiga/i_video_amiga.c) */
+extern int amiga_mirror_wrap;
+
+/* "$key" -> the player's own string from Doom64.kpf (amiga/kpf_amiga.c) */
+const char *Amiga_Localize(const char *s);
+
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);
 
