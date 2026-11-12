@@ -52,6 +52,12 @@
 #include "z_zone.h"
 #include "sc_main.h"
 
+#ifdef DOOM64_AMIGA
+#define D64TRACE(s) Amiga_Trace("[trace] %s\n", s)
+#else
+#define D64TRACE(s) ((void)0)
+#endif
+
 void P_SpawnMapThing(mapthing_t* mthing);
 
 //
@@ -306,8 +312,8 @@ void P_LoadSectors(int lump) {
 	for (i = 0; i < numsectors; i++, ss++, ms++) {
 		ss->floorheight = INT2F(SHORT(ms->floorheight));
 		ss->ceilingheight = INT2F(SHORT(ms->ceilingheight));
-		ss->floorpic = P_GetTextureHashKey(ms->floorpic);
-		ss->ceilingpic = P_GetTextureHashKey(ms->ceilingpic);
+		ss->floorpic = P_GetTextureHashKey((word)SHORT(ms->floorpic));
+		ss->ceilingpic = P_GetTextureHashKey((word)SHORT(ms->ceilingpic));
 		ss->special = SHORT(ms->special);
 		ss->flags = SHORT(ms->flags);
 
@@ -362,7 +368,7 @@ void P_LoadLights(int lump) {
 			l->r = ml->r;
 			l->g = ml->g;
 			l->b = ml->b;
-			l->tag = ml->tag;
+			l->tag = SHORT(ml->tag);
 
 			ml++;
 		}
@@ -479,7 +485,7 @@ void P_LoadLeafs(int lump) {
 		while (((byte*)src - (byte*)mlf) < length) {
 			count++;
 			size += (word)SHORT(*src);
-			next = (*src << 2) + 2;
+			next = ((word)SHORT(*src) << 2) + 2;
 			src += (next >> 1);
 		}
 	}
@@ -645,8 +651,8 @@ void P_LoadLineDefs(int lump) {
 	mld = (maplinedef_t*)W_GetMapLump(lump);
 	ld = lines;
 	for (i = 0; i < numlines; i++, mld++, ld++) {
-		ld->flags = mld->flags;
-		ld->special = mld->special;
+		ld->flags = LONG(mld->flags);
+		ld->special = SHORT(mld->special);
 		ld->tag = SHORT(mld->tag);
 		v1 = ld->v1 = &vertexes[(word)SHORT(mld->v1)];
 		v2 = ld->v2 = &vertexes[(word)SHORT(mld->v2)];
@@ -731,9 +737,9 @@ void P_LoadSideDefs(int lump) {
 	for (i = 0; i < numsides; i++, msd++, sd++) {
 		sd->textureoffset = INT2F(SHORT(msd->textureoffset));
 		sd->rowoffset = INT2F(SHORT(msd->rowoffset));
-		sd->toptexture = P_GetTextureHashKey(msd->toptexture);
-		sd->bottomtexture = P_GetTextureHashKey(msd->bottomtexture);
-		sd->midtexture = P_GetTextureHashKey(msd->midtexture);
+		sd->toptexture = P_GetTextureHashKey((word)SHORT(msd->toptexture));
+		sd->bottomtexture = P_GetTextureHashKey((word)SHORT(msd->bottomtexture));
+		sd->midtexture = P_GetTextureHashKey((word)SHORT(msd->midtexture));
 		sd->sector = &sectors[SHORT(msd->sector)];
 	}
 }
@@ -770,11 +776,19 @@ static void P_LoadBlockMap(void) {
 	src = W_GetMapLump(ML_BLOCKMAP);
 	memmove(blockmaplump, src, length);
 
+#ifdef DOOM64_AMIGA
+	/* Upstream's loop below never runs (count is a comparison, 0 or 1)
+	 * and only swaps on a big-endian CPU anyway: every entry, header
+	 * included, is a little-endian 16-bit value. */
+	for (i = 0; i < length / 2; i++)
+		blockmaplump[i] = (uint16_t)SHORT(blockmaplump[i]);
+#else
 	for (i = 4; i < count; i++)
 	{
 		int32_t t = (int32_t)SHORT(blockmaplump[i]);
 		blockmaplump[i] = (t == -1) ? -1l : (int32_t)t & 0xffff;
 	}
+#endif
 
 	bmaporgx = blockmaplump[0] << FRACBITS;
 	bmaporgy = blockmaplump[1] << FRACBITS;
@@ -973,31 +987,51 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 	skyflatnum = -1;
 	numspawnlist = 0;
 
+	D64TRACE("P_InitTextureHashTable");
 	P_InitTextureHashTable();
 
+	D64TRACE("W_CacheMapLump");
 	W_CacheMapLump(map);
+	D64TRACE("P_LoadMacros");
 	P_LoadMacros(ML_MACROS);
+	D64TRACE("P_LoadVertexes");
 	P_LoadVertexes(ML_VERTEXES);
+	D64TRACE("P_LoadSectors");
 	P_LoadSectors(ML_SECTORS);
+	D64TRACE("P_LoadSideDefs");
 	P_LoadSideDefs(ML_SIDEDEFS);
+	D64TRACE("P_LoadLineDefs");
 	P_LoadLineDefs(ML_LINEDEFS);
+	D64TRACE("P_LoadSubsectors");
 	P_LoadSubsectors(ML_SSECTORS);
+	D64TRACE("P_LoadBlockMap");
 	P_LoadBlockMap();
+	D64TRACE("P_LoadNodes");
 	P_LoadNodes(ML_NODES);
+	D64TRACE("P_LoadSegs");
 	P_LoadSegs();
+	D64TRACE("P_LoadLeafs");
 	P_LoadLeafs(ML_LEAFS);
+	D64TRACE("P_LoadReject");
 	P_LoadReject(ML_REJECT);
+	D64TRACE("P_LoadLights");
 	P_LoadLights(ML_LIGHTS);
+	D64TRACE("P_GroupLines");
 	P_GroupLines();
+	D64TRACE("P_LoadThings");
 	P_LoadThings(ML_THINGS);
+	D64TRACE("W_FreeMapLump");
 	W_FreeMapLump();
 
 	dmemset(taglist, 0, sizeof(int) * MAXQUEUELIST);
 	taglistidx = 0;
 
 	// set up world state
+	D64TRACE("P_SpawnSpecials");
 	P_SpawnSpecials();
+	D64TRACE("P_SetupSky");
 	P_SetupSky();
+	D64TRACE("P_SetupPlanes");
 	P_SetupPlanes();
 
 	// if deathmatch, randomly spawn the active players
@@ -1019,6 +1053,7 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 	}
 
 	// preload graphics
+	D64TRACE("R_PrecacheLevel");
 	R_PrecacheLevel();
 	R_SetupLevel();
 

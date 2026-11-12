@@ -1,0 +1,18 @@
+; LevelNull -- milestone 1: Doom64 loads MAP01 from the player's
+; DOOM64.WAD, runs 300 game tics (10 s of game time) untouched and quits.
+; RadeonGL 0.11 null card under FS-UAE: the packet checker sees every
+; command; frame 60 is dumped for r200view. 640 x 480 screen, no sound.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-#? DEV:Test/heartbeat.log
+Echo "=== MAP01, 300 tics, 640 x 480 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel m1 1 300 60 -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-m1.done
+Type DEV:Test/lvl-m1.log >>DEV:Test/auto.log
+Type DEV:Test/lvl-m1-lib.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

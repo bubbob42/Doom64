@@ -329,6 +329,16 @@ void W_Init(void) {
 
 	Z_Free(fileinfo);
 
+#ifdef DOOM64_AMIGA
+	/* No doom64ex-plus.wad: its sprites, music sequences and fonts come
+	 * from the game and are not ours to ship. The port's own optional
+	 * support WAD (made from our own sources) takes its place; the
+	 * engine copes without the four UI lumps it held (amiga/README). */
+	if ((doom64expluswad = I_FindDataFile("Doom64Amiga.wad"))) {
+		W_MergeFile(doom64expluswad);
+		free(doom64expluswad);
+	}
+#else
 	if ((doom64expluswad = I_FindDataFile("doom64ex-plus.wad"))) {
 		W_MergeFile(doom64expluswad);
 		free(doom64expluswad);
@@ -336,6 +346,7 @@ void W_Init(void) {
 	else {
 		I_Error("W_Init: doom64ex-plus.wad not found");
 	}
+#endif
 
 	p = M_CheckParm("-file");
 	if (p)
@@ -391,8 +402,10 @@ void W_CacheMapLump(int map) {
 		mapLumpData = (byte*)W_CacheLumpNum(lump, PU_STATIC);
 	}
 
-	numMapLumps = ((wadinfo_t*)mapLumpData)->numlumps;
-	mapLump = (filelump_t*)(mapLumpData + ((wadinfo_t*)mapLumpData)->infotableofs);
+	/* DOOM64_AMIGA: the nested map WAD's header and directory are
+	 * little-endian like the outer one (LONG() is a no-op on x86) */
+	numMapLumps = LONG(((wadinfo_t*)mapLumpData)->numlumps);
+	mapLump = (filelump_t*)(mapLumpData + LONG(((wadinfo_t*)mapLumpData)->infotableofs));
 }
 
 //
@@ -436,7 +449,7 @@ int W_MapLumpLength(int lump) {
 		I_Error("W_MapLumpLength: %i out of range", lump);
 	}
 
-	return mapLump[lump].size;
+	return LONG(mapLump[lump].size);
 }
 
 //
@@ -460,7 +473,7 @@ void* W_GetMapLump(int lump) {
 		I_Error("W_GetMapLump: lump %d out of range", lump);
 	}
 
-	return (mapLumpData + mapLump[lump].filepos);
+	return (mapLumpData + LONG(mapLump[lump].filepos));
 }
 
 //

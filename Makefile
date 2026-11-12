@@ -1,25 +1,140 @@
-CC ?= gcc
+# Doom 64 for AmigaOS -- Doom 64 EX+ (GPL, 97f363c2) as a minigl.library
+# 29.1 client.
+#
+#   gmake              dist/<project>/<project>: the program
+#   gmake gog-data     copy DOOM64.WAD, DOOMSND.DLS and Doom64.kpf out of the
+#                      player's GOG installer into dist/ (never committed)
+#   gmake clean        build/ and dist/<project>/<project>
+#
+# GCC only (m68k-amigaos-gcc, libnix): a third-party C99 port, like GLQuake
+# and GLTron for R200. Every gl call goes through minigl.library's ABI-5
+# dispatch table (the 29.1 client SDK), so one binary runs on RadeonGL
+# (Radeon 9200 / R200 via openpci + P96) and on PiStorm3D (Emu68's
+# VideoCore).
+#
+# Makefile.linux is upstream's own (SDL3, libpng, FluidSynth/FMOD), kept as
+# it was. amiga/ holds the platform layer that replaces SDL, FMOD and libpng;
+# src/engine/ is upstream's engine with the changes marked DOOM64_AMIGA.
 
-libs := sdl3 libpng gl fluidsynth
+PROJECT_NAME := $(notdir $(CURDIR))
 
-CFLAGS += $(foreach lib,$(libs),$(shell pkg-config --cflags $(lib)))
-LDFLAGS := -lm $(foreach lib,$(libs),$(shell pkg-config --libs $(lib)))
+CROSS    ?= $(HOME)/amiga-arm/bin/m68k-amigaos-
+CC       := $(CROSS)gcc
+OBJDUMP  := $(CROSS)objdump
+PYTHON   ?= python3
 
-OBJDIR=src/engine
-OUTPUT=DOOM64EX-Plus
+# the minigl.library 29.1 client SDK and AHI headers (RadeonGL's copies, not
+# part of this repository)
+RGL_DIR  ?= ../RadeonGL
+MGL_SDK  ?= $(RGL_DIR)/sdk/minigl-29.1
+AHI_INC  ?= $(RGL_DIR)/sdk/ahi/include
 
-OBJS_SRC = i_system.o am_draw.o am_map.o info.o md5.o tables.o con_console.o con_cvar.o d_devstat.o d_main.o d_net.o f_finale.o in_stuff.o g_actions.o g_demo.o g_game.o g_settings.o wi_stuff.o m_cheat.o m_menu.o m_misc.o m_fixed.o m_keys.o m_password.o m_random.o m_shift.o net_client.o net_common.o net_dedicated.o net_io.o net_loop.o net_packet.o net_query.o net_server.o net_structure.o dgl.o gl_draw.o gl_main.o gl_texture.o sc_main.o p_ceilng.o p_doors.o p_enemy.o p_user.o p_floor.o p_inter.o p_lights.o p_macros.o p_map.o p_maputl.o p_mobj.o p_plats.o p_pspr.o p_saveg.o p_setup.o p_sight.o p_spec.o p_switch.o p_telept.o p_tick.o r_clipper.o r_drawlist.o r_lights.o r_main.o r_scene.o r_bsp.o r_sky.o r_things.o r_wipe.o s_sound.o st_stuff.o i_audio.o i_main.o i_png.o i_video.o w_file.o w_merge.o w_wad.o z_zone.o i_sdlinput.o deh_io.o deh_ptr.o deh_ammo.o deh_doom.o deh_main.o deh_misc.o deh_frame.o deh_thing.o deh_weapon.o deh_mapping.o deh_str.o sha1.o i_xinput.o
+# 68060 code with the FPU (as GLQuake and GLTron); main_amiga.c refuses a
+# machine without one. -fno-peephole2: GCC's store merge (memory
+# gcc-peephole2-store-merge) breaks a word store followed by a long store.
+CPUFLAGS := -m68060 -m68881
+OPT      := -O2 -fno-strict-aliasing -fno-peephole2
 
-OBJS := $(addprefix $(OBJDIR)/, $(OBJS_SRC))
+DEFS     := -DDOOM64_AMIGA -DNDEBUG
+INCS     := -Iamiga/include -Iamiga -Isrc/engine \
+            -I$(MGL_SDK)/minigl-shared-library/include -I$(AHI_INC) \
+            -include amiga/include/amiga_port.h
+WARN     := -Wall -Wno-pointer-sign -Wno-unused-variable -Wno-unused-but-set-variable \
+            -Wno-unused-function -Wno-misleading-indentation \
+            -Werror=implicit-function-declaration -Werror=return-type
+CFLAGS   := -std=gnu99 -noixemul $(CPUFLAGS) $(OPT) $(WARN) $(DEFS) $(INCS)
+LDFLAGS  := -noixemul $(CPUFLAGS)
+LIBS     := -L$(MGL_SDK)/lib -lminigl -lm -lamiga -ldebug
 
-all: $(OUTPUT)
+# upstream's engine without the files amiga/ replaces:
+#   i_video.c i_sdlinput.c i_xinput.c  -> amiga/i_video_amiga.c, i_input_amiga.c, i_joy_amiga.c
+#   i_audio.c i_fmod_sfx.c            -> amiga/i_audio_amiga.c
+#   i_png.c                           -> amiga/i_png_amiga.c
+#   i_exception.c i_opndir.c          Windows only
+#   d_iwad.c                          not in upstream's own build either
+ENGINE_SKIP := i_video.c i_sdlinput.c i_xinput.c i_audio.c i_fmod_sfx.c i_png.c \
+               i_exception.c i_opndir.c d_iwad.c
+ENGINE_SRC  := $(filter-out $(addprefix src/engine/,$(ENGINE_SKIP)), $(wildcard src/engine/*.c))
 
-$(OUTPUT): $(OBJS)
-	$(CC) $^ $(LDFLAGS) -o $@
+AMIGA_SRC   := $(wildcard amiga/*.c)
+# Frank Wille's Paula audio interrupt (from Amiga GLQuake via GLTron, unchanged)
+AMIGA_ASM   := amiga/snd_int68k_gas.s
+
+SRCS     := $(ENGINE_SRC) $(AMIGA_SRC)
+OBJS     := $(addprefix build/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o))
+DEPS     := $(OBJS:.o=.d)
+
+OUT      := dist/$(PROJECT_NAME)
+EXE      := $(OUT)/$(PROJECT_NAME)
+
+.PHONY: all clean gog-data
+all: $(EXE)
+
+# i_main.c's main() runs on main_amiga.c's own stack
+build/src/engine/i_main.o: CFLAGS += -Dmain=doom64_main
+
+build/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+
+build/%.o: %.s
+	@mkdir -p $(dir $@)
+	$(CC) $(CPUFLAGS) -c -o $@ $<
+
+$(EXE): $(OBJS)
+	@mkdir -p $(OUT)
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) -Wl,-Map=build/$(PROJECT_NAME).map
+	@if [ -f "$(RGL_DIR)/tools/check_fpu060.py" ]; then \
+	    GCC_OBJDUMP=$(OBJDUMP) $(PYTHON) -I $(RGL_DIR)/tools/check_fpu060.py $@; fi
 
 clean:
-	rm -f $(OUTPUT) $(OUTPUT).gdb $(OUTPUT).map $(OBJS)
+	rm -rf build $(EXE)
 
+-include $(DEPS)
 
+# --- the player's game files ---------------------------------------------------
+# From the GOG installer (Windows, Inno Setup), unpacked with innoextract
+# (Homebrew). GOG= names the installer; the default is the newest
+# setup_doom_64_*.exe in ~/Downloads. The files land beside the program;
+# dist/ is git-ignored and no game file is ever committed.
+GOG_FILES := DOOM64.WAD DOOMSND.DLS Doom64.kpf
+GOG ?= $(lastword $(sort $(wildcard $(HOME)/Downloads/setup_doom_64_*.exe)))
 
+gog-data:
+	@test -n "$(GOG)" -a -f "$(GOG)" || { echo "no GOG installer: gmake gog-data GOG=<setup_doom_64_...exe>"; exit 2; }
+	@command -v innoextract >/dev/null || { echo "innoextract missing (brew install innoextract)"; exit 2; }
+	@mkdir -p $(OUT) build/gog
+	innoextract -q -e -d build/gog $(addprefix -I ,$(GOG_FILES)) "$(GOG)"
+	cp -X $(addprefix build/gog/,$(GOG_FILES)) $(OUT)/
+	@md5 -q $(OUT)/DOOM64.WAD | grep -q -e 0aaba212339c72250f8a53a0a2b6189e -e 654c57d19f5c4a52cf8c63e34caa2fd2 \
+	    && echo "DOOM64.WAD: a known remaster version" || echo "DOOM64.WAD: unknown version (not 0aaba212.../654c57d1...)"
+	@# the attract-mode demos as files, for -playdemo in tests
+	$(PYTHON) -I tools/wadlump.py $(OUT)/DOOM64.WAD DEMO1LMP=$(OUT)/demo1.lmp DEMO2LMP=$(OUT)/demo2.lmp \
+	    DEMO3LMP=$(OUT)/demo3.lmp DEMO4LMP=$(OUT)/demo4.lmp
 
+# --- FS-UAE autotest (GLTron's and RadeonGL's harness, this project's copy) ------
+# gmake autotest T=<name in test/auto>: boots fsuae/local/autotest-System-040.hdf
+# (an APFS clone of GLTron's autotest disk; its S:User-Startup runs
+# DEV:Test/AutoRun), DEV: = dist/. Serial port 1244 (RadeonGL 1240, GLTron
+# 1242). dist/Libs/RadeonGL/minigl.library = RadeonGL 0.11, whose null card
+# under FS-UAE checks every packet and can dump frames for r200view.
+# Before a run: FS-UAE must be free (pgrep -x fs-uae) and the sessions that
+# share it told (memory ask-before-starting-emulator).
+KICKSTART_FILE ?= $(HOME)/Developer/AmigaEmu/ROMs/kick32.rom
+AUTOTEST_CONFIG := fsuae/local/$(PROJECT_NAME)-autotest-040.fs-uae
+AUTOTEST_SCRIPTS := $(filter-out test/auto/README,$(wildcard test/auto/Run* test/auto/WaitDone))
+
+$(AUTOTEST_CONFIG): fsuae/autotest-040.fs-uae.in
+	mkdir -p fsuae/local
+	sed -e 's|@KICKSTART_FILE@|$(KICKSTART_FILE)|g' -e 's|@PROJECT_PATH@|$(CURDIR)|g' \
+	    -e 's|@PROJECT_DIST@|$(CURDIR)/dist|g' -e 's|@PROJECT_NAME@|$(PROJECT_NAME)|g' $< > $@
+
+.PHONY: autotest
+autotest: all $(AUTOTEST_CONFIG)
+	@test -n "$(T)" || { echo "usage: gmake autotest T=<name in test/auto>"; exit 2; }
+	@test -f fsuae/local/autotest-System-040.hdf || { echo "no fsuae/local/autotest-System-040.hdf (cp -c GLTron's)"; exit 2; }
+	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
+	@test -f $(OUT)/DOOM64.WAD || { echo "no $(OUT)/DOOM64.WAD (gmake gog-data)"; exit 2; }
+	@mkdir -p dist/Test
+	cp -X $(AUTOTEST_SCRIPTS) dist/Test/
+	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)

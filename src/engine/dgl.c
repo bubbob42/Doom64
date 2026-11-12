@@ -201,6 +201,10 @@ void dglSetVertexColor(vtx_t* v, rcolor c, word count) {
 #ifdef LOG_GLFUNC_CALLS
 	I_Printf("dglSetVertexColor(v=0x%p, c=0x%x, count=0x%x)\n", v, c, count);
 #endif
+#ifdef DOOM64_AMIGA
+	/* the bytes R, G, B, A whatever the CPU's byte order */
+	c = AMIGA_RGBA_BYTES(c);
+#endif
 	for (i = 0; i < count; i++) {
 		*(rcolor*)&v[i].r = c;
 	}

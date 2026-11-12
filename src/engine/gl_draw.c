@@ -41,6 +41,9 @@
 #include "gl_texture.h"
 #include "gl_draw.h"
 #include "r_main.h"
+#ifdef DOOM64_AMIGA
+#include "w_wad.h"
+#endif
 
 //
 // Draw_GfxImage
@@ -1153,6 +1156,13 @@ float Draw_ConsoleText(float x, float y, rcolor color,
 	vsprintf(msg, string, va);
 	va_end(va);
 
+#ifdef DOOM64_AMIGA
+	/* CONFONT came from doom64ex-plus.wad, which is not shipped: the
+	 * console then writes with the game's own small font */
+	if (W_CheckNumForName("CONFONT") == -1) {
+		return (float) Draw_Text((int) x, (int) y, color, scale, false, "%s", msg);
+	}
+#endif
 	pic = GL_BindGfxTexture("CONFONT", true);
 
 	width = (float)gfxwidth[pic];

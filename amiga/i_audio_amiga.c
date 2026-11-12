@@ -1,0 +1,780 @@
+/*
+ * i_audio_amiga.c -- Doom 64 for AmigaOS: the audio layer.
+ *
+ * Replaces src/engine/i_audio.c and i_fmod_sfx.c (FMOD) behind the same
+ * entry points s_sound.c and the menus call.
+ *
+ * Sound effects: the remaster's own samples, the RIFF WAV lumps between
+ * DS_START and DS_END of the player's DOOM64.WAD (92 of them mono, 16 bit,
+ * 22,050 Hz, one at 44,100 Hz). The sound id is the lump's index in that
+ * range, as upstream's Seq_RegisterSounds numbers them. s_sound.c computes
+ * volume (0..127) and stereo separation (0..255, 128 = centre) the classic
+ * Doom way; the pan law is linuxdoom's.
+ *
+ * How (GLTron for AmigaOS's mixer, adapted): a process of its own ("Doom64
+ * sound", priority 10) mixes 16-bit stereo at ~22 kHz in buffers of 1,024
+ * frames, integer only (16.16 positions, linear interpolation). The game's
+ * task sets each voice's sample, volumes and loop flag under a semaphore.
+ * Output (cvar s_driver "paula" or "ahi"; -ahi / -paula for one run):
+ *   - Paula (the default): Frank Wille's driver from the Amiga port of
+ *     Quake (snd_paula.c, via RadeonGL-GLQuake and GLTron): a chip-RAM ring
+ *     on two channels, 8 bit, the mixer writes up to two buffers ahead of
+ *     the play position (GLTron MEASURED this at +2.4% of a frame on the
+ *     A4000D against +4.2% through AHI);
+ *   - AHI: ahi.device (default unit), two linked requests, 16-bit stereo.
+ * Paula's channels taken by another program: AHI instead, said once.
+ *
+ * Music: the 24 MIDI tracks between DM_START and DM_END use the
+ * remaster's DLS presets 0..53. Not played yet; the plan (user,
+ * 2026-11-12) is camd.library to a MIDI device (with a preset-to-General-
+ * MIDI table) and/or a sample player.
+ *
+ * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
+ * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
+ */
+
+#include "doomdef.h"
+#include "doomstat.h"
+#include "m_misc.h"
+#include "con_cvar.h"
+#include "i_system.h"
+#include "i_audio.h"
+#include "w_wad.h"
+#include "z_zone.h"
+#include "snd_paula.h"
+
+#include <exec/types.h>
+#include <exec/memory.h>
+#include <exec/semaphores.h>
+#include <exec/io.h>
+#include <dos/dos.h>
+#include <dos/dostags.h>
+#include <devices/ahi.h>
+#include <proto/exec.h>
+#include <proto/dos.h>
+
+#include <stdio.h>
+#include <string.h>
+
+#define MIX_RATE     22050
+#define MIX_FRAMES   1024           /* a buffer: 46 ms */
+#define MIX_BYTES    (MIX_FRAMES * 4)
+#define NUM_VOICES   16             /* positional and plain effects */
+#define LOOP_SFX     NUM_VOICES     /* FMOD_StartSFXLoop's voice */
+#define LOOP_PLASMA  (NUM_VOICES + 1)
+#define ALL_VOICES   (NUM_VOICES + 2)
+#define VOL_ONE      256
+
+#define OUT_PAULA    0
+#define OUT_AHI      1
+#define PAULA_CHUNKS (PAULA_FRAMES / MIX_FRAMES)
+#define PAULA_LEAD   2
+
+/* upstream's audio driver cvar: "paula" or "ahi" here */
+CVAR_CMD(s_driver, paula) {
+	(void) cvar;
+}
+
+CVAR_EXTERNAL(s_sfxvol);
+
+/* a sample: mono, 16 bit, native byte order, one guard frame at the end */
+struct Sample {
+	WORD *data;
+	ULONG frames;
+	ULONG rate;
+};
+
+/* what the game hands the mixer, per voice */
+struct VoiceParm {
+	int sfx;            /* -1 = silent */
+	ULONG serial;       /* changes on every (re)start */
+	LONG lvol, rvol;    /* 0..VOL_ONE, global volume included */
+	int loop;
+};
+
+/* the mixer's own state of a voice */
+struct VoiceMix {
+	ULONG pos;          /* 16.16 frames */
+	ULONG serial;
+	int active;
+};
+
+static struct Sample *sfx;
+static int num_sfx;
+
+static struct SignalSemaphore parm_sem;
+static struct VoiceParm parm[ALL_VOICES];
+static volatile UBYTE voice_done[ALL_VOICES];  /* the mixer: this serial ended */
+static int parm_paused;
+
+static struct VoiceMix vmix[ALL_VOICES];
+
+/* game side */
+static int audio_ok;
+static sndsrc_t *origin[ALL_VOICES];
+static int vol_raw[ALL_VOICES], sep_raw[ALL_VOICES];
+static ULONG started[ALL_VOICES];       /* start order, for stealing */
+static ULONG start_count;
+static float sfx_volume = 80.0f;        /* 0..100 (s_sfxvol) */
+
+/* the mixer process */
+static struct Process *mix_proc;
+static struct Task *mix_parent;
+static BYTE mix_done_sig = -1;
+static volatile int mix_opened;
+static WORD *mix_buf[2];
+static LONG *mix_acc;
+static int mix_want;
+static volatile int mix_out;
+static volatile ULONG mix_rate = MIX_RATE;
+
+/* ------------------------------------------------------------------ */
+/* the samples */
+
+static ULONG WavLE32(const byte *p)
+{
+	return (ULONG) p[0] | ((ULONG) p[1] << 8) | ((ULONG) p[2] << 16) | ((ULONG) p[3] << 24);
+}
+
+static UWORD WavLE16(const byte *p)
+{
+	return (UWORD) (p[0] | (p[1] << 8));
+}
+
+/* a WAV lump into a Sample; 0 = not a PCM WAV we read */
+static int LoadWav(const byte *w, int len, struct Sample *s)
+{
+	const byte *p = w + 12, *end = w + len, *data = NULL;
+	UWORD channels = 0, bits = 0, tag = 0;
+	ULONG rate = 0, size = 0, n, i;
+
+	memset(s, 0, sizeof(*s));
+	if (len < 12 || memcmp(w, "RIFF", 4) || memcmp(w + 8, "WAVE", 4))
+		return 0;
+	while (end - p >= 8) {
+		ULONG cl = WavLE32(p + 4);
+
+		if (!memcmp(p, "fmt ", 4) && cl >= 16 && (ULONG) (end - p - 8) >= 16) {
+			tag = WavLE16(p + 8);
+			channels = WavLE16(p + 10);
+			rate = WavLE32(p + 12);
+			bits = WavLE16(p + 22);
+		} else if (!memcmp(p, "data", 4)) {
+			data = p + 8;
+			size = cl;
+			if (size > (ULONG) (end - data))
+				size = (ULONG) (end - data);
+			break;
+		}
+		if (cl > (ULONG) (end - p - 8))
+			break;
+		p += 8 + cl + (cl & 1);
+	}
+	if (tag != 1 || data == NULL || rate == 0 || (channels != 1 && channels != 2) ||
+	    (bits != 8 && bits != 16))
+		return 0;
+	n = size / (channels * (bits / 8));
+	s->data = AllocVec((n + 1) * sizeof(WORD), MEMF_ANY | MEMF_CLEAR);
+	if (s->data == NULL)
+		return 0;
+	for (i = 0; i < n; i++) {
+		LONG v;
+
+		if (bits == 16) {
+			const byte *q = data + i * channels * 2;
+
+			v = (WORD) WavLE16(q);
+			if (channels == 2)
+				v = (v + (WORD) WavLE16(q + 2)) >> 1;
+		} else {
+			const byte *q = data + i * channels;
+
+			v = (q[0] - 128) << 8;
+			if (channels == 2)
+				v = (v + ((q[1] - 128) << 8)) >> 1;
+		}
+		s->data[i] = (WORD) v;
+	}
+	s->data[n] = 0;     /* the guard frame: one-shots fade into silence */
+	s->frames = n;
+	s->rate = rate;
+	return 1;
+}
+
+static void LoadSounds(void)
+{
+	int start, end, i, ok = 0;
+
+	start = W_CheckNumForName("DS_START");
+	end = W_CheckNumForName("DS_END");
+	if (start < 0 || end <= start + 1) {
+		I_Printf("[sound] no DS_START/DS_END in the WAD: no sound effects\n");
+		return;
+	}
+	start++;
+	num_sfx = end - start;
+	sfx = AllocVec(num_sfx * sizeof(struct Sample), MEMF_ANY | MEMF_CLEAR);
+	if (sfx == NULL) {
+		num_sfx = 0;
+		return;
+	}
+	for (i = 0; i < num_sfx; i++) {
+		byte *w = W_CacheLumpNum(start + i, PU_STATIC);
+		int len = W_LumpLength(start + i);
+
+		if (w != NULL && LoadWav(w, len, &sfx[i]))
+			ok++;
+		if (w != NULL)
+			Z_Free(w);
+	}
+	I_Printf("[sound] %d of %d sound effects loaded\n", ok, num_sfx);
+}
+
+static void FreeSounds(void)
+{
+	int i;
+
+	if (sfx == NULL)
+		return;
+	for (i = 0; i < num_sfx; i++)
+		if (sfx[i].data != NULL)
+			FreeVec(sfx[i].data);
+	FreeVec(sfx);
+	sfx = NULL;
+	num_sfx = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* the mixer (its own process; integer only) */
+
+/* add one mono voice into acc (frames x 2 LONGs); 0 when a one-shot ended */
+static int MixVoice(LONG *acc, const struct Sample *s, struct VoiceMix *v, LONG lvol, LONG rvol,
+		    int loop)
+{
+	ULONG pos = v->pos, end, step, idx, frac;
+	const WORD *d = s->data;
+	LONG a, x;
+	int i;
+
+	end = s->frames << 16;
+	step = (s->rate << 16) / mix_rate;
+	for (i = 0; i < MIX_FRAMES; i++) {
+		if (pos >= end) {
+			if (!loop) {
+				v->pos = pos;
+				return 0;
+			}
+			pos -= end;
+			if (pos >= end)
+				pos = 0;
+		}
+		idx = pos >> 16;
+		frac = (pos >> 8) & 0xFF;
+		a = d[idx];
+		x = a + (((d[idx + 1] - a) * (LONG) frac) >> 8);
+		acc[i * 2] += (x * lvol) >> 8;
+		acc[i * 2 + 1] += (x * rvol) >> 8;
+		pos += step;
+	}
+	v->pos = pos;
+	return 1;
+}
+
+static void MixBuffer(WORD *out)
+{
+	struct VoiceParm p[ALL_VOICES];
+	int paused, i, any = 0;
+	LONG x;
+
+	ObtainSemaphore(&parm_sem);
+	memcpy(p, parm, sizeof(p));
+	paused = parm_paused;
+	ReleaseSemaphore(&parm_sem);
+
+	for (i = 0; i < ALL_VOICES; i++) {
+		if (p[i].sfx < 0 || p[i].sfx >= num_sfx || sfx[p[i].sfx].data == NULL) {
+			vmix[i].active = 0;
+			continue;
+		}
+		if (vmix[i].serial != p[i].serial) {
+			vmix[i].serial = p[i].serial;
+			vmix[i].pos = 0;
+			vmix[i].active = 1;
+		}
+		if (vmix[i].active)
+			any = 1;
+	}
+	if (!any || paused) {
+		memset(out, 0, MIX_BYTES);
+		return;
+	}
+	memset(mix_acc, 0, MIX_FRAMES * 2 * sizeof(LONG));
+	for (i = 0; i < ALL_VOICES; i++) {
+		if (!vmix[i].active)
+			continue;
+		if (!MixVoice(mix_acc, &sfx[p[i].sfx], &vmix[i], p[i].lvol, p[i].rvol, p[i].loop)) {
+			vmix[i].active = 0;
+			voice_done[i] = 1;
+		}
+	}
+	for (i = 0; i < MIX_FRAMES * 2; i++) {
+		x = mix_acc[i];
+		if (x > 32767)
+			x = 32767;
+		else if (x < -32768)
+			x = -32768;
+		out[i] = (WORD) x;
+	}
+}
+
+static void SendBuffer(struct AHIRequest *req, WORD *buf, struct AHIRequest *link)
+{
+	req->ahir_Std.io_Command = CMD_WRITE;
+	req->ahir_Std.io_Data = buf;
+	req->ahir_Std.io_Length = MIX_BYTES;
+	req->ahir_Std.io_Offset = 0;
+	req->ahir_Type = AHIST_S16S;
+	req->ahir_Frequency = MIX_RATE;
+	req->ahir_Volume = 0x10000;
+	req->ahir_Position = 0x8000;
+	req->ahir_Link = link;
+	SendIO((struct IORequest *) req);
+}
+
+static void AhiLoop(void)
+{
+	struct MsgPort *port;
+	struct AHIRequest *req[2] = { NULL, NULL };
+	int opened = 0, sent[2] = { 0, 0 }, cur, quit = 0;
+	ULONG sigs;
+
+	port = CreateMsgPort();
+	if (port != NULL)
+		req[0] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
+	if (req[0] != NULL) {
+		req[0]->ahir_Version = 4;
+		if (OpenDevice((CONST_STRPTR) AHINAME, AHI_DEFAULT_UNIT, (struct IORequest *) req[0], 0) == 0)
+			opened = 1;
+	}
+	if (opened) {
+		req[1] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
+		if (req[1] != NULL) {
+			CopyMem(req[0], req[1], sizeof(struct AHIRequest));
+			req[1]->ahir_Std.io_Message.mn_ReplyPort = port;
+		}
+	}
+	mix_rate = MIX_RATE;
+	mix_out = OUT_AHI;
+	mix_opened = (opened && req[1] != NULL) ? 1 : -1;
+	Signal(mix_parent, 1UL << mix_done_sig);
+
+	if (mix_opened == 1) {
+		MixBuffer(mix_buf[0]);
+		SendBuffer(req[0], mix_buf[0], NULL);
+		sent[0] = 1;
+		MixBuffer(mix_buf[1]);
+		SendBuffer(req[1], mix_buf[1], req[0]);
+		sent[1] = 1;
+		cur = 0;
+		while (!quit) {
+			sigs = Wait((1UL << port->mp_SigBit) | SIGBREAKF_CTRL_C);
+			if (sigs & SIGBREAKF_CTRL_C)
+				quit = 1;
+			while (!quit && CheckIO((struct IORequest *) req[cur])) {
+				WaitIO((struct IORequest *) req[cur]);
+				MixBuffer(mix_buf[cur]);
+				SendBuffer(req[cur], mix_buf[cur], req[cur ^ 1]);
+				cur ^= 1;
+			}
+		}
+		for (cur = 0; cur < 2; cur++) {
+			if (sent[cur]) {
+				if (!CheckIO((struct IORequest *) req[cur]))
+					AbortIO((struct IORequest *) req[cur]);
+				WaitIO((struct IORequest *) req[cur]);
+			}
+		}
+	}
+	if (req[1] != NULL)
+		DeleteIORequest((struct IORequest *) req[1]);
+	if (opened)
+		CloseDevice((struct IORequest *) req[0]);
+	if (req[0] != NULL)
+		DeleteIORequest((struct IORequest *) req[0]);
+	if (port != NULL)
+		DeleteMsgPort(port);
+}
+
+static void PaulaLoop(void)
+{
+	int next = -1, p, d;
+
+	while (!(SetSignal(0, 0) & SIGBREAKF_CTRL_C)) {
+		p = (int) (Paula_Position() / MIX_FRAMES);
+		d = (next - p) & (PAULA_CHUNKS - 1);
+		if (next < 0 || d == 0 || d > PAULA_LEAD + 1)
+			next = (p + 1) & (PAULA_CHUNKS - 1);
+		while (((next - p) & (PAULA_CHUNKS - 1)) <= PAULA_LEAD) {
+			MixBuffer(mix_buf[0]);
+			Paula_Store((ULONG) next * MIX_FRAMES, mix_buf[0], MIX_FRAMES);
+			next = (next + 1) & (PAULA_CHUNKS - 1);
+		}
+		Delay(1);
+	}
+}
+
+static void MixerProc(void)
+{
+	ULONG rate;
+
+	if (mix_want == OUT_PAULA && Paula_Open(&rate)) {
+		mix_rate = rate;
+		mix_out = OUT_PAULA;
+		mix_opened = 1;
+		Signal(mix_parent, 1UL << mix_done_sig);
+		PaulaLoop();
+		Paula_Close();
+	} else {
+		AhiLoop();
+	}
+	/* gone before the parent runs on: this code is in its seglist */
+	Forbid();
+	Signal(mix_parent, 1UL << mix_done_sig);
+}
+
+static int StartMixer(void)
+{
+	mix_opened = 0;
+	SetSignal(0, 1UL << mix_done_sig);
+	mix_proc = CreateNewProcTags(NP_Entry, (ULONG) MixerProc,
+				     NP_Name, (ULONG) "Doom64 sound",
+				     NP_Priority, 10,
+				     NP_StackSize, 8192,
+				     TAG_DONE);
+	if (mix_proc == NULL) {
+		I_Printf("[sound] the mixer process did not start: no sound\n");
+		return 0;
+	}
+	Wait(1UL << mix_done_sig);
+	if (mix_opened != 1) {
+		Wait(1UL << mix_done_sig);
+		mix_proc = NULL;
+		I_Printf("[sound] %sahi.device (unit 0) did not open: no sound\n",
+			 mix_want == OUT_PAULA ? "Paula's channels taken and " : "");
+		return 0;
+	}
+	if (mix_out == OUT_PAULA)
+		I_Printf("[sound] Paula, %lu Hz 8-bit stereo (Frank Wille's driver)\n",
+			 (unsigned long) mix_rate);
+	else
+		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo\n",
+			 mix_want == OUT_PAULA ? "Paula's channels taken: " : "", MIX_RATE);
+	return 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* game side */
+
+/* linuxdoom's pan law: sep 0 = left, 128 = centre, 255 = right */
+static void SetVolumes(int c)
+{
+	LONG vol, sep, l, r, g;
+
+	vol = vol_raw[c];
+	if (vol < 0)
+		vol = 0;
+	if (vol > 127)
+		vol = 127;
+	sep = sep_raw[c] + 1;
+	l = vol - ((vol * sep * sep) >> 16);
+	sep -= 257;
+	r = vol - ((vol * sep * sep) >> 16);
+	g = (LONG) (sfx_volume * 2.56f);        /* 0..256 */
+	parm[c].lvol = (l * 2 * g) >> 8;        /* 127 * 2 = 254 ~ VOL_ONE */
+	parm[c].rvol = (r * 2 * g) >> 8;
+}
+
+static int Playing(int c)
+{
+	return parm[c].sfx >= 0 && !voice_done[c];
+}
+
+static void StartVoice(int c, int sfx_id, int volume, int sep, int loop)
+{
+	ObtainSemaphore(&parm_sem);
+	vol_raw[c] = volume;
+	sep_raw[c] = sep;
+	SetVolumes(c);
+	parm[c].sfx = sfx_id;
+	parm[c].serial++;
+	parm[c].loop = loop;
+	voice_done[c] = 0;
+	ReleaseSemaphore(&parm_sem);
+	started[c] = ++start_count;
+}
+
+static void StopVoice(int c)
+{
+	ObtainSemaphore(&parm_sem);
+	parm[c].sfx = -1;
+	ReleaseSemaphore(&parm_sem);
+	origin[c] = NULL;
+}
+
+void I_InitSequencer(void)
+{
+	int i;
+
+	if (audio_ok)
+		return;
+	InitSemaphore(&parm_sem);
+	for (i = 0; i < ALL_VOICES; i++)
+		parm[i].sfx = -1;
+	if (M_CheckParm("-nosound"))
+		return;
+	LoadSounds();
+	if (num_sfx == 0)
+		return;
+	mix_buf[0] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
+	mix_buf[1] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
+	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(LONG), MEMF_ANY);
+	mix_done_sig = AllocSignal(-1);
+	if (mix_buf[0] == NULL || mix_buf[1] == NULL || mix_acc == NULL || mix_done_sig == -1) {
+		I_Printf("[sound] no memory for the mixer: no sound\n");
+		I_ShutdownSound();
+		return;
+	}
+	mix_want = (dstricmp(s_driver.string, "ahi") == 0) ? OUT_AHI : OUT_PAULA;
+	if (M_CheckParm("-ahi"))
+		mix_want = OUT_AHI;
+	if (M_CheckParm("-paula"))
+		mix_want = OUT_PAULA;
+	mix_parent = FindTask(NULL);
+	if (!StartMixer()) {
+		I_ShutdownSound();
+		return;
+	}
+	audio_ok = 1;
+}
+
+void I_ShutdownSound(void)
+{
+	if (mix_proc != NULL) {
+		Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
+		Wait(1UL << mix_done_sig);
+		mix_proc = NULL;
+	}
+	audio_ok = 0;
+	if (mix_done_sig != -1) {
+		FreeSignal(mix_done_sig);
+		mix_done_sig = -1;
+	}
+	if (mix_buf[0] != NULL)
+		FreeVec(mix_buf[0]);
+	if (mix_buf[1] != NULL)
+		FreeVec(mix_buf[1]);
+	if (mix_acc != NULL)
+		FreeVec(mix_acc);
+	mix_buf[0] = mix_buf[1] = NULL;
+	mix_acc = NULL;
+	FreeSounds();
+}
+
+void Amiga_AudioShutdown(void)
+{
+	I_ShutdownSound();
+}
+
+int I_GetMaxChannels(void)
+{
+	return audio_ok ? NUM_VOICES : 0;
+}
+
+int I_GetVoiceCount(void)
+{
+	int c, n = 0;
+
+	for (c = 0; c < NUM_VOICES; c++)
+		if (Playing(c))
+			n++;
+	return n;
+}
+
+sndsrc_t *I_GetSoundSource(int c)
+{
+	if (c < 0 || c >= NUM_VOICES)
+		return NULL;
+	if (!Playing(c))
+		origin[c] = NULL;
+	return origin[c];
+}
+
+void I_RemoveSoundSource(int c)
+{
+	if (c >= 0 && c < NUM_VOICES)
+		origin[c] = NULL;
+}
+
+void I_UpdateChannel(int c, int volume, int pan, fixed_t x, fixed_t y)
+{
+	(void) x;
+	(void) y;
+	if (!audio_ok || c < 0 || c >= NUM_VOICES)
+		return;
+	ObtainSemaphore(&parm_sem);
+	vol_raw[c] = volume;
+	sep_raw[c] = pan;
+	SetVolumes(c);
+	ReleaseSemaphore(&parm_sem);
+}
+
+int FMOD_StartSound(int sfx_id, sndsrc_t *orig, int volume, int pan)
+{
+	int c, best = 0;
+
+	if (!audio_ok || sfx_id < 0 || sfx_id >= num_sfx || sfx[sfx_id].data == NULL)
+		return -1;
+	/* a free voice, else the oldest */
+	for (c = 0; c < NUM_VOICES; c++) {
+		if (!Playing(c))
+			break;
+		if (started[c] < started[best])
+			best = c;
+	}
+	if (c == NUM_VOICES)
+		c = best;
+	origin[c] = orig;
+	StartVoice(c, sfx_id, volume, pan, 0);
+	return c;
+}
+
+int FMOD_StartSoundPlasma(int sfx_id)
+{
+	return FMOD_StartSound(sfx_id, NULL, 127, 128);
+}
+
+void FMOD_StopSound(sndsrc_t *orig, int sfx_id)
+{
+	int c;
+
+	if (!audio_ok)
+		return;
+	for (c = 0; c < NUM_VOICES; c++)
+		if (Playing(c) && origin[c] == orig && (sfx_id < 0 || parm[c].sfx == sfx_id))
+			StopVoice(c);
+}
+
+void I_StopSound(sndsrc_t *orig, int sfx_id)
+{
+	FMOD_StopSound(orig, sfx_id);
+}
+
+int FMOD_StartSFXLoop(int sfx_id, int volume)
+{
+	if (!audio_ok || sfx_id < 0 || sfx_id >= num_sfx)
+		return -1;
+	StartVoice(LOOP_SFX, sfx_id, volume, 128, 1);
+	return sfx_id;
+}
+
+int FMOD_StopSFXLoop(void)
+{
+	if (audio_ok)
+		StopVoice(LOOP_SFX);
+	return 0;
+}
+
+int FMOD_StartPlasmaLoop(int sfx_id, int volume)
+{
+	if (!audio_ok || sfx_id < 0 || sfx_id >= num_sfx)
+		return -1;
+	StartVoice(LOOP_PLASMA, sfx_id, volume, 128, 1);
+	return sfx_id;
+}
+
+void FMOD_StopPlasmaLoop(void)
+{
+	if (audio_ok)
+		StopVoice(LOOP_PLASMA);
+}
+
+void FMOD_PauseSFXLoop(void) { }
+void FMOD_ResumeSFXLoop(void) { }
+
+void I_PauseSound(void)
+{
+	if (!audio_ok)
+		return;
+	ObtainSemaphore(&parm_sem);
+	parm_paused = 1;
+	ReleaseSemaphore(&parm_sem);
+}
+
+void I_ResumeSound(void)
+{
+	if (!audio_ok)
+		return;
+	ObtainSemaphore(&parm_sem);
+	parm_paused = 0;
+	ReleaseSemaphore(&parm_sem);
+}
+
+void I_ResetSound(void)
+{
+	int c;
+
+	if (!audio_ok)
+		return;
+	for (c = 0; c < ALL_VOICES; c++)
+		StopVoice(c);
+}
+
+void I_SetSoundVolume(float volume)
+{
+	int c;
+
+	if (volume < 0.0f)
+		volume = 0.0f;
+	if (volume > 100.0f)
+		volume = 100.0f;
+	sfx_volume = volume;
+	if (!audio_ok)
+		return;
+	ObtainSemaphore(&parm_sem);
+	for (c = 0; c < ALL_VOICES; c++)
+		SetVolumes(c);
+	ReleaseSemaphore(&parm_sem);
+}
+
+void Chan_SetSoundVolume(float volume) { I_SetSoundVolume(volume); }
+
+/* --- music: not yet (see the top) --- */
+
+static int music_said;
+
+int FMOD_StartMusic(int mus_id)
+{
+	if (!music_said) {
+		music_said = 1;
+		I_Printf("[sound] music is not played yet (MIDI: camd.library / samples, planned)\n");
+	}
+	return mus_id;
+}
+
+void FMOD_StopMusic(sndsrc_t *orig, int mus_id) { (void) orig; (void) mus_id; }
+void FMOD_PauseMusic(void) { }
+void FMOD_ResumeMusic(void) { }
+void FMOD_CreateMusicTracksInit(void) { }
+void FMOD_CreateSfxTracksInit(void) { }
+void I_StartMusic(int mus_id) { FMOD_StartMusic(mus_id); }
+void I_SetMusicVolume(float volume) { (void) volume; }
+void Chan_SetMusicVolume(float volume) { (void) volume; }
+void Seq_SetGain(float db) { (void) db; }
+void I_SetGain(float db) { (void) db; }
+
+void I_UpdateListenerPosition(fixed_t player_world_x, fixed_t player_world_y_depth,
+	fixed_t player_eye_world_z_height, angle_t view_angle)
+{
+	(void) player_world_x; (void) player_world_y_depth;
+	(void) player_eye_world_z_height; (void) view_angle;
+}

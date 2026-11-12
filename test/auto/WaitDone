@@ -1,0 +1,49 @@
+.KEY marker/A,limit
+.BRA {
+.KET }
+; WaitDone -- wait for a done marker, {limit} x 15 s (default 40 = 10 min).
+; When it never comes: log Status, grab the screen, then send Ctrl-C to
+; Doom64 (it quits cleanly through I_Quit / I_ShutdownWait, closing its GL
+; screen -- never a hard kill), and wait a minute more for the marker.
+; Bounded, never a free loop. (AmigaDOS If has GT but no LT; VAL makes the
+; comparison numeric.)
+FailAt 1000
+Set wd_n 0
+Set wd_max 40
+If NOT "{limit}" EQ ""
+  Set wd_max {limit}
+EndIf
+Lab again
+If EXISTS {marker}
+  Skip end
+EndIf
+Set wd_n `Eval $wd_n + 1`
+Echo wait $wd_n >>DEV:Test/heartbeat.log
+If $wd_n GT $wd_max VAL
+  Echo "TIMEOUT waiting for {marker}" >>DEV:Test/auto.log
+  Status >>DEV:Test/auto.log
+  DEV:Test/Grab 0 0 640 480 TO {marker}.ppm
+  Status >ENV:wd_cli COMMAND DEV:Doom64/Doom64
+  If NOT "$wd_cli" EQ ""
+    Echo "Ctrl-C to Doom64 (CLI $wd_cli)" >>DEV:Test/auto.log
+    Break $wd_cli C
+  EndIf
+  Set wd_n 0
+  Lab late
+  If EXISTS {marker}
+    Skip end
+  EndIf
+  Set wd_n `Eval $wd_n + 1`
+  If $wd_n GT 4 VAL
+    Echo "Doom64 did not quit after Ctrl-C" >>DEV:Test/auto.log
+    Skip end
+  EndIf
+  Wait 15
+  Skip late BACK
+EndIf
+Wait 15
+Skip again BACK
+Lab end
+UnSet wd_n
+UnSet wd_max
+UnSetEnv wd_cli

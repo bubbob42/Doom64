@@ -23,9 +23,11 @@
 #ifndef __I_AUDIO_H__
 #define __I_AUDIO_H__
 
+#ifndef DOOM64_AMIGA
 #include <fmod.h>
 #include <fmod_common.h>
 #include <fmod_errors.h>
+#endif
 #include "m_fixed.h"
 
 // 20120107 bkw: Linux users can change the default FluidSynth backend here:
@@ -48,6 +50,7 @@ typedef struct {
     fixed_t z;
 } sndsrc_t;
 
+#ifndef DOOM64_AMIGA
 // FMOD Studio
 struct Sound {
     FMOD_SYSTEM* fmod_studio_system;
@@ -78,6 +81,7 @@ struct Sound {
 struct Reverb {
     FMOD_REVERB3D* fmod_reverb;
 };
+#endif /* DOOM64_AMIGA: amiga/i_audio_amiga.c has its own state */
 
 int I_GetMaxChannels(void);
 int I_GetVoiceCount(void);

@@ -225,7 +225,21 @@ void R_SetLightFactor(float lightfactor) {
 
 			v = MIN((int)((float)v * f), 255);
 
+#ifdef DOOM64_AMIGA
+			{
+				/* upstream writes ints through byte fields: on a big-endian
+				 * CPU the colour lands three bytes too far (and clobbers the
+				 * fields after base_b everywhere) */
+				int r, g, b;
+
+				R_LightGetRGB(h, s, v, &r, &g, &b);
+				light->base_r = (byte)r;
+				light->base_g = (byte)g;
+				light->base_b = (byte)b;
+			}
+#else
 			R_LightGetRGB(h, s, v, (int*)&light->base_r, (int*)&light->base_g, (int*)&light->base_b);
+#endif
 		}
 		else {
 			light->base_r = light->base_g = light->base_b = MIN((int)((float)l * f), 255);
@@ -372,6 +386,10 @@ void R_SetSegLineColor(seg_t* line, vtx_t* v, byte side) {
 	}
 
 	for (i = 0; i < 4; i++) {
+#ifdef DOOM64_AMIGA
+		*(rcolor*)&v[i].r = AMIGA_RGBA_BYTES(c[i]);
+#else
 		*(rcolor*)&v[i].r = c[i];
+#endif
 	}
 }

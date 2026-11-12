@@ -41,10 +41,14 @@
 
 // Defines for checking the endianness of the system.
 
-#if SDL_BYTEORDER == SYS_LIL_ENDIAN
+/* DOOM64_AMIGA: upstream compared against SYS_LIL_ENDIAN/SYS_BIG_ENDIAN,
+ * which nothing defines, so neither macro was ever set */
+#if SDL_BYTEORDER == SDL_LIL_ENDIAN
 #define SYS_LITTLE_ENDIAN
-#elif SDL_BYTEORDER == SYS_BIG_ENDIAN
+#elif SDL_BYTEORDER == SDL_BIG_ENDIAN
+#ifndef SYS_BIG_ENDIAN
 #define SYS_BIG_ENDIAN
+#endif
 #endif
 
 #endif // __I_SWAP_H__

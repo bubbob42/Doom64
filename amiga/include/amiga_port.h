@@ -1,0 +1,77 @@
+/*
+ * amiga_port.h -- Doom 64 for AmigaOS: forced into every source file
+ * (Makefile: -include amiga/include/amiga_port.h).
+ *
+ * exit(): the engine calls exit() from I_Quit, I_Error and others. The game
+ * runs on a stack of its own (amiga/main_amiga.c); Amiga_Exit() closes
+ * audio, input, the GL context and minigl.library, then jumps back to that
+ * stack's base, where main() frees it and returns to libnix. A plain exit()
+ * from the swapped stack would leave the GL screen open and the stack
+ * allocated.
+ *
+ * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
+ * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
+ */
+
+#ifndef DOOM64_AMIGA_PORT_H
+#define DOOM64_AMIGA_PORT_H
+
+#ifndef DOOM64_AMIGA
+#define DOOM64_AMIGA 1
+#endif
+
+/* the engine's byte-order switch (i_swap.h) */
+#ifndef SYS_BIG_ENDIAN
+#define SYS_BIG_ENDIAN 1
+#endif
+
+#include <stdlib.h>         /* exit()'s own prototype first, then the macro */
+
+#ifdef __GNUC__
+void Amiga_Exit(int rc) __attribute__((noreturn));
+#else
+void Amiga_Exit(int rc);
+#endif
+#define exit(rc) Amiga_Exit(rc)
+
+/* The engine writes log lines to stdout and stderr alike; on the Amiga
+ * they are one stream, in order, for one redirection or the console. */
+#include <stdio.h>
+#undef stderr
+#define stderr stdout
+
+/* milliseconds since the first call (timer.device, amiga/sys_amiga.c) */
+unsigned long Amiga_Ticks(void);
+/* sleep at least ms milliseconds (dos.library Delay, 20 ms steps) */
+void Amiga_Delay(unsigned long ms);
+
+struct Window;
+
+/* the GL context is up (amiga/i_video_amiga.c) */
+int Amiga_VideoOpen(void);
+/* the GL context's window: keyboard and mouse input (or NULL) */
+struct Window *Amiga_VideoWindow(void);
+/* the input layer takes over / lets go of the context's window */
+void Amiga_InputAttach(struct Window *w);
+void Amiga_InputDetach(void);
+/* shut down audio, input, video; safe to call more than once */
+void Amiga_AudioShutdown(void);
+void Amiga_InputShutdown(void);
+void Amiga_VideoShutdown(void);
+
+/* with the variable Doom64Trace set: a line to the serial port
+ * (amiga/trace_amiga.c), also when the machine stalls */
+int Amiga_TraceOn(void);
+void Amiga_Trace(const char *fmt, ...);
+
+/* the variable Doom64Tune: letters for measuring and test aids, read once */
+int Amiga_Tune(int letter);
+
+/* store an rcolor (R in the low byte, upstream's D_RGBA) as the bytes
+ * R, G, B, A -- what glColorPointer(4, GL_UNSIGNED_BYTE) and glColor4ubv
+ * read. Upstream writes the int straight into memory, which gives
+ * A, B, G, R on a big-endian machine. */
+#define AMIGA_RGBA_BYTES(c) ((((c) & 0xffu) << 24) | (((c) & 0xff00u) << 8) | \
+                             (((c) >> 8) & 0xff00u) | (((c) >> 24) & 0xffu))
+
+#endif /* DOOM64_AMIGA_PORT_H */

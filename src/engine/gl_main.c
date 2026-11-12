@@ -141,8 +141,12 @@ static bool FindExtension(const char *ext) {
             if(*terminator == ' ' || *terminator == '\0') {
                 return true;
             }
-            start = terminator;
         }
+        /* DOOM64_AMIGA: upstream advanced only after a match at a word
+         * start, so a name found inside a longer one looped forever --
+         * minigl.library's GL_MGL_ARB_multitexture contains
+         * GL_ARB_multitexture after an 'M' */
+        start = terminator;
     }
     return false;
 }
@@ -520,7 +524,11 @@ void GL_ClearView(rcolor clearcolor) {
 //
 
 boolean GL_GetBool(int x) {
+#ifdef DOOM64_AMIGA
+    GLboolean b;    /* MiniGL's GLboolean is 4 bytes: a byte would be overrun */
+#else
     byte b;
+#endif
     dglGetBooleanv(x, &b);
 
     return (bool)b;

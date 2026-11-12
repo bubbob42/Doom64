@@ -1,0 +1,19 @@
+; DemoNull -- milestone 1: Doom64 starts on minigl.library, reads the
+; player's DOOM64.WAD, plays the remaster's first demo and quits cleanly.
+; RadeonGL 0.11 with the null card under FS-UAE: the packet checker sees
+; every command; frame 300 is dumped for r200view. 640 x 480, a screen.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/demo-#? DEV:Test/heartbeat.log
+Echo "=== demo1, 640 x 480 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunDemo d1 demo1 300 -nosound
+Execute DEV:Test/WaitDone DEV:Test/demo-d1.done
+Type DEV:Test/demo-d1.log >>DEV:Test/auto.log
+Type DEV:Test/demo-d1-lib.log >>DEV:Test/auto.log
+List DEV:Doom64 >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

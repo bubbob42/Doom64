@@ -1,0 +1,120 @@
+# Doom 64 for AmigaOS
+
+Doom 64 EX+ (GNU GPL version 2 or later) for AmigaOS 3.x as a
+`minigl.library` 29.1 client. Every GL call goes through the library's
+dispatch interface (ABI 5), so the same program is meant to run on any
+`minigl.library` 29.1: RadeonGL on a Radeon 9200 (R200) behind a PCI bridge,
+PiStorm3D on a PiStorm's VideoCore.
+
+The engine is Doom 64 EX+ as of commit `97f363c2` (5 June 2025), the last
+state before its licence files were changed to id's non-commercial Doom
+Source Licence; everything here is GPL. The upstream `README.md` is the
+engine's own documentation.
+
+Status: 0.1 in progress. MAP01 loads and plays in FS-UAE on RadeonGL's null
+card (frame dumps render right in RadeonGL's `r200view`); not yet run on
+real hardware. Sound effects are written but untested; no music yet.
+
+## Game data
+
+The game itself is not part of this port. It needs the player's own copy of
+the 2020 remaster of DOOM 64 (GOG, Steam or Epic). Three files from its
+installation go beside the program:
+
+    DOOM64.WAD     the game (15,103,212 bytes; MD5 0aaba212... or 654c57d1...)
+    DOOMSND.DLS    the instrument bank (music, not used yet)
+    Doom64.kpf     the remaster's package (strings, console font; not used yet)
+
+The program looks for them in its own drawer, then in the drawer the
+variable `Doom64Data` names, then in the current directory.
+
+From the GOG installer on a Mac: `gmake gog-data` (needs `innoextract`,
+`brew install innoextract`; `GOG=<setup_doom_64_...exe>` names the
+installer, the default is the newest one in `~/Downloads`). It also copies
+the four demo lumps out as files for tests. None of this is ever committed.
+
+## Requirements
+
+- AmigaOS 3.x, a 68020 or better **with an FPU** (the build is 68060 code;
+  it also runs on Emu68, which reports a 68040)
+- `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or PiStorm3D
+- Sound: Paula (the default) or AHI (unit 0)
+
+## Running
+
+    Doom64                         the game, 640 x 480 on a screen of its own
+    Doom64 -window                 in a window on the Workbench
+    Doom64 -width 320 -height 240  another size
+    Doom64 -warp 1 -skill 3        straight into MAP01
+    Doom64 -nosound                no sound
+    Doom64 -ahi / -paula           sound through AHI / Paula for this run
+                                   (the cvar s_driver keeps the choice)
+
+Ctrl-C or the window's close gadget end it cleanly (the configuration is
+saved).
+
+Test aids: `-quitafter N` quits after N game tics; the variable
+`Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`; `Doom64Trace=1` copies
+the log and level/frame marks to the serial port (it works with
+multitasking stopped).
+
+## Building
+
+    gmake              dist/Doom64/Doom64
+    gmake gog-data     the player's game files into dist/Doom64
+    gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
+    gmake clean
+
+Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's
+`sdk/minigl-29.1` and `sdk/ahi`. `tools/hw/doom64_run.py` runs a level on a
+real Amiga through AmiAgent (default the PiStorm).
+
+## What the port changes
+
+SDL3, FMOD and libpng are replaced by a small Amiga layer in `amiga/`; shim
+headers named `SDL.h`, `SDL_opengl.h` and so on (`amiga/include/`) let the
+engine compile as it is. Changes inside the engine are marked
+`DOOM64_AMIGA`.
+
+| File | Replaces | Does |
+|---|---|---|
+| `amiga/main_amiga.c` | | FPU check, a 1 MB stack of its own, one way out (`exit` closes GL first), Ctrl-C, numbers in the C locale |
+| `amiga/i_video_amiga.c` | `i_video.c` | the MiniGL context: a screen or a window, size fallbacks, frame shots |
+| `amiga/i_input_amiga.c` | `i_sdlinput.c` | keyboard (the user's keymap for the main block), mouse (deltas while playing), wheel, Ctrl-C |
+| `amiga/i_joy_amiga.c` | `i_xinput.c` | joystick: not yet |
+| `amiga/i_audio_amiga.c` | `i_audio.c`, `i_fmod_sfx.c` | the remaster's WAV effects mixed in a process of its own, to Paula or AHI; music not yet |
+| `amiga/i_png_amiga.c` | `i_png.c` | PNG lumps without libpng (stb_image's inflate), byte-order safe |
+| `amiga/gl_proc_amiga.c` | | extension entry points from minigl.library |
+| `amiga/sys_amiga.c`, `amiga/libgcc64.c` | | clock, sleep; the 64-bit helpers `-m68060` needs |
+| `amiga/include/fixed_amiga.h` | | exact 16.16 multiply/divide without 64-bit instructions (`test/host/fixed_test.c`) |
+
+Engine fixes, all marked:
+- byte order: the map WAD's nested directory, sector/sidedef texture keys,
+  linedef flags and specials, light tags, the leaf walk, the blockmap (whose
+  upstream loop never ran), colours stored as bytes, light colours written
+  through byte fields, `int` table writes into `short` fields;
+- `FindExtension` looped forever on a name found inside a longer one
+  (minigl.library's `GL_MGL_ARB_multitexture`);
+- `GL_GetBool` passed a byte where MiniGL writes a 4-byte `GLboolean`;
+- `I_Warning` no longer draws forever once GL is up;
+- the UI graphics of `doom64ex-plus.wad` (console font, menu cursor, gamepad
+  buttons) are optional: that WAD holds game data and is not shipped.
+
+## Credits
+
+- Samuel "Kaiser" Villarreal: Doom 64 EX; Adam "Gibbon" Bilbrough and
+  contributors: Doom 64 EX+; id Software: the Doom source.
+- **Frank Wille**: the Paula sound driver (`amiga/snd_paula.c`, adapted)
+  and its audio interrupt (`amiga/snd_int68k_gas.s`, unchanged), from his
+  Amiga port of Quake; the interrupt with changes by Matt Hey.
+- Sean Barrett: stb_image (`amiga/thirdparty/`), used for inflate.
+
+## Licence
+
+GNU General Public License version 2 or later (`COPYING`). stb_image is
+public domain or MIT.
+
+## Made with AI
+
+This port was made with the help of AI. Claude, an AI model by Anthropic,
+wrote the Amiga layer, the changes, the tests and this documentation.

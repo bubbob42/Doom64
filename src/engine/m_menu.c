@@ -4076,6 +4076,12 @@ void M_DrawXInputButton(int x, int y, int button) {
 		return;
 	}
 
+#ifdef DOOM64_AMIGA
+	/* BUTTONS came from doom64ex-plus.wad, which is not shipped */
+	if (W_CheckNumForName("BUTTONS") == -1) {
+		return;
+	}
+#endif
 	pic = GL_BindGfxTexture("BUTTONS", true);
 
 	width = (float)gfxwidth[pic];
@@ -4569,7 +4575,12 @@ static void M_DrawMenuSkull(int x, int y) {
 //
 
 static void M_DrawCursor(float x, float y) {
+#ifdef DOOM64_AMIGA
+	/* CURSOR came from doom64ex-plus.wad, which is not shipped */
+	if (m_menumouse.value && W_CheckNumForName("CURSOR") != -1) {
+#else
 	if (m_menumouse.value) {
+#endif
 		int gfxIdx;
 		float factor;
 		float scale;

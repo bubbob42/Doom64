@@ -1,0 +1,25 @@
+.KEY tag/A,map/A,tics/A,frame/A,args/F
+.BRA {
+.KET }
+; RunLevel -- Doom64 starts map {map} (-warp), runs {tics} game tics
+; untouched (-quitafter) and quits, with the RadeonGL minigl.library in
+; DEV:Libs/RadeonGL (LIBS: for this run only; under FS-UAE the null card
+; checks every packet). Frame {frame} is dumped to
+; DEV:Test/lvl-{tag}-f{frame}.r2d for r200view. The engine's text goes to
+; DEV:Test/lvl-{tag}.log, the library's summary to DEV:Test/lvl-{tag}-lib.log.
+FailAt 1000
+CD DEV:Doom64
+SetEnv RadeonGLLog DEV:Test/lvl-{tag}-lib.log
+SetEnv RadeonGLDump {frame}
+SetEnv RadeonGLDumpFile DEV:Test/lvl-{tag}-f{frame}.r2d
+SetEnv Doom64Trace 1
+Assign LIBS: DEV:Libs/RadeonGL ADD
+Version LIBS:minigl.library FULL >DEV:Test/lvl-{tag}.log
+DEV:Doom64/Doom64 -warp {map} -skill 3 -quitafter {tics} {args} >>DEV:Test/lvl-{tag}.log
+Echo "Doom64 rc=$RC" >>DEV:Test/lvl-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+UnSetEnv Doom64Trace
+Echo >DEV:Test/lvl-{tag}.done done

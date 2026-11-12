@@ -24,7 +24,9 @@
 #define __I_PNG_H__
 
 #include <stdbool.h>
+#ifndef DOOM64_AMIGA
 #include <png.h>
+#endif
 #include "doomtype.h"
 
 byte* I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,

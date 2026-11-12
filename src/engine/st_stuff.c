@@ -480,6 +480,9 @@ void ST_FlashingScreen(byte r, byte g, byte b, byte a) {
 		GL_SetOrtho(1);
 
 		dglDisable(GL_TEXTURE_2D);
+#ifdef DOOM64_AMIGA
+		c = AMIGA_RGBA_BYTES(c);
+#endif
 		dglColor4ubv((byte*)&c);
 		dglRecti(SCREENWIDTH, SCREENHEIGHT, 0, 0);
 		dglEnable(GL_TEXTURE_2D);

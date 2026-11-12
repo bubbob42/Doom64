@@ -474,7 +474,14 @@ static void R_DrawVoidSky(void) {
 	GL_SetOrtho(1);
 
 	glDisable(GL_TEXTURE_2D);
+#ifdef DOOM64_AMIGA
+	{
+		rcolor c = AMIGA_RGBA_BYTES(sky->skycolor[2]);
+		glColor4ubv((byte*)&c);
+	}
+#else
 	glColor4ubv((byte*)&sky->skycolor[2]);
+#endif
 	glRecti(SCREENWIDTH, SCREENHEIGHT, 0, 0);
 	glEnable(GL_TEXTURE_2D);
 

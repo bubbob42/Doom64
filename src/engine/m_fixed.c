@@ -33,6 +33,9 @@
 #include "i_system.h"
 
 #include "m_fixed.h"
+#ifdef DOOM64_AMIGA
+#include "fixed_amiga.h"   /* exact 16.16 without 64-bit instructions */
+#endif
 
 /* ATSB 
 
@@ -71,6 +74,8 @@ FixedMul
 		"ORR	 R0, R1, R2\n\t"
 		"BX		 LR"
 	);
+#elif defined(DOOM64_AMIGA)
+	return Amiga_FixedMul(a, b);
 #else
 	return (fixed_t)(((int64_t)a * (int64_t)b) >> FRACBITS);
 #endif
@@ -94,7 +99,11 @@ fixed_t
 FixedDiv2
 (fixed_t    a,
 	fixed_t    b) {
+#ifdef DOOM64_AMIGA
+	return Amiga_FixedDiv2(a, b);
+#else
 	return (fixed_t)((((int64_t)a) << FRACBITS) / b);
+#endif
 }
 
 //

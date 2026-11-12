@@ -1,0 +1,27 @@
+.KEY tag/A,demo/A,frame/A,args/F
+.BRA {
+.KET }
+; RunDemo -- Doom64 plays one of the remaster's demos (-playdemo; the
+; engine quits when it ends) with the RadeonGL minigl.library in
+; DEV:Libs/RadeonGL (added to LIBS: for this run only; under FS-UAE it runs
+; its null card: every packet the GPU would read is checked, nothing is
+; drawn). Frame {frame} is dumped to DEV:Test/demo-{tag}-f{frame}.r2d (on the
+; Mac: RadeonGL's build/host/r200view <file> out.ppm). The engine's text goes
+; to DEV:Test/demo-{tag}.log, the library's summary to
+; DEV:Test/demo-{tag}-lib.log, a done marker when it is over.
+FailAt 1000
+CD DEV:Doom64
+SetEnv RadeonGLLog DEV:Test/demo-{tag}-lib.log
+SetEnv RadeonGLDump {frame}
+SetEnv RadeonGLDumpFile DEV:Test/demo-{tag}-f{frame}.r2d
+SetEnv Doom64Trace 1
+Assign LIBS: DEV:Libs/RadeonGL ADD
+Version LIBS:minigl.library FULL >DEV:Test/demo-{tag}.log
+DEV:Doom64/Doom64 -playdemo {demo} {args} >>DEV:Test/demo-{tag}.log
+Echo "Doom64 rc=$RC" >>DEV:Test/demo-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+UnSetEnv Doom64Trace
+Echo >DEV:Test/demo-{tag}.done done

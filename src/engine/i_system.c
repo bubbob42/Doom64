@@ -61,6 +61,11 @@
 #include "gl_draw.h"
 #include "i_xinput.h"
 
+#ifdef DOOM64_AMIGA
+#include <dos/var.h>
+#include <proto/dos.h>
+#endif
+
 extern void I_ShutdownSound(void);
 
 CVAR(i_interpolateframes, 1);
@@ -88,6 +93,8 @@ ticcmd_t        emptycmd;
 void I_Sleep(unsigned long usecs) {
 #ifdef _WIN32
 	Sleep((DWORD)usecs);
+#elif defined(DOOM64_AMIGA)
+	Amiga_Delay(usecs);     /* the argument is milliseconds (see below) */
 #else
 	struct timespec tc;
 	tc.tv_sec = usecs / 1000;
@@ -287,6 +294,33 @@ char* I_FindDataFile(char* file) {
 		return NULL;
 	}
 
+#ifdef DOOM64_AMIGA
+	/* beside the program, then in the drawer the variable Doom64Data
+	 * names (e.g. the GOG files left where they were copied to), then
+	 * the current directory */
+	{
+		char var[256];
+		LONG n;
+
+		snprintf(path, 511, "PROGDIR:%s", file);
+		if (I_FileExists(path))
+			return path;
+		n = GetVar((CONST_STRPTR) "Doom64Data", (STRPTR) var, sizeof(var), 0);
+		if (n > 0) {
+			char last = var[n - 1];
+
+			snprintf(path, 511, (last == ':' || last == '/') ? "%s%s" : "%s/%s", var, file);
+			if (I_FileExists(path))
+				return path;
+		}
+		snprintf(path, 511, "%s", file);
+		if (I_FileExists(path))
+			return path;
+		free(path);
+		return NULL;
+	}
+#endif
+
 	if ((dir = SDL_GetBasePath())) {
 		snprintf(path, 511, "%s%s", dir, file);
 		if (I_FileExists(path)) {
@@ -450,7 +484,13 @@ void I_Warning(const char* string, ...) {
 	I_Printf("\n********* WARNING *********\n");
 	I_Printf("%s", buff);
 
+#ifdef DOOM64_AMIGA
+	/* upstream draws a warning forever once GL is up (no way out); here a
+	 * warning is a log line, as it is before GL starts */
+	if (0) {
+#else
 	if (usingGL) {
+#endif
 		while (1) {
 			GL_ClearView(0xFF000000);
 			Draw_Text(0, 0, WHITE, 1, 1, "Warning - %s\n", buff);
@@ -491,6 +531,9 @@ void I_Printf(const char* string, ...) {
 	vsprintf(buff, string, va);
 	va_end(va);
 	printf("%s", buff);
+#ifdef DOOM64_AMIGA
+	Amiga_Trace("%s", buff);
+#endif
 	if (console_initialized) {
 		CON_AddText(buff);
 	}

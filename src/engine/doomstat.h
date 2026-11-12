@@ -187,8 +187,15 @@ typedef struct {
 	int         id;
 	int         music;
 	boolean    enteronly;
+#ifdef DOOM64_AMIGA
+	/* sc_main.c writes 'i' table entries as int: a short field gets the
+	 * value's wrong half on a big-endian CPU */
+	int         pic_x;
+	int         pic_y;
+#else
 	short       pic_x;
 	short       pic_y;
+#endif
 	boolean    nointermission;
 	boolean    scrolltextend;
 	char        text[512];
