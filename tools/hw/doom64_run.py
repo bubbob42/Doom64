@@ -81,6 +81,15 @@ def quit_blankers(a):
         'Work:Testing/C/CxBreak NewMode Blanker DPMSManager'
     cx = a.exec_command(cmd, timeout=30)[1]
     print('CxBreak:', ' | '.join(l.strip() for l in cx.splitlines() if l.strip()))
+    if 'STILL RUNNING' in cx:
+        # a blanking blanker ignores CTRL-C until it wakes: a small mouse move
+        # (GLTron's runner does the same), then once more
+        a.input_move_rel(5, 0)
+        time.sleep(0.5)
+        a.input_move_rel(-5, 0)
+        time.sleep(1.5)
+        cx = a.exec_command(cmd, timeout=30)[1]
+        print('CxBreak again:', ' | '.join(l.strip() for l in cx.splitlines() if l.strip()))
     titles = [s['title'] for s in a.screens()]
     if 'STILL RUNNING' in cx or any('dpms' in t.lower() or 'blank' in t.lower() for t in titles):
         raise SystemExit('NOT STARTED: a blanker is still running or its screen is up %r' % titles)

@@ -699,6 +699,17 @@ void GL_SetTextureMode(int mode) {
 
 	state = &gl_env_state[curunit];
 
+#ifdef DOOM64_AMIGA
+	/* Without a combine extension upstream still asks for GL_COMBINE_ARB
+	 * (DL_BeginDrawList, r_things.c, r_scene.c, r_sky.c ...). RadeonGL
+	 * refuses it and stays in MODULATE, which is the intended fallback;
+	 * PiStorm3D 30.0 took the request and drew the world nearly black
+	 * (MEASURED on the PiStorm, 2026-11-12). Ask for MODULATE ourselves. */
+	if (mode == GL_COMBINE_ARB && !gl_has_combiner) {
+		mode = GL_MODULATE;
+	}
+#endif
+
 	if (state->mode == mode) {
 		return;
 	}
@@ -713,6 +724,12 @@ void GL_SetTextureMode(int mode) {
 
 void GL_SetCombineState(int combine) {
 	gl_env_state_t* state;
+
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
 
 	state = &gl_env_state[curunit];
 
@@ -730,6 +747,12 @@ void GL_SetCombineState(int combine) {
 
 void GL_SetCombineStateAlpha(int combine) {
 	gl_env_state_t* state;
+
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
 
 	state = &gl_env_state[curunit];
 
@@ -776,6 +799,12 @@ void GL_SetEnvColor(float* param) {
 void GL_SetCombineSourceRGB(int source, int target) {
 	gl_env_state_t* state;
 
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
+
 	state = &gl_env_state[curunit];
 
 	if (state->source_rgb[source] == target) {
@@ -792,6 +821,12 @@ void GL_SetCombineSourceRGB(int source, int target) {
 
 void GL_SetCombineSourceAlpha(int source, int target) {
 	gl_env_state_t* state;
+
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
 
 	state = &gl_env_state[curunit];
 
@@ -810,6 +845,12 @@ void GL_SetCombineSourceAlpha(int source, int target) {
 void GL_SetCombineOperandRGB(int operand, int target) {
 	gl_env_state_t* state;
 
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
+
 	state = &gl_env_state[curunit];
 
 	if (state->operand_rgb[operand] == target) {
@@ -826,6 +867,12 @@ void GL_SetCombineOperandRGB(int operand, int target) {
 
 void GL_SetCombineOperandAlpha(int operand, int target) {
 	gl_env_state_t* state;
+
+#ifdef DOOM64_AMIGA
+	if (!gl_has_combiner) {
+		return;     /* combine-only state: see GL_SetTextureMode */
+	}
+#endif
 
 	state = &gl_env_state[curunit];
 

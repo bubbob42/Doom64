@@ -312,6 +312,8 @@ static void ReadMouse(void)
  * a level runs untouched for that long; the remaster's demo lumps are in
  * the N64 format, which EX+'s -playdemo does not read) */
 static int quit_after = -1;
+static unsigned long frames_shown;     /* I_FinishUpdate calls */
+static unsigned long level_frames, level_ms;    /* at the first level frame */
 
 void I_StartTic(void)
 {
@@ -323,8 +325,12 @@ void I_StartTic(void)
 		quit_after = (p && p < myargc - 1) ? datoi(myargv[p + 1]) : 0;
 	}
 	if (quit_after > 0 && gametic >= quit_after) {
-		I_Printf("[input] -quitafter %d: quitting at gametic %d, %lu ms\n", quit_after, gametic,
-			 Amiga_Ticks());
+		unsigned long now = Amiga_Ticks(), n = frames_shown - level_frames, ms = now - level_ms;
+
+		I_Printf("[input] -quitafter %d: quitting at gametic %d, %lu ms\n", quit_after, gametic, now);
+		if (ms > 0)
+			I_Printf("[input] %lu frames in %lu ms since the level started: %lu.%lu fps\n", n, ms,
+				 n * 1000UL / ms, (n * 10000UL / ms) % 10UL);
 		I_Quit();
 	}
 
@@ -348,10 +354,13 @@ void I_StartTic(void)
 
 void I_FinishUpdate(void)
 {
-	static unsigned long frames;
-
-	if ((++frames % 30) == 1)
-		Amiga_Trace("[trace] frame %lu, gametic %d, %lu ms\n", frames, gametic, Amiga_Ticks());
+	frames_shown++;
+	if (level_ms == 0 && gamestate == GS_LEVEL && gametic > 0) {
+		level_frames = frames_shown;
+		level_ms = Amiga_Ticks();
+	}
+	if ((frames_shown % 30) == 1)
+		Amiga_Trace("[trace] frame %lu, gametic %d, %lu ms\n", frames_shown, gametic, Amiga_Ticks());
 	I_UpdateGrab();
 	Amiga_VideoBeforeSwap();
 	Amiga_VideoSwap();
