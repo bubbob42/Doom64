@@ -94,5 +94,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.2  restarting a level: the melt takes seconds, not minutes, and the
+     menu after it is intact
 0.1  Doom 64 EX+ on minigl.library 29.1: the Installer, Mason's icons and
      an AmigaGuide manual

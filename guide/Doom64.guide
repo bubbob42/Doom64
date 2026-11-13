@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.1 (13.11.2026)
+@$VER: Doom64.guide 0.2 (13.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.1@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 0.2@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -288,6 +288,8 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.2 (13.11.2026)  restarting a level: the melt takes seconds, not
+                  minutes, and the menu after it is intact
 0.1 (13.11.2026)  Doom 64 EX+ on minigl.library 29.1: the Installer,
                   Mason's icons and this guide
 @endnode
