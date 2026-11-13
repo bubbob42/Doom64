@@ -1,6 +1,6 @@
-Short:        DOOM 64 (2020 remaster data) on minigl.library
+Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
-Author:       S. Villarreal, A. Bilbrough and contributors (Doom 64 EX+), M. Gerards (Amiga port)
+Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
 Version:      @VERSION@
 Architecture: m68k-amigaos >= 3.1
@@ -9,7 +9,7 @@ Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
               minigl.library 29.1: driver/video/RadeonGL 0.11+ for a
               Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+;
               the game's files from your own DOOM 64 (2020 remaster).
-Kurz:         DOOM 64 (Daten des Remasters von 2020) fuer minigl.library
+Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
 Doom 64 for AmigaOS  --  @VERSION@  --  @DATE@
 
