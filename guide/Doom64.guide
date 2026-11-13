@@ -1,0 +1,293 @@
+@database "Doom64.guide"
+@$VER: Doom64.guide 0.1 (13.11.2026)
+@(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
+@author Marcus Gerards
+@wordwrap
+
+@node Main "Doom 64 for AmigaOS"
+
+@{b}Doom 64 for AmigaOS 0.1@{ub} -- DOOM 64 in 3D, on minigl.library
+
+DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
+it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
+to AmigaOS 3.x. It draws through minigl.library, so the same program runs
+with RadeonGL on a Radeon 9200 (R200) and with PiStorm3D on a PiStorm.
+
+The game itself is not in this package: Doom 64 plays the files of your
+own copy of the 2020 remaster (GOG, Steam or Epic).
+
+    @{" What you need                         " link Requirements}
+    @{" The game's files                      " link GameData}
+    @{" Installing                            " link Installing}
+    @{" Playing                               " link Playing}
+    @{" Keys                                  " link Keys}
+    @{" The Video options                     " link Video}
+    @{" Starting it from a Shell              " link Shell}
+    @{" Speed                                 " link Speed}
+    @{" Known limits                          " link Limits}
+    @{" Credits and licence                   " link Credits}
+    @{" History                               " link History}
+@endnode
+
+@node Requirements "What you need"
+@toc Main
+@next GameData
+
+@{b}What you need@{ub}
+
+@{b}AmigaOS 3.1 or newer@{ub} and a @{b}68040 or 68060 with FPU@{ub}. The
+program is 68060 code with single-precision FPU instructions that a 68881
+or 68882 does not have; it runs on a 68040 too, and on a PiStorm's Emu68.
+
+@{b}minigl.library 29.1@{ub} (dispatch ABI 5) in LIBS: -- one of:
+
+  @{b}RadeonGL@{ub} 0.11 or later, for an ATI Radeon 8500 to 9250 (R200)
+  behind a PCI bridge (Mediator, Prometheus, G-REX). RadeonGL 0.12 adds
+  vertical sync without a torn wedge at the top of the picture.
+
+  @{b}PiStorm3D@{ub} 30.0, the PiStorm's library for its VideoCore.
+
+@{b}Memory@{ub}: about 30 MB of fast memory in a level (a PiStorm uses
+about 56 MB, PiStorm3D's own buffers included).
+
+@{b}Sound@{ub}: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
+sound card.
+
+@{b}The game's files@{ub} from your copy of the 2020 remaster: see
+@{"The game's files" link GameData}.
+@endnode
+
+@node GameData "The game's files"
+@toc Main
+@prev Requirements
+@next Installing
+
+@{b}The game's files@{ub}
+
+Doom 64 needs three files from the installation of the 2020 remaster of
+DOOM 64 (GOG, Steam or Epic, on a PC or Mac):
+
+    DOOM64.WAD     the game (15,103,212 bytes)
+    DOOMSND.DLS    the music's instruments (the music is not played yet)
+    Doom64.kpf     the remaster's package (the menus' texts)
+
+Copy them to the Amiga, into the Doom64 drawer beside the program. The
+Installer can do it for you when you have copied them to the Amiga first.
+
+Doom 64 looks for them in its own drawer first, then in the drawer the
+variable @{b}Doom64Data@{ub} names (SetEnv SAVE Doom64Data Work:Games/D64,
+for example), then in the current drawer.
+@endnode
+
+@node Installing "Installing"
+@toc Main
+@prev GameData
+@next Playing
+
+@{b}Installing@{ub}
+
+Double-click @{b}Install@{ub} in the Doom64 drawer of the archive. The
+Installer asks where Doom 64 should go (Work: if there is one) and makes a
+drawer named Doom64 there, unless one is there already (an older
+installation: its settings and the game's files are kept). It copies the
+program and this guide into it and gives the drawer its icon when it has
+none of its own. It checks the processor, offers to copy the game's files
+from a drawer you choose, and tells you at the end whether a
+minigl.library is installed and what is still missing.
+
+To install by hand, copy the contents of the @{b}Files@{ub} drawer, the
+guide and its icon into a drawer of your choice, and the game's files
+beside the program.
+
+The settings are saved as @{b}config.cfg@{ub} in the program's drawer when
+you quit. An installation over an older one keeps them.
+@endnode
+
+@node Playing "Playing"
+@toc Main
+@prev Installing
+@next Keys
+
+@{b}Playing@{ub}
+
+Double-click @{b}Doom64@{ub}. It opens a 640 x 480 screen of its own and
+shows the title; any key brings up the menu, where @{b}New Game@{ub}
+starts. Started from Workbench, the program's messages appear in a window
+of their own, which stays open after the game until you close it.
+
+The first moments of a level load its textures (about half a second on a
+PiStorm, five on an A4000D with a 68060); the level then fades in.
+
+Ctrl-C, Quit Game in the menu, or the window's close gadget (in a window)
+end it cleanly; the settings are saved.
+@endnode
+
+@node Keys "Keys"
+@toc Main
+@prev Playing
+@next Video
+
+@{b}Keys@{ub}
+
+    W / S            forward / back
+    A / D            step left / right
+    Cursor < / >     turn left / right
+    Mouse            turn (and look, as the options set it)
+    Ctrl, left button     fire
+    Right button     jump
+    Space, E         use (doors, switches)
+    Shift            run
+    0 to 8           the weapons
+    Mouse wheel      next / previous weapon
+    Tab              the map; + and - zoom it, F follows you, Q pans
+    F1 / F2          quick save / quick load
+    F3 / F4          save / load
+    F5               a screenshot
+    F6               brightness
+    Esc              the menu
+    Ctrl-C           quit (the settings are saved)
+
+Options > Controls sets them as you like. The main keyboard follows your
+keymap.
+@endnode
+
+@node Video "The Video options"
+@toc Main
+@prev Keys
+@next Shell
+
+@{b}The Video options@{ub}
+
+Options > Video has the Amiga's settings, laid out as in GLQuake:
+
+  @{b}Screen Mode@{ub}: Return lists the screen modes the library offers
+  (on a PiStorm, the display's 32-bit modes); choose one with Return.
+
+  @{b}Screen Depth@{ub}: 16 or 32 bit.
+
+  @{b}Display Sync@{ub} -- how a finished picture is shown:
+
+    Off          at once: the fastest, but a turn may show a tear line
+    VSync        once the beam has left the picture: no tearing (the
+                 default)
+    Steady       each frame waits until it is on the screen: whole
+                 refreshes, steady but slower
+    3 Buffers    three pictures in turn, switched in the blank
+
+  On a Radeon, VSync costs about one frame in twenty and is the best
+  choice. On a PiStorm, Doom 64 shows its frames by itself, by panning a
+  screen of its own at the blank: 58 to 59 frames a second on a 60 Hz
+  display, without tearing.
+
+Every change counts at once: the screen opens again after the frame, and
+in a level its textures load again (half a second on a PiStorm, about
+five on an A4000D). A mode that does not open falls back to the one that
+ran.
+@endnode
+
+@node Shell "Starting it from a Shell"
+@toc Main
+@prev Video
+@next Speed
+
+@{b}Starting it from a Shell@{ub}
+
+    Doom64                         the game, 640 x 480 on a screen of its own
+    Doom64 -window                 in a window on the Workbench screen
+    Doom64 -width 320 -height 240  another size
+    Doom64 -warp 1 -skill 3        straight into MAP01
+    Doom64 -nosound                no sound
+    Doom64 -ahi / -paula           sound through AHI / Paula
+    Doom64 -setvars v_vsync 0      a setting for this run (here: no sync)
+
+Its messages go to the Shell; add >RAM:Doom64.log to keep them.
+@endnode
+
+@node Speed "Speed"
+@toc Main
+@prev Shell
+@next Limits
+
+@{b}Speed@{ub}
+
+MAP01 at 640 x 480, a camera tour through the level:
+
+    A4000D, 68060/50, Radeon 9200, RadeonGL 0.12
+      vertical sync           about 50 frames a second
+    A1200, PiStorm CM4 (Emu68), PiStorm3D 30.0
+      own present, 60 Hz      58 to 59 (the display's limit)
+      without sync            about 110
+
+The port draws the same picture as Doom 64 EX+ with less work -- the
+sight checks, the floors and ceilings, the numbers on the status bar, the
+frame interpolation and the texture loading each made faster and checked
+to give exactly the results of the original code.
+@endnode
+
+@node Limits "Known limits"
+@toc Main
+@prev Speed
+@next Credits
+
+@{b}Known limits@{ub}
+
+@{b}Music@{ub} is not played yet; the sound effects are (the remaster's
+own, from DOOM64.WAD).
+
+The remaster's @{b}demos@{ub} are in the Nintendo 64's format, which the
+engine cannot play: the title stays on screen until you press a key.
+
+@{b}Joysticks and pads@{ub} are not supported yet.
+
+@{b}RadeonGL@{ub} has no GL_MIRRORED_REPEAT: walls that mirror their
+texture repeat it instead.
+
+There is no network play.
+@endnode
+
+@node Credits "Credits and licence"
+@toc Main
+@prev Limits
+@next History
+
+@{b}Credits and licence@{ub}
+
+@{b}DOOM 64@{ub} by Midway; the 2020 remaster by Nightdive Studios. Doom
+by id Software.
+
+@{b}Doom 64 EX@{ub} by Samuel "Kaiser" Villarreal; @{b}Doom 64 EX+@{ub} by
+Adam "Gibbon" Bilbrough and contributors. This port is built on Doom 64
+EX+ as of commit 97f363c2 (5 June 2025), the last state under the GNU
+GPL.
+
+@{b}Frank Wille@{ub}: the Paula sound driver and its audio interrupt, from
+his Amiga port of Quake; the interrupt with changes by @{b}Matt Hey@{ub}.
+
+@{b}Martin "Mason" Merz@{ub} drew the Doom 64 program and drawer icons
+for this port. The Install and AmigaGuide icons are AmigaOS 3.2's own
+(his artwork too), and the text icon's GlowIcon is from his AmigaOS 3.2
+icon pack, by his permission.
+
+@{b}Sean Barrett@{ub}: stb_image, used for inflate.
+
+Doom 64 EX+ and this port are under the @{b}GNU General Public License@{ub},
+version 2 or later (COPYING); the complete source is in the archive's
+Source drawer. stb_image is public domain or MIT. The game's data is not
+part of this package and not covered by its licence.
+
+@{b}Made with AI@{ub}: this port was made with the help of AI. Claude, an
+AI model by Anthropic, wrote the Amiga layer, the changes, the tests and
+this documentation.
+
+The Amiga port: Marcus Gerards.
+@endnode
+
+@node History "History"
+@toc Main
+@prev Credits
+
+@{b}History@{ub}
+
+0.1 (13.11.2026)  Doom 64 EX+ on minigl.library 29.1: the Installer,
+                  Mason's icons and this guide
+@endnode

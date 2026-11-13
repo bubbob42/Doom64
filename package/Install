@@ -1,0 +1,254 @@
+; Install -- Commodore/Amiga Installer script for Doom 64 for AmigaOS
+; =========================================================================
+; Installs Doom 64 for AmigaOS (Doom 64 EX+ for minigl.library) into a
+; drawer of its own, <chosen>/Doom64 -- made when it is not there yet, used
+; as it is when it is (an older installation: its settings and the game's
+; files are kept). The form of GLTron's and GLQuake for R200's package/
+; Install: the user chooses the drawer that holds Doom64's drawer.
+;
+;   Files/Doom64(.info)       the program (Mason's icon)
+;   Doom64.guide(.info)       the manual
+;   Icons/Doom64Drawer.info   the drawer's icon, only when the drawer has none
+;
+; The GAME is not in the package: Doom 64 needs the player's own copy of the
+; 2020 remaster (GOG, Steam or Epic), whose DOOM64.WAD, DOOMSND.DLS and
+; Doom64.kpf go beside the program. Above NOVICE the Installer offers to copy
+; them from a drawer (the one the variable Doom64Data names, when it is
+; set: the program reads its files from there too); the closing page says
+; what is still missing. config.cfg, the player's settings, is not in the
+; package: an installation over an older one keeps it.
+;
+; Written for the V44 Installer of AmigaOS 3.2, like GLTron's (whose
+; measured traps apply here too). It runs from the package drawer: every
+; (source ...) path is relative to it. minigl.library is not installed here
+; (RadeonGL and PiStorm3D have archives of their own); the closing page
+; says whether one is there.
+;
+; NOVICE asks nothing: every ask below has a nested-if novice default.
+; WARNING: compare CPUs with (database "cpu" "68060"), the exact form.
+; WARNING: never (exists "Vol:") for a volume that may not be mounted;
+; (getassign "Work" "av") reads the list in memory.
+; WARNING: one substitution per parenthesis pair; join strings with (cat).
+; =========================================================================
+
+(welcome "This will install Doom 64 for AmigaOS, Doom 64 EX+ for "
+         "minigl.library, into a drawer of its own. The game itself comes "
+         "from your own copy of the 2020 remaster of DOOM 64.\n")
+
+(set #minos 40)
+(set #os (/ (getversion) 65536))
+(if (< #os #minos)
+    (abort ("Doom 64 requires AmigaOS 3.1 (V%ld) or newer.\n" #minos)
+           ("This system reports Kickstart V%ld.\n" #os))
+)
+
+; --- the CPU and its FPU ---------------------------------------------------
+; The program is 68060 code with some 1,500 FPU instructions a 68881/68882
+; does not have (fsmul, fsmove, fsadd ...): a 68040 or 68060 with FPU. A
+; PiStorm's Emu68 reports a 68040.
+(if (database "fpu" "NOFPU")
+    (abort "Doom 64 needs a CPU with a floating-point unit (FPU).\n\n"
+           "This system has none. Doom 64 runs on a 68040 or 68060 with FPU.")
+)
+(set #cpuok 0)
+(if (database "cpu" "68040") (set #cpuok 1))
+(if (database "cpu" "68060") (set #cpuok 1))
+(if (= #cpuok 0)
+    (abort "Doom 64 needs a 68040 or 68060 with FPU.\n\n"
+           "This system has a slower processor.")
+)
+
+; --- the drawer ------------------------------------------------------------
+; The parent: Work: when it is mounted, else SYS: -- an askdir cannot offer a
+; drawer that is not there. Doom64's drawer is always <parent>/Doom64.
+(set #defbase "SYS:")
+(if (NOT (= (getassign "Work" "av") "")) (set #defbase "Work:"))
+(if (= @user-level 0)
+    (set #where #defbase)
+    (set #where
+        (askdir
+            (prompt "Where should Doom 64 go?\n"
+                    "A drawer 'Doom64' is made in the one you choose.")
+            (help "Choose the drawer that will hold Doom 64's drawer: Work:, "
+                  "for example. Doom 64 looks for the game's files "
+                  "(DOOM64.WAD, DOOMSND.DLS, Doom64.kpf) beside the program "
+                  "and saves its settings there as config.cfg. When the "
+                  "drawer you choose already holds a Doom64 drawer (an older "
+                  "installation), Doom 64 goes into it; its settings and the "
+                  "game's files are kept.\n\n"
+                  @askdir-help)
+            (default #defbase)
+        )
+    )
+)
+(set #dest (tackon #where "Doom64"))
+; whether the drawer has an icon of its own -- asked BEFORE anything is
+; made: the Installer gives a drawer it creates a default icon (measured on
+; the PiStorm, 3.2.2, by GLTron's), which is no icon of the user's
+(set #hadicon (exists (cat #dest ".info") (noreq)))
+(set #hadcfg (exists (tackon #dest "config.cfg") (noreq)))
+(if (<> (exists #dest (noreq)) 2)
+    (makedir #dest
+        (prompt ("Creating the drawer\n%s" #dest))
+        (help @makedir-help)
+    )
+)
+(set @default-dest #dest)
+
+; --- the files -------------------------------------------------------------
+(copyfiles
+    (prompt "Copying Doom 64.")
+    (help "The program and its icon.\n\n"
+          @copyfiles-help)
+    (source "Files")
+    (dest #dest)
+    (all)
+    (infos)
+    (optional "force")
+)
+(copyfiles
+    (prompt "Copying the manual, Doom64.guide.")
+    (help @copyfiles-help)
+    (source "Doom64.guide")
+    (dest #dest)
+    (infos)
+    (optional "force")
+)
+
+; --- the drawer's icon, when it had none ----------------------------------
+; Mason's drawer icon over the default icon the Installer gave the drawer.
+; A drawer that had an icon of its own keeps it.
+(if (= #hadicon 0)
+    (copyfiles
+        (prompt ("Giving the drawer %s its icon." #dest))
+        (help "A drawer that has an icon of its own keeps it.\n\n"
+              @copyfiles-help)
+        (source "Icons/Doom64Drawer.info")
+        (dest #where)
+        (newname "Doom64.info")
+        (optional "force" "nofail")
+    )
+)
+
+; --- the game's files (the player's own) ----------------------------------
+; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments, not played
+; yet) and Doom64.kpf (the remaster's strings) go with it. Above NOVICE,
+; when the drawer has no DOOM64.WAD yet: copy them from a drawer the user
+; chooses. The default is the drawer the variable Doom64Data names (the
+; program reads its files from there too), else the parent.
+(set #envdata (getenv "Doom64Data"))
+(set #havewad (exists (tackon #dest "DOOM64.WAD") (noreq)))
+(set #copied 0)
+(set #gamedir "")
+(if (AND (= #havewad 0) (> @user-level 0))
+    (if (askbool
+            (prompt "Doom 64 needs the game's files from your copy of the "
+                    "2020 remaster (GOG, Steam or Epic): DOOM64.WAD, "
+                    "DOOMSND.DLS and Doom64.kpf.\n\n"
+                    "Copy them into the Doom64 drawer now, from a drawer "
+                    "you choose?")
+            (help "The files are in the remaster's installation drawer on "
+                  "a PC or Mac. Copy that drawer (or just the three files) "
+                  "to the Amiga first, then choose it here. You can also "
+                  "copy the files into the Doom64 drawer later yourself.\n\n"
+                  @askbool-help)
+            (default 1)
+        )
+        (
+            (set #gamedef #where)
+            (if (NOT (= #envdata ""))
+                (if (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1)
+                    (set #gamedef #envdata)))
+            (set #gamedir
+                (askdir
+                    (prompt "Choose the drawer that holds DOOM64.WAD.")
+                    (help "The drawer with the remaster's DOOM64.WAD, "
+                          "DOOMSND.DLS and Doom64.kpf.\n\n"
+                          @askdir-help)
+                    (default #gamedef)
+                )
+            )
+            (if (= (exists (tackon #gamedir "DOOM64.WAD") (noreq)) 1)
+                (
+                    (copyfiles
+                        (prompt "Copying the game, DOOM64.WAD.")
+                        (help @copyfiles-help)
+                        (source (tackon #gamedir "DOOM64.WAD"))
+                        (dest #dest)
+                        (optional "force")
+                    )
+                    (if (= (exists (tackon #gamedir "DOOMSND.DLS") (noreq)) 1)
+                        (copyfiles
+                            (prompt "Copying the instruments, DOOMSND.DLS.")
+                            (help @copyfiles-help)
+                            (source (tackon #gamedir "DOOMSND.DLS"))
+                            (dest #dest)
+                            (optional "force" "nofail")
+                        )
+                    )
+                    (if (= (exists (tackon #gamedir "Doom64.kpf") (noreq)) 1)
+                        (copyfiles
+                            (prompt "Copying the remaster's package, Doom64.kpf.")
+                            (help @copyfiles-help)
+                            (source (tackon #gamedir "Doom64.kpf"))
+                            (dest #dest)
+                            (optional "force" "nofail")
+                        )
+                    )
+                    (set #copied 1)
+                )
+            )
+        )
+    )
+)
+(set #havewad (exists (tackon #dest "DOOM64.WAD") (noreq)))
+(set #havekpf (exists (tackon #dest "Doom64.kpf") (noreq)))
+
+; --- minigl.library --------------------------------------------------------
+; Doom 64 needs minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later,
+; or PiStorm3D 30.0. (getversion) of a library file: version << 16 | revision.
+(set #mgl (exists "LIBS:minigl.library" (noreq)))
+(set #mglver 0)
+(if (= #mgl 1) (set #mglver (/ (getversion "LIBS:minigl.library") 65536)))
+
+; --- done ------------------------------------------------------------------
+(complete 100)
+(set #closing
+    (cat ("Doom 64 is in\n%s\n\n" #dest)
+         "Double-click Doom64 there to play; Doom64.guide is the manual."))
+(if (AND (= #havewad 0) (NOT (= #gamedir "")))
+    (set #closing
+        (cat #closing
+             ("\n\nThere is no DOOM64.WAD in %s, so nothing was copied." #gamedir))))
+(if (= #havewad 0)
+    (if (AND (NOT (= #envdata ""))
+             (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1))
+        (set #closing
+            (cat #closing
+                 ("\n\nDoom 64 reads the game's files from %s " #envdata)
+                 "(the variable Doom64Data)."))
+        (set #closing
+            (cat #closing
+                 "\n\nBefore you play, copy DOOM64.WAD, DOOMSND.DLS and "
+                 "Doom64.kpf from your copy of the 2020 remaster (GOG, Steam "
+                 "or Epic) into the Doom64 drawer."))))
+(if (AND (= #havewad 1) (= #havekpf 0))
+    (set #closing
+        (cat #closing
+             "\n\nDoom64.kpf is missing: copy it from the remaster too (the "
+             "menus' texts come from it).")))
+(if (= #mgl 0)
+    (set #closing
+        (cat #closing
+             "\n\nThere is no minigl.library in LIBS: yet. Doom 64 needs one: "
+             "RadeonGL (driver/video/RadeonGL) for a Radeon 8500 to 9250, or "
+             "PiStorm3D on a PiStorm.")))
+(if (AND (= #mgl 1) (< #mglver 29))
+    (set #closing
+        (cat #closing
+             ("\n\nLIBS:minigl.library is version %ld; Doom 64 needs 29.1 " #mglver)
+             "or later (RadeonGL, or PiStorm3D on a PiStorm).")))
+(if (= #hadcfg 1)
+    (set #closing
+        (cat #closing "\n\nYour settings (config.cfg) are kept.")))
+(exit #closing)

@@ -1,0 +1,152 @@
+; InstallRun -- Doom 64's Installer (the package drawer staged as
+; DEV:Release/Doom64 by tools/make_release.sh --stage), unattended, then
+; the installed game and its manual. GLTron's GLTronInstallRun:
+;   A: NOVICE, a fresh drawer, no minigl.library in LIBS: -- Doom64(.info),
+;      Doom64.guide(.info) and the drawer's icon installed, NO game files
+;      (NOVICE asks nothing); the closing page says what is missing.
+;   T: the INSTALLED Doom64 runs MAP01 on RadeonGL 0.11's null card with
+;      the game's files found through the variable Doom64Data (DEV:Doom64).
+;   B: NOVICE again, over it, with a config.cfg decoy and RadeonGL's
+;      library in LIBS: -- the decoy untouched, the closing page says the
+;      settings are kept and nothing about minigl.library.
+;   C: from nothing at AVERAGE (DEV:Test/InstallClicksAverage), Doom64Data
+;      set: the askdir page offers Work:, the drawer Doom64 is made in it,
+;      the askbool copies the game's files and the askdir for them offers
+;      DEV:Doom64 -- DOOM64.WAD, DOOMSND.DLS, Doom64.kpf copied.
+;   U: the installed Doom64 runs MAP01 again, Doom64Data UNSET: its own
+;      copies of the game's files.
+;   G: the installed Doom64.guide in MultiView -- grabbed, then one link
+;      followed and grabbed.
+; The machine is a 68040 with FPU.
+; WARNING: writes Work:Doom64 (or SYS:Doom64) INSIDE THE AUTOTEST HDF,
+; with 43 MB of game files in run C; deleted at the end.
+; LIMIT 900
+FailAt 1000
+Wait 8
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Set inst SYS:System/Installer
+If NOT EXISTS $inst
+  Set inst SYS:Utilities/Installer
+EndIf
+Version $inst >>DEV:Test/auto.log
+Assign >NIL: Work: EXISTS
+If WARN
+  Set parent SYS:
+  Set dest SYS:Doom64
+Else
+  Set parent Work:
+  Set dest Work:Doom64
+EndIf
+Echo "expected drawer: $dest" >>DEV:Test/auto.log
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+UnSetEnv Doom64Data
+Echo "minigl.library in LIBS: before A:" >>DEV:Test/auto.log
+Version LIBS:minigl.library >>DEV:Test/auto.log
+Delete >NIL: RAM:InstDone#? DEV:Test/inst-#?.ppm DEV:Test/guide-#?.ppm DEV:Test/inst-run#? QUIET
+Stack 20000
+
+Echo "=== A: first run (NOVICE), a fresh drawer ===" >>DEV:Test/auto.log
+CD DEV:Release/Doom64
+Run >NIL: Execute DEV:Test/InstallClicks RAM:InstDone1 a
+FailAt 100
+$inst SCRIPT DEV:Release/Doom64/Install APPNAME "Doom64" MINUSER NOVICE DEFUSER NOVICE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone1 done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+List $dest.info LFORMAT "  drawer icon %n %l" >>DEV:Test/auto.log
+Version $dest/Doom64 >>DEV:Test/auto.log
+
+Echo "=== T: the installed Doom64, the game's files through Doom64Data ===" >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL ADD
+SetEnv Doom64Data DEV:Doom64
+SetEnv RadeonGLLog DEV:Test/inst-run1-lib.log
+CD $dest
+$dest/Doom64 -warp 1 -skill 3 -quitafter 100 -nosound >DEV:Test/inst-run1.log
+Echo "  Doom64 rc=$RC" >>DEV:Test/auto.log
+UnSetEnv RadeonGLLog
+Search DEV:Test/inst-run1.log "W_Init" >>DEV:Test/auto.log
+Search DEV:Test/inst-run1.log "quitting at" >>DEV:Test/auto.log
+Search DEV:Test/inst-run1-lib.log "checker errors" >>DEV:Test/auto.log
+If EXISTS $dest/config.cfg
+  Echo "  the game saved $dest/config.cfg" >>DEV:Test/auto.log
+EndIf
+
+Echo "=== B: second run (NOVICE), over it, config.cfg there, minigl in LIBS: ===" >>DEV:Test/auto.log
+Echo >$dest/config.cfg "// a decoy: the Installer must not touch it"
+Version LIBS:minigl.library >>DEV:Test/auto.log
+Wait 4
+CD DEV:Release/Doom64
+Run >NIL: Execute DEV:Test/InstallClicks RAM:InstDone2 b
+FailAt 100
+$inst SCRIPT DEV:Release/Doom64/Install APPNAME "Doom64" MINUSER NOVICE DEFUSER NOVICE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone2 done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+Echo "  config.cfg now:" >>DEV:Test/auto.log
+Type $dest/config.cfg >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+
+Echo "=== C: from nothing again (AVERAGE), the game's files copied ===" >>DEV:Test/auto.log
+CD RAM:
+Delete >NIL: $dest ALL QUIET
+Delete >NIL: $dest.info QUIET
+If EXISTS $dest
+  Echo "  FAIL: $dest still there before C" >>DEV:Test/auto.log
+EndIf
+SetEnv Doom64Data DEV:Doom64
+CD DEV:Release/Doom64
+Run >NIL: Execute DEV:Test/InstallClicksAverage RAM:InstDone3 c
+FailAt 100
+$inst SCRIPT DEV:Release/Doom64/Install APPNAME "Doom64" MINUSER NOVICE DEFUSER AVERAGE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone3 done
+UnSetEnv Doom64Data
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+List $dest.info LFORMAT "  drawer icon %n %l" >>DEV:Test/auto.log
+Echo "  in the parent $parent (Doom64 and Doom64.info only):" >>DEV:Test/auto.log
+List $parent PAT=(Doom64#?|DOOM64.WAD|DOOMSND.DLS) LFORMAT "    %n" >>DEV:Test/auto.log
+
+Echo "=== U: the installed Doom64 on its own copies of the game's files ===" >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL ADD
+SetEnv RadeonGLLog DEV:Test/inst-run2-lib.log
+CD $dest
+$dest/Doom64 -warp 1 -skill 3 -quitafter 100 -nosound >DEV:Test/inst-run2.log
+Echo "  Doom64 rc=$RC" >>DEV:Test/auto.log
+UnSetEnv RadeonGLLog
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+Search DEV:Test/inst-run2.log "quitting at" >>DEV:Test/auto.log
+Search DEV:Test/inst-run2.log "[kpf]" >>DEV:Test/auto.log
+Search DEV:Test/inst-run2-lib.log "checker errors" >>DEV:Test/auto.log
+
+Echo "=== G: the installed manual in MultiView ===" >>DEV:Test/auto.log
+Run >NIL: SYS:Utilities/MultiView $dest/Doom64.guide
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/guide-main.ppm
+; TAB moves on from the first link ("What you need") to the second, RETURN
+; follows it: "The game's files" (MEASURED 2026-11-13)
+DEV:Test/InputPoke KEY=66
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/guide-node.ppm
+Echo "  grabbed guide-main.ppm, guide-node.ppm" >>DEV:Test/auto.log
+
+CD RAM:
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

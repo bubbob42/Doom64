@@ -5,6 +5,8 @@
 #   gmake gog-data     copy DOOM64.WAD, DOOMSND.DLS and Doom64.kpf out of the
 #                      player's GOG installer into dist/ (never committed)
 #   gmake clean        build/ and dist/<project>/<project>
+#   gmake release-drawer / release-archive / release-test   the package
+#                      (tools/make_release.sh, see the end of this file)
 #
 # GCC only (m68k-amigaos-gcc, libnix): a third-party C99 port, like GLQuake
 # and GLTron for R200. Every gl call goes through minigl.library's ABI-5
@@ -173,7 +175,7 @@ gog-data:
 # share it told (memory ask-before-starting-emulator).
 KICKSTART_FILE ?= $(HOME)/Developer/AmigaEmu/ROMs/kick32.rom
 AUTOTEST_CONFIG := fsuae/local/$(PROJECT_NAME)-autotest-040.fs-uae
-AUTOTEST_SCRIPTS := $(filter-out test/auto/README,$(wildcard test/auto/Run* test/auto/WaitDone))
+AUTOTEST_SCRIPTS := $(filter-out test/auto/README,$(wildcard test/auto/Run* test/auto/WaitDone test/auto/InstallClicks*))
 
 $(AUTOTEST_CONFIG): fsuae/autotest-040.fs-uae.in
 	mkdir -p fsuae/local
@@ -188,4 +190,29 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f $(OUT)/DOOM64.WAD || { echo "no $(OUT)/DOOM64.WAD (gmake gog-data)"; exit 2; }
 	@mkdir -p dist/Test
 	cp -X $(AUTOTEST_SCRIPTS) dist/Test/
+	@# RadeonGL's screen grab and input injection (the Installer and menu tests)
+	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp -X ../RadeonGL/dist/Test/$$t dist/Test/; done
+	@# InstallRun installs from the staged package drawer, DEV:Release/Doom64
+	@if [ "$(T)" = InstallRun ]; then tools/make_release.sh --stage; fi
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
+
+# --- the release (tools/make_release.sh; Reflector's target names) -----------
+# The package: one drawer Doom64 with the Installer (package/Install), the
+# manual (guide/Doom64.guide), COPYING, Files/ (the program, Mason's icon),
+# Icons/ (the drawer's) and the complete source (git archive HEAD, GPL) --
+# never the game's files, which are the player's own.
+#   gmake release-drawer   the package drawer, staged as DEV:Release/Doom64
+#   gmake release-archive  release/Doom64.lha + release/Doom64.readme (the
+#                          tree must be committed: Source is HEAD)
+#   gmake release-test     the whole archive from an uncommitted tree, as
+#                          build/release/Doom64-test.lha
+#   gmake autotest T=InstallRun   the Installer, unattended, in FS-UAE
+.PHONY: release-drawer release-archive release-test
+release-drawer:
+	tools/make_release.sh --stage
+
+release-archive:
+	tools/make_release.sh
+
+release-test:
+	tools/make_release.sh --test-archive

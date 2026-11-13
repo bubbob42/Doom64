@@ -1,0 +1,98 @@
+Short:        DOOM 64 (2020 remaster data) on minigl.library
+Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
+Author:       S. Villarreal, A. Bilbrough and contributors (Doom 64 EX+), M. Gerards (Amiga port)
+Type:         game/shoot
+Version:      @VERSION@
+Architecture: m68k-amigaos >= 3.1
+Distribution: Aminet
+Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
+              minigl.library 29.1: driver/video/RadeonGL 0.11+ for a
+              Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+;
+              the game's files from your own DOOM 64 (2020 remaster).
+Kurz:         DOOM 64 (Daten des Remasters von 2020) fuer minigl.library
+
+Doom 64 for AmigaOS  --  @VERSION@  --  @DATE@
+
+
+WHAT IT IS
+
+DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
+it back -- in 3D on an Amiga. This is Doom 64 EX+, the PC engine for the
+remaster's data, ported to AmigaOS 3.x as a minigl.library 29.1 program:
+the same binary runs with RadeonGL on an R200 Radeon and with PiStorm3D on
+a PiStorm. Paula sound by default (the remaster's own effects), AHI as an
+option; the screen mode, depth and display sync change from the menu at
+once.
+
+THE GAME IS NOT IN THIS ARCHIVE. Doom 64 plays the files of your own copy
+of the 2020 remaster of DOOM 64 (GOG, Steam or Epic): DOOM64.WAD,
+DOOMSND.DLS and Doom64.kpf from its installation drawer.
+
+
+REQUIREMENTS
+
+- AmigaOS 3.1 or newer; a 68040 or 68060 with FPU (the program is 68060
+  code; it also runs on a PiStorm's Emu68)
+- minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later
+  (driver/video/RadeonGL) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
+  PiStorm3D 30.0 on a PiStorm
+- about 30 MB of fast memory (a PiStorm uses about 56 MB)
+- the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf
+- sound: Paula (the default) or AHI
+
+
+INSTALLATION
+
+Copy the remaster's three files to the Amiga, then double-click Install in
+the Doom64 drawer. The Installer asks where Doom 64 goes (a drawer of its
+own), copies the program and the manual, offers to copy the game's files
+from a drawer you choose, and says at the end whether a minigl.library is
+installed and what is still missing. Doom64.guide is the manual.
+
+
+SPEED
+
+MAP01, 640 x 480, a camera tour: A4000D (68060/50, Radeon 9200, RadeonGL
+0.12) about 50 frames a second with vertical sync; A1200 with a PiStorm
+CM4 and PiStorm3D 58 to 59 with its own present on a 60 Hz display (the
+display's limit), about 110 without sync.
+
+
+KNOWN LIMITS
+
+- The music is not played yet; the sound effects are.
+- The remaster's demos (Nintendo 64 format) are not played.
+- No joystick or pad yet; no network play.
+- RadeonGL has no mirrored texture repeat: such walls repeat their texture.
+
+
+CREDITS
+
+DOOM 64 by Midway; the 2020 remaster by Nightdive Studios; Doom by id
+Software. Doom 64 EX by Samuel "Kaiser" Villarreal, Doom 64 EX+ by Adam
+"Gibbon" Bilbrough and contributors (this port: EX+ as of 97f363c2, the
+last state under the GPL). Frank Wille: the Paula sound driver, from his
+Amiga port of Quake (its interrupt with changes by Matt Hey). Martin
+"Mason" Merz: the Doom 64 program and drawer icons, drawn for this port.
+The Install and AmigaGuide icons are AmigaOS 3.2's own (his artwork too),
+the text icon's GlowIcon from his AmigaOS 3.2 icon pack, by his
+permission. Sean Barrett: stb_image (inflate).
+
+
+LICENCE
+
+GNU General Public License version 2 or later, as Doom 64 EX+ (COPYING);
+the complete source is in the archive's Source drawer. The game's data is
+not part of this archive and not covered by its licence.
+
+
+MADE WITH AI
+
+This port was made with the help of AI. Claude, an AI model by Anthropic,
+wrote the Amiga layer, the changes, the tests and the documentation.
+
+
+HISTORY
+
+0.1  Doom 64 EX+ on minigl.library 29.1: the Installer, Mason's icons and
+     an AmigaGuide manual

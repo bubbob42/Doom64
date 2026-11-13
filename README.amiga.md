@@ -35,8 +35,9 @@ the four demo lumps out as files for tests. None of this is ever committed.
 
 ## Requirements
 
-- AmigaOS 3.x, a 68020 or better **with an FPU** (the build is 68060 code;
-  it also runs on Emu68, which reports a 68040)
+- AmigaOS 3.1 or newer, a **68040 or 68060 with FPU** (the build is 68060
+  code with single-precision FPU instructions a 68881/68882 does not have;
+  it also runs on a PiStorm's Emu68, which reports a 68040)
 - `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or newer, or
   PiStorm3D. RadeonGL 0.12 adds tear-free sync without the torn top
   wedge; 0.13 adds GL_ARB_multitexture, and Doom 64 then lights the world
@@ -154,6 +155,15 @@ with `DPROF=1` does all of it on a real Amiga.
     gmake autotest T=LevelProf   FS-UAE: the same, profiled
     gmake autotest T=LevelFlats  FS-UAE: the faster flats against upstream's,
                                  byte for byte (Doom64Tune=V)
+    gmake autotest T=WbStart     FS-UAE: from its icon, as a double-click
+                                 starts it; the settings saved at the quit
+    gmake autotest T=MenuBindings  FS-UAE: the Bindings page (render the
+                                 frame with RadeonGL's r200view)
+    gmake autotest T=InstallRun  FS-UAE: the Installer at NOVICE and AVERAGE,
+                                 then the installed game and its guide
+    gmake release-drawer         the package drawer as DEV:Release/Doom64
+    gmake release-archive        release/Doom64.lha and its Aminet readme
+                                 (commit first: the Source drawer is HEAD)
     gmake clean
 
 Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's
@@ -189,7 +199,15 @@ Engine fixes, all marked:
 - `GL_GetBool` passed a byte where MiniGL writes a 4-byte `GLboolean`;
 - `I_Warning` no longer draws forever once GL is up;
 - the UI graphics of `doom64ex-plus.wad` (console font, menu cursor, gamepad
-  buttons) are optional: that WAD holds game data and is not shipped.
+  buttons) are optional: that WAD holds game data and is not shipped;
+- the small font (`Draw_Text`: the Bindings page, the menus' small texts,
+  the console without `CONFONT`) takes its glyph rows from the texture's
+  height: the remaster's `SFONT` is 256 x 64, EX+'s own 256 x 16, and with
+  upstream's halves the letters came from an empty band
+  (`test/auto/MenuBindings`);
+- `G_ExecuteFile` closes `config.cfg` after reading it: left open, its lock
+  made the save at the quit fail on AmigaDOS, so no setting was ever kept
+  (`test/auto/WbStart`).
 
 ## Credits
 

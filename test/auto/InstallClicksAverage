@@ -1,0 +1,56 @@
+.KEY DONE/A,TAG/A
+.BRA {
+.KET }
+; InstallClicksAverage -- the clicks for InstallRun's run C, at AVERAGE
+; (DEFUSER AVERAGE): the askdir page for the parent, then Doom64's own
+; question -- copy the game's files now? (askbool, default yes) -- and the
+; askdir page for their drawer (the default: the drawer Doom64Data names).
+; GLTron's geometry (MEASURED on the same OS 3.2 Installer), counted from
+; the Installer window's bottom-left corner ("/Install" in its title):
+;
+;   welcome page      Proceed            (126, -33)
+;   options page      Proceed            (126, -33)
+;   askdir page       Proceed            (85, -51);  (126, -33) there is
+;                                        "Make New Drawer"
+;   askbool page      Yes                (126, -33)   (the grid's first)
+;   closing pages     the one button     (248, -15)
+;
+; Every step grabs the screen first (inst-<TAG>-<step>.ppm): the account of
+; every page, and of a page this list does not expect.
+;
+;   Run >NIL: Execute DEV:Test/InstallClicksAverage RAM:InstDone3 c
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-01.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-02.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-03.ppm
+DEV:Test/InputPoke WIN="/Install" X=85 Y=-51 CLICKS=1
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-04.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05.ppm
+DEV:Test/InputPoke WIN="/Install" X=85 Y=-51 CLICKS=1
+; the game's files: 43 MB from DEV: onto the hard file
+Wait 60
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-06.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-07.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-08.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-stuck.ppm
+EndIf

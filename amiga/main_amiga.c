@@ -1,7 +1,8 @@
 /*
  * main_amiga.c -- Doom 64 for AmigaOS: the program's entry.
  *
- * - Refuses a machine without an FPU (the build is -m68881).
+ * - Refuses a machine without a 68040's or 68060's FPU (the build is
+ *   68060 code: -m68060 -m68881).
  * - Runs the game (src/engine/i_main.c's main, compiled as doom64_main) on
  *   a stack of its own: libnix ignores __stack, and the engine's recursion
  *   (BSP walk, zone allocator, script parser) needs far more than a
@@ -122,8 +123,12 @@ int main(int argc, char *argv[])
 	struct Task *me;
 	int rc;
 
-	if (!(SysBase->AttnFlags & (AFF_68881 | AFF_FPU40))) {
-		printf("Doom64 needs a 68020 or better with an FPU.\n");
+	/* the 68040's FPU, not just any: the build is 68060 code with some
+	 * 1,500 single-precision instructions (fsmul, fsmove, fsadd ...) that a
+	 * 68881/68882 does not have. exec sets AFF_FPU40 for a 68040 or 68060
+	 * with FPU (and Emu68 for its 68040). */
+	if (!(SysBase->AttnFlags & AFF_FPU40)) {
+		printf("Doom64 needs a 68040 or 68060 with FPU.\n");
 		return 20;
 	}
 	CNumbers();
