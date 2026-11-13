@@ -119,6 +119,8 @@ void Amiga_FlatsReport(void);
 void Amiga_SightReport(void);
 /* r_bsp.c: the floor/ceiling tests' comparison (Doom64Tune=K) */
 void Amiga_LeafReport(void);
+/* gl_texture.c: how many env textures multitexture made (at -quitafter) */
+void Amiga_EnvReport(void);
 
 /* store an rcolor (R in the low byte, upstream's D_RGBA) as the bytes
  * R, G, B, A -- what glColorPointer(4, GL_UNSIGNED_BYTE) and glColor4ubv

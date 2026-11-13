@@ -171,10 +171,18 @@ boolean GL_CheckExtension(const char *ext) {
 // GL_RegisterProc
 //
 
+#ifdef DOOM64_AMIGA
+static int amiga_gl_inits;  /* GL_Init calls: a new context repeats the same misses */
+#endif
+
 void* GL_RegisterProc(const char *address) {
     void *proc = SDL_GL_GetProcAddress(address);
 
+#ifdef DOOM64_AMIGA
+    if(!proc && amiga_gl_inits == 0) {
+#else
     if(!proc) {
+#endif
         CON_Warnf("GL_RegisterProc: Failed to get proc address: %s", address);
         return NULL;
     }
@@ -677,13 +685,8 @@ void GL_Init(void) {
     usingGL = true;
 
 #ifdef DOOM64_AMIGA
-    {
-        static int cmd_added;
-
-        if(cmd_added) {
-            return;
-        }
-        cmd_added = 1;
+    if(amiga_gl_inits++ > 0) {
+        return;     /* the command once */
     }
 #endif
     G_AddCommand("dumpglext", CMD_DumpGLExtensions, 0);

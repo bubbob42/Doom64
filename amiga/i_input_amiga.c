@@ -350,6 +350,7 @@ void I_StartTic(void)
 		Amiga_FlatsReport();
 		Amiga_SightReport();
 		Amiga_LeafReport();
+		Amiga_EnvReport();
 		I_Quit();
 	}
 

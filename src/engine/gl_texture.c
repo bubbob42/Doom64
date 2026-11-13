@@ -94,6 +94,7 @@ static gl_env_state_t gl_env_state[GL_MAX_TEX_UNITS];
 static int curunit = -1;
 #ifdef DOOM64_AMIGA
 static int amiga_virtual_unit;      /* see GL_SetTextureUnit */
+static int amiga_env_stale;         /* unit 1 holds envtexture: see GL_UpdateEnvTexture */
 #endif
 
 CVAR_EXTERNAL(r_fillmode);
@@ -595,6 +596,9 @@ void GL_BindEnvTexture(void) {
 #endif
 
 	dmemset(rgb, 0xff, sizeof(rcolor) * 16);
+#ifdef DOOM64_AMIGA
+	amiga_env_stale = 1;    /* the next colour is bound again */
+#endif
 
 	if (envtexture == 0) {
 		dglGenTextures(1, &envtexture);
@@ -617,6 +621,29 @@ void GL_BindEnvTexture(void) {
 
 static rcolor lastenvcolor = 0;
 
+#ifdef DOOM64_AMIGA
+/* With multitexture (RadeonGL's release after 0.12) upstream writes each new
+ * light colour into unit 1's one 4x4 env texture with glTexSubImage2D, in
+ * the middle of the frame, while draws before it still use the old
+ * contents: RadeonGL then flushes and waits for the card (a texture hazard,
+ * Core_TexHazard) at every switch. Instead each colour gets a 4x4 texture
+ * of its own, made once and then only bound (the light levels give about
+ * 130 colours, the skies a few more); a full table falls back to upstream's
+ * update. Agreed with the RadeonGL session, 2026-11-13. */
+#define AMIGA_ENV_CACHE 256
+static rcolor amiga_env_color[AMIGA_ENV_CACHE];
+static dtexture amiga_env_tex[AMIGA_ENV_CACHE];
+static int amiga_env_n;
+#endif
+
+#ifdef DOOM64_AMIGA
+void Amiga_EnvReport(void) {
+	if (amiga_env_n > 0) {
+		I_Printf("[gl] env textures: %i light colours bound on unit 1 (of %i)\n", amiga_env_n, AMIGA_ENV_CACHE);
+	}
+}
+#endif
+
 void GL_UpdateEnvTexture(rcolor color) {
 	rcolor env;
 	rcolor rgb[16];
@@ -631,9 +658,16 @@ void GL_UpdateEnvTexture(rcolor color) {
 		return;
 	}
 
+#ifdef DOOM64_AMIGA
+	if (lastenvcolor == color && !amiga_env_stale) {
+		return;
+	}
+	amiga_env_stale = 0;
+#else
 	if (lastenvcolor == color) {
 		return;
 	}
+#endif
 
 	dglActiveTextureARB(GL_TEXTURE1_ARB);
 
@@ -650,6 +684,33 @@ void GL_UpdateEnvTexture(rcolor color) {
 		*c++ = (byte)((env >> 24) & 0xff);
 	}
 
+#ifdef DOOM64_AMIGA
+	for (i = 0; i < amiga_env_n; i++) {
+		if (amiga_env_color[i] == color) {
+			break;
+		}
+	}
+	if (i < amiga_env_n) {
+		dglBindTexture(GL_TEXTURE_2D, amiga_env_tex[i]);
+		dglActiveTextureARB(GL_TEXTURE0_ARB);
+		return;
+	}
+	if (amiga_env_n < AMIGA_ENV_CACHE) {
+		dglGenTextures(1, &amiga_env_tex[amiga_env_n]);
+		dglBindTexture(GL_TEXTURE_2D, amiga_env_tex[amiga_env_n]);
+		dglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, (byte*)rgb);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+		GL_SetTextureFilter();
+		amiga_env_color[amiga_env_n] = color;
+		amiga_env_n++;
+		dglActiveTextureARB(GL_TEXTURE0_ARB);
+		return;
+	}
+	if (envtexture != 0) {
+		dglBindTexture(GL_TEXTURE_2D, envtexture);  /* not a cached colour's */
+	}
+#endif
 	dglTexSubImage2D(
 		GL_TEXTURE_2D,
 		0,
@@ -1060,6 +1121,10 @@ void GL_ReleaseTextures(void) {
 	GL_DumpTextures();
 	GL_UnloadTexture(&dummytexture);
 	GL_UnloadTexture(&envtexture);
+	for (i = 0; i < amiga_env_n; i++) {
+		GL_UnloadTexture(&amiga_env_tex[i]);
+	}
+	amiga_env_n = 0;
 	lastenvcolor = 0;
 	curunit = has_GL_ARB_multitexture ? -1 : 0;
 	for (i = 0; i < GL_MAX_TEX_UNITS; i++) {
