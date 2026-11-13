@@ -132,9 +132,184 @@ void WIPE_FadeScreen(int fadetics) {
 
 	GL_SetState(GLSTATE_BLEND, 0);
 	GL_UnloadTexture(&wipeMeltTexture);
+#ifdef DOOM64_AMIGA
+	/* The wipe binds its own texture past GL_BindGfxTexture's cache: curgfx
+	 * still named the big font from before, so a menu opened at once (an
+	 * Esc pressed during the melt opens it before the level is loaded, and
+	 * the level waits while it is open) skipped the bind and drew its
+	 * letters from the deleted wipe texture -- red slivers on black (the
+	 * user's photo, 2026-11-13). The frame's R_RenderPlayerView resets the
+	 * caches, but no frame of the level comes before that menu. */
+	GL_ResetTextures();
+#endif
 
 	allowmenu = true;
 }
+
+#ifdef DOOM64_AMIGA
+//
+// The melt without reading the screen back (2026-11-13). Upstream's melt
+// copies the whole screen into its texture after each of its 80 steps
+// (glCopyTexSubImage2D). minigl.library reads the frame back for that: on
+// RadeonGL an idle wait, the frame over the PCI bridge and a 1024 x 512
+// texture uploaded again, every step -- a restart sat on the red melt for
+// ages on the A4000D (the user's photo). Each step is linear in the
+// picture: drawn as it is (plus 1/255 red, GL_ADD), then the picture
+// shifted down by 0.5 px x the step number blended over at 16/255. After n
+// steps the picture is therefore the first one summed over shifts, the
+// shift D being the sum of the steps taken (each with probability a =
+// 16/255): its distribution follows exactly from step to step (half-pixel
+// units, up to 79 x 80 / 2). Drawn as AMIGA_MELT_BINS copies of the one
+// captured picture, each at the mean shift of a twelfth of that
+// distribution, averaged by blending, and the red that the steps add,
+// uniform, on top; the fade after it scales the same picture down instead
+// of capturing it again. One read-back instead of 82. Second-order
+// differences: the rows above a shifted copy (upstream's moving quad leaves
+// them unblended) and the 16-bit frame's rounding between steps.
+// Doom64Tune=U runs upstream's melt.
+//
+
+#define AMIGA_MELT_STEPS 80
+#define AMIGA_MELT_BINS 12
+#define AMIGA_MELT_MAXD ((AMIGA_MELT_STEPS - 1) * AMIGA_MELT_STEPS / 2)
+
+static float amiga_melt_p[AMIGA_MELT_MAXD + 1];
+
+/* the picture after `steps' steps (its shift distribution in
+ * amiga_melt_p, maxd its last half-pixel), at brightness b */
+static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
+	static vtx_t q[4];
+	float cut[AMIGA_MELT_BINS];
+	float w, wsum, dsum, total;
+	float red;
+	int bin, d, j;
+	byte bb;
+
+	GL_ClearView(0xFF000000);
+
+	bb = (byte)(b * 255.0f + 0.5f);
+	total = 0.0f;
+	for (j = 0; j < AMIGA_MELT_BINS; j++) {
+		cut[j] = (float)(j + 1) / (float)AMIGA_MELT_BINS;
+	}
+
+	/* the copies, from the smallest shift up; copy i at the alpha that
+	 * keeps the blend an average: w_i / (w_0 + ... + w_i) */
+	bin = 0;
+	wsum = dsum = 0.0f;
+	for (d = 0; d <= maxd; d++) {
+		w = amiga_melt_p[d];
+		wsum += w;
+		dsum += w * (float)d;
+		if ((total + wsum >= cut[bin] - 1e-6f && wsum > 0.0f) || d == maxd) {
+			float shift;
+			float alpha;
+
+			if (wsum <= 0.0f) {
+				break;
+			}
+			shift = (dsum / wsum) * 0.5f;
+			total += wsum;
+			alpha = wsum / total;
+			for (j = 0; j < 4; j++) {
+				q[j] = base[j];
+				q[j].y += shift;
+			}
+			dglSetVertexColor(q, D_RGBA(bb, bb, bb, (byte)(alpha * 255.0f + 0.5f)), 4);
+			GL_Draw2DQuad(q, 1);
+			wsum = dsum = 0.0f;
+			while (bin < AMIGA_MELT_BINS - 1 && total >= cut[bin] - 1e-6f) {
+				bin++;
+			}
+		}
+	}
+
+	/* the red the steps add: (1 - a)/255 a step where the moving quad
+	 * covers (upstream: the vertex colour 1 under GL_ADD) */
+	red = (float)steps * (1.0f - 16.0f / 255.0f) / 255.0f * b;
+	if (red > 0.0f) {
+		for (j = 0; j < 4; j++) {
+			q[j] = base[j];
+		}
+		dglDisable(GL_TEXTURE_2D);
+		dglBlendFunc(GL_ONE, GL_ONE);
+		dglSetVertexColor(q, D_RGBA((byte)(red * 255.0f + 0.5f), 0, 0, 0xff), 4);
+		GL_Draw2DQuad(q, 1);
+		dglBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		dglEnable(GL_TEXTURE_2D);
+	}
+
+	GL_SwapBuffers();
+}
+
+static void Amiga_MeltScreen(void) {
+	vtx_t v[4];
+	float left, right, top, bottom;
+	int padw, padh;
+	int step, maxd, d;
+	int alpha;
+	const float a = 16.0f / 255.0f;
+
+	M_ClearMenus();
+	allowmenu = false;
+
+	wipeMeltTexture = GL_ScreenToTexture();
+
+	padw = GL_PadTextureDims(video_width);
+	padh = GL_PadTextureDims(video_height);
+
+	GL_SetState(GLSTATE_BLEND, 1);
+	dglEnable(GL_TEXTURE_2D);
+
+	left = (float)(ViewWindowX * ViewWidth / video_width);
+	right = left + (SCREENWIDTH * ViewWidth / video_width);
+	top = (float)(ViewWindowY * ViewHeight / video_height);
+	bottom = top + (SCREENHEIGHT * ViewHeight / video_height);
+
+	v[0].x = v[2].x = left;
+	v[1].x = v[3].x = right;
+	v[0].y = v[1].y = top;
+	v[2].y = v[3].y = bottom;
+	v[0].z = v[1].z = v[2].z = v[3].z = 0.0f;
+	v[0].tu = v[2].tu = 0.0f;
+	v[1].tu = v[3].tu = (float)video_width / (float)padw;
+	v[0].tv = v[1].tv = (float)video_height / (float)padh;
+	v[2].tv = v[3].tv = 0.0f;
+
+	dglBindTexture(GL_TEXTURE_2D, wipeMeltTexture);
+	GL_SetTextureMode(GL_MODULATE);
+
+	/* step k shifts by k half pixels with probability a */
+	amiga_melt_p[0] = 1.0f;
+	maxd = 0;
+	for (step = 0; step < AMIGA_MELT_STEPS; step++) {
+		if (step > 0) {
+			for (d = maxd; d >= 0; d--) {
+				amiga_melt_p[d + step] += a * amiga_melt_p[d];
+				amiga_melt_p[d] *= (1.0f - a);
+			}
+			maxd += step;
+		}
+		Amiga_MeltDraw(v, maxd, step + 1, 1.0f);
+		WIPE_RefreshDelay();
+	}
+
+	/* the fade (upstream: WIPE_FadeScreen(6) on the melted screen) */
+	for (alpha = 0xff; alpha > 0; alpha -= 6) {
+		Amiga_MeltDraw(v, maxd, AMIGA_MELT_STEPS, (float)alpha / 255.0f);
+		WIPE_RefreshDelay();
+	}
+
+	for (d = 0; d <= maxd; d++) {
+		amiga_melt_p[d] = 0.0f;
+	}
+	GL_SetDefaultCombiner();
+	GL_SetState(GLSTATE_BLEND, 0);
+	GL_UnloadTexture(&wipeMeltTexture);
+	GL_ResetTextures();     /* see WIPE_FadeScreen */
+	allowmenu = true;
+}
+#endif
 
 //
 // WIPE_MeltScreen
@@ -146,6 +321,20 @@ void WIPE_MeltScreen(void) {
 	vtx_t v2[4];
 	float left, right, top, bottom;
 	int i = 0;
+
+#ifdef DOOM64_AMIGA
+	static int upstream_melt = -1;
+	unsigned long melt_start = Amiga_Ticks();
+
+	if (upstream_melt < 0) {
+		upstream_melt = Amiga_Tune('U');
+	}
+	if (!upstream_melt) {
+		Amiga_MeltScreen();
+		I_Printf("[wipe] melt and fade: %lu ms (one read-back)\n", Amiga_Ticks() - melt_start);
+		return;
+	}
+#endif
 
 	M_ClearMenus();
 	allowmenu = false;
@@ -233,4 +422,8 @@ void WIPE_MeltScreen(void) {
 	// fade screen out
 	//
 	WIPE_FadeScreen(6);
+#ifdef DOOM64_AMIGA
+	I_Printf("[wipe] melt and fade: %lu ms (upstream's: a read-back every step)\n",
+		Amiga_Ticks() - melt_start);
+#endif
 }

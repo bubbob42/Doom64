@@ -102,6 +102,9 @@ measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).
 
 Test aids: `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
+`Doom64Shot=N[,M...]` writes those frames as PPM files (read back by the
+library), `Doom64ShotMenu=1` a frame 15 frames after each time a menu opens
+(`DSHOT`, `DSHOTMENU` in the hardware runner);
 `Doom64Restart=f,w,h[,f,w,h...]` opens the screen anew in w x h at frame f
 (the menu's live mode change; `DRESTART` in the hardware runner); `Doom64Trace=1` copies
 the log and level/frame marks to the serial port (it works with
@@ -121,8 +124,11 @@ floor's vertices), `O` the PNG decoder (row filters chosen once per row,
 the tone curve as a table, 8-bit pictures without the per-sample switch:
 a level's textures load in 0.45 s instead of 1.85 s on the PiStorm, 5.4 s
 instead of 7.0 s on the A4000D; decoded PNG lumps stay cached while more
-than 32 MB of fast RAM is free). `T` makes `Doom64Profile` cover a level's
-texture upload instead of its frames. `K`
+than 32 MB of fast RAM is free). `U` the level-restart melt as upstream draws it (it
+reads the whole screen back after each of its 80 steps: 101 s on the
+A4000D with RadeonGL's checker on; the port computes the same smear from
+one capture, 30 s there, the checker making every frame slow). `T` makes
+`Doom64Profile` cover a level's texture upload instead of its frames. `K`
 runs upstream's sight check, floor/ceiling tests, PNG decoding and light
 colour conversion beside the new ones and prints how often they differ at
 `-quitafter` (0 in 50,000 sight checks and 129,000 subsectors on the
@@ -207,7 +213,11 @@ Engine fixes, all marked:
   (`test/auto/MenuBindings`);
 - `G_ExecuteFile` closes `config.cfg` after reading it: left open, its lock
   made the save at the quit fail on AmigaDOS, so no setting was ever kept
-  (`test/auto/WbStart`).
+  (`test/auto/WbStart`);
+- the wipes reset the texture caches when they end: they bind their own
+  texture past `GL_BindGfxTexture`'s cache, so a menu opened right after a
+  restart (an Esc pressed during the melt) drew its letters from the deleted
+  wipe texture -- red slivers on black (A4000D, `DSHOTMENU`).
 
 ## Credits
 

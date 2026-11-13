@@ -23,6 +23,9 @@
  * into the drawer Doom64ShotDir names (the hardware runner: RAM:), so no
  * screenshot from outside is needed while GL draws (memory
  * glquake-harness-traps: outside grabs during GL drawing hung the A4000D).
+ * Doom64ShotMenu=1 writes Doom64Shot-menu-N.ppm 15 frames after each time
+ * a menu opens (up to four): the menu after a level restart, whose frame
+ * number nobody can know beforehand.
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -140,6 +143,9 @@ static long rs_frame[MAX_RESTARTS], rs_w[MAX_RESTARTS], rs_h[MAX_RESTARTS];
 static int rs_n;
 #define MAX_SHOTS 8
 static long shot_frame = -2;    /* -2 unread, -1 none, else the count */
+static int shot_menu;           /* Doom64ShotMenu: shots of an opened menu */
+static int shot_menu_frames;
+static int shot_menu_n;
 static long shot_list[MAX_SHOTS];
 static char shot_dir[128] = "PROGDIR:";
 static unsigned long swaps;
@@ -196,6 +202,7 @@ void Amiga_VideoBeforeSwap(void)
 				}
 			}
 		}
+		shot_menu = GetVar((CONST_STRPTR) "Doom64ShotMenu", (STRPTR) buf, sizeof(buf), 0) > 0;
 		if (GetVar((CONST_STRPTR) "Doom64ShotDir", (STRPTR) name, sizeof(shot_dir) - 1, 0) > 0) {
 			strcpy(shot_dir, name);
 			if (shot_dir[strlen(shot_dir) - 1] != ':' && shot_dir[strlen(shot_dir) - 1] != '/')
@@ -210,6 +217,16 @@ void Amiga_VideoBeforeSwap(void)
 			CON_CvarSetValue(v_width.name, (float) rs_w[k]);
 			CON_CvarSetValue(v_height.name, (float) rs_h[k]);
 			Amiga_VideoApply();
+		}
+	}
+	if (shot_menu) {
+		if (!menuactive) {
+			shot_menu_frames = 0;
+		}
+		else if (++shot_menu_frames == 15 && shot_menu_n < 4) {
+			snprintf(name, sizeof(name), "%sDoom64Shot-menu-%d.ppm", shot_dir, ++shot_menu_n);
+			mglWriteShotPPM(name);
+			I_Printf("[video] the open menu (frame %lu) written to %s\n", swaps, name);
 		}
 	}
 	for (k = 0; k < shot_frame; k++) {

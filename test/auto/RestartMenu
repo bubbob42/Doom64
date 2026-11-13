@@ -1,0 +1,75 @@
+; RestartMenu -- Restart Level from the pause menu, then the pause menu
+; again (the user, 2026-11-13: the restart takes ages, stops on the red
+; melt, and afterwards the menu's big letters are red slivers). MAP01,
+; then Esc, Down, Down (Restart Level), Return, Up (Yes), Return typed in;
+; 120 s later Esc (open near frame 15000-16000). Three runs: 1 RadeonGL
+; 0.13 (GL_ARB_multitexture) with upstream's melt (Doom64Tune=U), 2 RadeonGL
+; 0.11 (no multitexture) with upstream's melt, 3 RadeonGL 0.13 with the
+; port's melt; each null card dumps frame $dump for r200view (rs-<run>.r2d).
+; The serial trace's frame marks time the melt and the reload.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL (0.11) and
+; DEV:Libs/RadeonGL013 (0.13), DEV:Test/InputPoke (RadeonGL's).
+; LIMIT 1100
+FailAt 1000
+Wait 12
+Set dump 17000
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/rs-#? DEV:Test/heartbeat.log
+Set rsl RadeonGL013
+Set rst U
+Set rsn 1
+Lab run
+Echo "=== run $rsn, $rsl, Doom64Tune=$rst: MAP01, Restart Level, the menu ===" >>DEV:Test/auto.log
+SetEnv Doom64Tune $rst
+Avail >NIL: FLUSH
+Avail >NIL: FLUSH
+SetEnv RadeonGLLog DEV:Test/rs-$rsn-lib.log
+SetEnv RadeonGLDump $dump
+SetEnv RadeonGLDumpFile DEV:Test/rs-$rsn.r2d
+SetEnv Doom64Trace 1
+Assign LIBS: DEV:Libs/$rsl ADD
+Version LIBS:minigl.library FULL >>DEV:Test/auto.log
+CD DEV:Doom64
+Run >DEV:Test/rs-$rsn.log DEV:Doom64/Doom64 -warp 1 -skill 3 -quitafter 6500 -nosound
+Wait 45
+Echo "keys: Esc Down Down Return Up Return (restart)" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=69
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 2
+DEV:Test/InputPoke KEY=76
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 120
+Echo "keys: Esc (the menu after the restart)" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=69
+; the menu stays open from about 202 s to -quitafter 6500 (about 260 s);
+; frame 17000 falls inside at 85-95 fps (MEASURED: 16,200-16,400 frames by
+; gametic 5100)
+Wait 75
+Assign LIBS: DEV:Libs/$rsl REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+UnSetEnv Doom64Trace
+UnSetEnv Doom64Tune
+Search DEV:Test/rs-$rsn-lib.log "checker errors" >>DEV:Test/auto.log
+Search DEV:Test/rs-$rsn.log "events:" >>DEV:Test/auto.log
+If "$rsn" EQ "1"
+  Set rsn 2
+  Set rsl RadeonGL
+  Skip run BACK
+EndIf
+If "$rsn" EQ "2"
+  Set rsn 3
+  Set rsl RadeonGL013
+  Set rst Z
+  Skip run BACK
+EndIf
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

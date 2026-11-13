@@ -9,6 +9,8 @@ untouched for some game tics (-quitafter), then quit.
   DSHOT=N    Doom64 writes frame N to Doom64Shot-N.ppm (N,M,... for several; its own
              read-back through mglWriteShotPPM; no AmiAgent screenshot while
              GL draws -- those coincided with hangs on the A4000D)
+  DSHOTMENU=1  Doom64ShotMenu: a shot 15 frames after each time a menu opens
+             (up to four, Doom64Shot-menu-N.ppm), fetched after the run
   DSOUND=1   with sound (default -nosound)
   DPROF=1    a PC profile of the level (Doom64Profile) -> build/hw/<tag>.prof;
              read it with tools/prof_report.py (the sampler costs a few
@@ -223,6 +225,10 @@ def main():
     if shot:
         lines += ['SetEnv Doom64Shot %s' % shot, 'SetEnv Doom64ShotDir %s' % LOG]
         a.exec_command('Delete >NIL: %s/Doom64Shot-#?.ppm' % DEST, timeout=20)
+    shotmenu = os.environ.get('DSHOTMENU')
+    if shotmenu:
+        lines += ['SetEnv Doom64ShotMenu 1', 'SetEnv Doom64ShotDir %s' % LOG]
+        a.exec_command('Delete >NIL: %s/Doom64Shot-#?.ppm' % DEST, timeout=20)
     if os.environ.get('DTRACE'):
         lines.append('SetEnv Doom64Trace 1')
     if os.environ.get('DTUNE'):
@@ -235,7 +241,7 @@ def main():
               'Echo "Doom64 rc=$RC" >>%s/%s.out' % (LOG, tag),
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
               'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
-              'UnSetEnv Doom64Tune', 'UnSetEnv Doom64Restart',
+              'UnSetEnv Doom64Tune', 'UnSetEnv Doom64Restart', 'UnSetEnv Doom64ShotMenu',
               ] + (['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH'] if libs_q is not None else []) + [
               'Copy %s/#? TO %s QUIET' % (LOG, DEST),
               'Delete >NIL: %s ALL QUIET FORCE' % LOG,
@@ -318,6 +324,19 @@ def main():
                 print('shot', path, len(data))
             except Exception as e:
                 print('no shot', name, e)
+
+
+    if shotmenu and done:
+        for k in range(1, 5):
+            name = 'Doom64Shot-menu-%d.ppm' % k
+            try:
+                data = fetch_big(connect_slow(), DEST + '/' + name)
+                path = os.path.join(OUT, '%s-%s' % (tag, name))
+                open(path, 'wb').write(data)
+                print('shot', path, len(data))
+            except Exception as e:
+                print('no shot', name, e)
+                break
 
 
 if __name__ == '__main__':
