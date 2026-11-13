@@ -34,6 +34,9 @@
 #include <string.h>
 #include <stdlib.h>
 
+#include <exec/memory.h>
+#include <proto/exec.h>
+
 #include "doomdef.h"
 #include "doomtype.h"
 #include "i_system.h"
@@ -108,7 +111,7 @@ byte Amiga_ToneCurve(int c)
 /* i_gamma on a palette byte: upstream's pow, once per value and gamma
  * setting instead of for all 768 palette bytes of every paletted picture
  * (pow was 0.8% of the profile after a screen change) */
-static byte GammaByte(int c)
+static const byte *GammaTable(void)
 {
 	static float table_gamma;
 	static int table_set;
@@ -124,7 +127,21 @@ static byte GammaByte(int c)
 			table[i] = (byte) (v > 255.0f ? 255 : (int) v);
 		}
 	}
-	return table[c & 255];
+	return table;
+}
+
+/* The PNG lump after decoding: kept in memory (PU_CACHE: the zone may
+ * purge it when memory runs out) while more than 32 MB of fast RAM is free,
+ * so a second decode -- after a live screen change, or a texture shared by
+ * the next level -- reads nothing from disk: the A4000D's profile of a
+ * level's texture upload (2026-11-13) had the WAD reads (read, lseek and
+ * their copies) at 34% of it. Below that, freed as upstream does. */
+static void PngLumpDone(byte *png, int keep)
+{
+	if (keep && AvailMem(MEMF_FAST) > 32UL * 1024UL * 1024UL)
+		Z_ChangeTag(png, PU_CACHE);
+	else
+		Z_Free(png);
 }
 
 static size_t RowSize(int width, int bits)
@@ -292,6 +309,7 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	int npal = 0, ntrns = 0;
 	int i, x, y, outch;
 	const byte *tc;
+	const byte *gt;
 
 	memset(pal, 0, sizeof(pal));
 	memset(trns, 0xff, sizeof(trns));
@@ -411,17 +429,17 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 		/* the indices themselves */
 		if (depth == 4 && nopack) {
 			rowsize = width;
-			out = (byte *) Z_Calloc(rowsize * height, PU_STATIC, 0);
+			out = (byte *) (png_old ? Z_Calloc(rowsize * height, PU_STATIC, 0) : Z_Malloc(rowsize * height, PU_STATIC, 0));
 			for (y = 0; y < (int) height; y++)
 				for (x = 0; x < (int) width; x++)
 					out[y * rowsize + x] = (byte) Sample(img + y * stride, x, 4);
 		} else {
 			rowsize = stride;
-			out = (byte *) Z_Calloc(rowsize * height, PU_STATIC, 0);
+			out = (byte *) (png_old ? Z_Calloc(rowsize * height, PU_STATIC, 0) : Z_Malloc(rowsize * height, PU_STATIC, 0));
 			memcpy(out, img, rowsize * height);
 		}
 		free(img);
-		Z_Free(png);
+		PngLumpDone(png, !png_old);
 		return out;
 	}
 
@@ -453,10 +471,11 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				}
 			}
 		}
+		gt = GammaTable();
 		for (i = 0; i < 256; i++) {
-			pal[i][0] = GammaByte(pal[i][0]);
-			pal[i][1] = GammaByte(pal[i][1]);
-			pal[i][2] = GammaByte(pal[i][2]);
+			pal[i][0] = gt[pal[i][0]];
+			pal[i][1] = gt[pal[i][1]];
+			pal[i][2] = gt[pal[i][2]];
 		}
 		outch = (alpha || ntrns) ? 4 : 3;
 	} else if (ctype == 4 || ctype == 6) {
@@ -466,15 +485,15 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	}
 
 	rowsize = width * outch;
-	out = (byte *) Z_Calloc(rowsize * height, PU_STATIC, 0);
+	out = (byte *) (png_old ? Z_Calloc(rowsize * height, PU_STATIC, 0) : Z_Malloc(rowsize * height, PU_STATIC, 0));
 	tc = Amiga_ToneTable();
 	if (png_old) {      /* Doom64Tune=O: upstream's loop (A/B) */
 		PixelsRef(out, img, stride, rowsize, (int) width, (int) height, ctype, depth, outch, pal, trns);
 		free(img);
-		Z_Free(png);
+		PngLumpDone(png, !png_old);
 		return out;
 	}
-	if (depth == 8 && (ctype == 3 || ctype == 2 || ctype == 6)) {
+	if ((depth == 8 && (ctype == 3 || ctype == 2 || ctype == 6)) || (depth == 4 && ctype == 3)) {
 		byte tp[256][4];
 
 		if (ctype == 3) {
@@ -489,7 +508,17 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 			const byte *src = img + y * stride;
 			byte *dst = out + y * rowsize;
 
-			if (ctype == 3) {
+			if (ctype == 3 && depth == 4) {
+				for (x = 0; x < (int) width; x++, dst += outch) {
+					const byte *c = tp[(src[x >> 1] >> ((x & 1) ? 0 : 4)) & 15];
+
+					dst[0] = c[0];
+					dst[1] = c[1];
+					dst[2] = c[2];
+					if (outch == 4)
+						dst[3] = c[3];
+				}
+			} else if (ctype == 3) {
 				for (x = 0; x < (int) width; x++, dst += outch) {
 					const byte *c = tp[src[x]];
 
@@ -527,7 +556,7 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 			Z_Free(ref);
 		}
 		free(img);
-		Z_Free(png);
+		PngLumpDone(png, !png_old);
 		return out;
 	}
 	for (y = 0; y < (int) height; y++) {
@@ -572,7 +601,7 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 		}
 	}
 	free(img);
-	Z_Free(png);
+	PngLumpDone(png, !png_old);
 	return out;
 }
 

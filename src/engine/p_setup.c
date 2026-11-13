@@ -1057,8 +1057,17 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 #ifdef DOOM64_AMIGA
 	{
 		unsigned long t0 = Amiga_Ticks();
+		/* Doom64Tune=T: the PC profile (Doom64Profile) covers this upload
+		 * of the level's textures instead of the level's frames */
+		int load_prof = Amiga_Tune('T');
 
+		if (load_prof) {
+			Amiga_ProfStart();
+		}
 		R_PrecacheLevel();
+		if (load_prof) {
+			Amiga_ProfStop();
+		}
 		I_Printf("[amiga] the level's textures uploaded in %lu ms\n", Amiga_Ticks() - t0);
 		Amiga_MemLog("level loaded");
 	}
