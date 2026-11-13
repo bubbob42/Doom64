@@ -1,0 +1,42 @@
+; SoundOutput -- Options > Sound > Sound Output switches the output while
+; the game runs (s_driver; i_audio_amiga.c RestartMixer): MAP01 with sound
+; (Paula, the default), then Esc, Return (Options), Down, Return (Sound),
+; Down, Down (Sound Output), Return three times 12 s apart: the request
+; flips ahi, paula, ahi, each one logged ("output asked for"), the mixer
+; started again where the output changes ("[sound] Paula ..." / "AHI ...";
+; on this disk Paula's channels are taken at boot, so a Paula request falls
+; back to AHI), and the run must end cleanly.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library,
+; DEV:Test/InputPoke (RadeonGL's); AHI with paula.audio on the disk.
+; LIMIT 420
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-so#? DEV:Test/heartbeat.log
+Echo "=== MAP01 with sound, then the output switched twice ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel so 1 2400 0
+Wait 45
+DEV:Test/InputPoke KEY=69
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+Echo "keys: Sound Output x3" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=68
+Wait 12
+DEV:Test/InputPoke KEY=68
+Wait 12
+DEV:Test/InputPoke KEY=68
+Execute DEV:Test/WaitDone DEV:Test/lvl-so.done 12
+Search DEV:Test/lvl-so.log "[sound]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-so.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

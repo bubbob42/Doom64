@@ -49,6 +49,8 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include <proto/cybergraphics.h>
+#include <libraries/Picasso96.h>
+#include <proto/Picasso96.h>
 #include <devices/timer.h>
 #include <proto/timer.h>
 
@@ -62,6 +64,8 @@ static struct Window *pf_win;
 static struct BitMap *pf_off;
 static UWORD *pf_blank;         /* an empty sprite in chip RAM: no pointer */
 static int pf_pointer = 1;      /* Intuition's pointer shown (menus, title) */
+struct Library *P96Base;        /* Picasso96API.library: a screen without a sprite */
+static int pf_p96screen;        /* pf_scr opened by p96OpenScreenTags */
 static int pf_w, pf_h;
 static int pf_shown;            /* the half on display: 0 top, 1 bottom */
 static unsigned long pf_frames, pf_tear_frames;
@@ -177,8 +181,16 @@ void PanFlip_Close(void)
 		pf_off = NULL;
 	}
 	if (pf_scr != NULL) {
-		CloseScreen(pf_scr);
+		if (pf_p96screen)
+			p96CloseScreen(pf_scr);
+		else
+			CloseScreen(pf_scr);
 		pf_scr = NULL;
+	}
+	pf_p96screen = 0;
+	if (P96Base != NULL) {
+		CloseLibrary(P96Base);
+		P96Base = NULL;
 	}
 	if (pf_blank != NULL) {
 		FreeVec(pf_blank);
@@ -215,10 +227,32 @@ int PanFlip_Open(int w, int h)
 	clip.MinY = 0;
 	clip.MaxX = (WORD) (w - 1);
 	clip.MaxY = (WORD) (h - 1);
-	pf_scr = OpenScreenTags(NULL, SA_DisplayID, id, SA_Width, w, SA_Height, 2 * h,
-				SA_DClip, (ULONG) &clip, SA_AutoScroll, FALSE, SA_Depth, 24,
-				SA_Quiet, TRUE, SA_ShowTitle, FALSE, SA_Type, CUSTOMSCREEN,
-				SA_Title, (ULONG) "Doom 64", TAG_DONE);
+	/* Without the mouse sprite where Picasso96API is there (P96SA_NoSprite):
+	 * VideoCore.card 1.5's hardware pointer ignored the blank SetPointer
+	 * while playing and showed through (the user, 2026-11-14), and the game
+	 * draws no pointer of its own. Opened with the mode's depth and pixel
+	 * format, closed with p96CloseScreen (memory picasso96-rtg-reference);
+	 * without the library, intuition's screen as before. */
+	pf_scr = NULL;
+	P96Base = OpenLibrary((CONST_STRPTR) P96NAME, 2);
+	if (P96Base != NULL) {
+		pf_scr = p96OpenScreenTags(P96SA_DisplayID, id, P96SA_Width, w, P96SA_Height, 2 * h,
+					   P96SA_Depth, p96GetModeIDAttr(id, P96IDA_DEPTH),
+					   P96SA_RGBFormat, p96GetModeIDAttr(id, P96IDA_RGBFORMAT),
+					   P96SA_DClip, (ULONG) &clip, P96SA_AutoScroll, FALSE,
+					   P96SA_Quiet, TRUE, P96SA_ShowTitle, FALSE,
+					   P96SA_Type, CUSTOMSCREEN, P96SA_Title, (ULONG) "Doom 64",
+					   P96SA_NoSprite, TRUE, TAG_DONE);
+		if (pf_scr != NULL)
+			pf_p96screen = 1;
+		else
+			I_Printf("[video] own present: Picasso96's screen did not open, intuition's instead\n");
+	}
+	if (pf_scr == NULL)
+		pf_scr = OpenScreenTags(NULL, SA_DisplayID, id, SA_Width, w, SA_Height, 2 * h,
+					SA_DClip, (ULONG) &clip, SA_AutoScroll, FALSE, SA_Depth, 24,
+					SA_Quiet, TRUE, SA_ShowTitle, FALSE, SA_Type, CUSTOMSCREEN,
+					SA_Title, (ULONG) "Doom 64", TAG_DONE);
 	if (pf_scr == NULL || pf_scr->RastPort.BitMap->Rows < (UWORD) (2 * h) ||
 	    GetCyberMapAttr(pf_scr->RastPort.BitMap, CYBRMATTR_BPPIX) != 4) {
 		I_Printf("[video] own present: the %d x %d screen did not open as it should\n", w, 2 * h);
@@ -285,8 +319,8 @@ void PanFlip_Present(int sync)
 	 * VideoCore.card 1.5's hardware pointer it flickered across the
 	 * screen (the user, 2026-11-14). The frame goes into the half on
 	 * display instead; behind a menu the game is paused, so nothing tears. */
-	if (pf_pointer)
-		sync = 0;
+	if (pf_pointer && !pf_p96screen)
+		sync = 0;       /* (a screen without the sprite pans as always) */
 	target = sync ? !pf_shown : pf_shown;
 	struct timeval t0, t1, t2;
 	unsigned long work = 0, blit, wait, frame;

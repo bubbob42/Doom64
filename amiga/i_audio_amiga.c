@@ -70,9 +70,14 @@
 #define PAULA_CHUNKS (PAULA_FRAMES / MIX_FRAMES)
 #define PAULA_LEAD   2
 
-/* upstream's audio driver cvar: "paula" or "ahi" here */
+static void RestartMixer(void);
+
+/* upstream's audio driver cvar: "paula" or "ahi" here. Set while the game
+ * runs (Options > Sound > Sound Output, or the console), it changes the
+ * output at once (RestartMixer). */
 CVAR_CMD(s_driver, paula) {
 	(void) cvar;
+	RestartMixer();
 }
 
 CVAR_EXTERNAL(s_sfxvol);
@@ -470,6 +475,44 @@ static int StartMixer(void)
 		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo\n",
 			 mix_want == OUT_PAULA ? "Paula's channels taken: " : "", MIX_RATE);
 	return 1;
+}
+
+/* The other output while the game runs (s_driver changed): the mixer's
+ * process ends (closing its output: Paula's channels or ahi.device) and
+ * starts again on the one asked for; the samples stay loaded. If that does
+ * not open, the one that ran; if neither, no sound. The sounds playing are
+ * cut, as at a level's start. */
+static void RestartMixer(void)
+{
+	int want;
+
+	if (!audio_ok || mix_proc == NULL)
+		return;
+	want = (dstricmp(s_driver.string, "ahi") == 0) ? OUT_AHI : OUT_PAULA;
+	I_Printf("[sound] output asked for: %s\n", want == OUT_AHI ? "AHI" : "Paula");
+	if (want == mix_out) {
+		mix_want = want;    /* already there (AHI in place of a taken Paula) */
+		return;
+	}
+	Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
+	Wait(1UL << mix_done_sig);
+	mix_proc = NULL;
+	mix_want = want;
+	if (StartMixer())
+		return;
+	mix_want = (want == OUT_AHI) ? OUT_PAULA : OUT_AHI;
+	if (StartMixer())
+		return;
+	audio_ok = 0;
+	I_Printf("[sound] neither output opened: no sound\n");
+}
+
+/* the output in use: 0 Paula, 1 AHI, -1 none (Options > Sound) */
+int Amiga_AudioOutput(void)
+{
+	if (!audio_ok || mix_proc == NULL)
+		return -1;
+	return mix_out == OUT_AHI ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ */

@@ -96,7 +96,10 @@ $(PCPROF_O): $(RGL_DIR)/glsmoke/pcprof.c $(RGL_DIR)/glsmoke/pcprof.h
 
 build/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
 # cybergraphics.library's headers (RadeonGL's copy): the own present's pixel format
-build/amiga/panflip_amiga.o: CFLAGS += -I$(RGL_DIR)/sdk/cgx/include
+# Picasso96's API headers (as Herald's): the own present's screen without a
+# mouse sprite (P96SA_NoSprite); the library itself is optional at run time
+P96_SDK ?= $(HOME)/Developer/AmigaSDK/Picasso96Develop
+build/amiga/panflip_amiga.o: CFLAGS += -I$(RGL_DIR)/sdk/cgx/include -I$(P96_SDK)/Include
 
 build/%.o: %.c
 	@mkdir -p $(dir $@)

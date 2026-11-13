@@ -2616,11 +2616,22 @@ void M_DrawSound(void);
 CVAR_EXTERNAL(s_sfxvol);
 CVAR_EXTERNAL(s_musvol);
 
+#ifdef DOOM64_AMIGA
+/* Options > Sound > Sound Output: Paula (the Amiga's own chip) or AHI (a
+ * sound card), the cvar s_driver; it changes at once (i_audio_amiga.c
+ * RestartMixer) and is kept in config.cfg. */
+void M_AmigaSoundOutput(int choice);
+CVAR_EXTERNAL(s_driver);
+#endif
+
 enum {
 	sfx_vol,
 	sfx_empty1,
 	music_vol,
 	sfx_empty2,
+#ifdef DOOM64_AMIGA
+	sound_output,
+#endif
 	sound_default,
 	sound_return,
 	sound_end
@@ -2631,6 +2642,9 @@ menuitem_t SoundMenu[] = {
 	{-1,"",0},
 	{3,"Music Volume",M_MusicVol,'m'},
 	{-1,"",0},
+#ifdef DOOM64_AMIGA
+	{2,"Sound Output:",M_AmigaSoundOutput,'o'},
+#endif
 	{-2,"Default",M_DoDefaults,'d'},
 	{1,"/r Return",M_Return, 0x20}
 };
@@ -2672,7 +2686,35 @@ void M_Sound(int choice) {
 void M_DrawSound(void) {
 	M_DrawThermo(SoundDef.x, SoundDef.y + LINEHEIGHT * (sfx_vol + 1), 100, s_sfxvol.value);
 	M_DrawThermo(SoundDef.x, SoundDef.y + LINEHEIGHT * (music_vol + 1), 100, s_musvol.value);
+#ifdef DOOM64_AMIGA
+	{
+		/* the output in use, not only the one asked for (Paula's channels
+		 * taken: AHI instead) */
+		static const char* outName[3] = { "None", "Paula", "AHI" };
+		static const char* outHint[3] = {
+			"no sound output opened",
+			"the amiga's own chip: 8 bit",
+			"ahi: a sound card or paula in 14 bit"
+		};
+		int o = Amiga_AudioOutput() + 1;
+
+		Draw_BigText(SoundDef.x + 176, SoundDef.y + LINEHEIGHT * sound_output, MENUCOLORRED, outName[o]);
+		if (itemOn == sound_output) {
+			GL_SetOrthoScale(0.55f);
+			Draw_BigText(-1, 410, MENUCOLORWHITE, outHint[o]);
+			GL_SetOrthoScale(SoundDef.scale);
+		}
+	}
+#endif
 }
+
+#ifdef DOOM64_AMIGA
+void M_AmigaSoundOutput(int choice) {
+	(void) choice;
+	/* the one asked for flips; the line shows the one in use */
+	CON_CvarSet(s_driver.name, dstricmp(s_driver.string, "ahi") == 0 ? "paula" : "ahi");
+}
+#endif
 
 void M_SfxVol(int choice)
 {

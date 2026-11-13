@@ -54,7 +54,9 @@ the four demo lumps out as files for tests. None of this is ever committed.
     Doom64 -warp 1 -skill 3        straight into MAP01
     Doom64 -nosound                no sound
     Doom64 -ahi / -paula           sound through AHI / Paula for this run
-                                   (the cvar s_driver keeps the choice)
+                                   (the cvar s_driver keeps the choice;
+                                   Options > Sound > Sound Output switches
+                                   it while the game runs)
 
 Ctrl-C or the window's close gadget end it cleanly (the configuration is
 saved).
@@ -98,7 +100,10 @@ of a screen twice as tall and pans the display onto it
 (`amiga/panflip_amiga.c`): 58-59 fps on a 60 Hz output, no tearing. While
 Intuition's pointer is shown (menus, the title) it does not pan but copies
 into the half on display: VideoCore.card 1.5's hardware pointer stays in
-the screen while the view jumps, and it flickered across the screen. The
+the screen while the view jumps, and it flickered across the screen. Where
+Picasso96API.library is there the screen opens without the mouse sprite
+(P96SA_NoSprite) -- the card's pointer ignored the blank pointer while
+playing -- and then pans in the menus too. The
 pan waits by spinning the CPU, and now and then it misses a blank: that
 frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
 measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).

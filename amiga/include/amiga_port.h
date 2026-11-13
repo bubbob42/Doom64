@@ -126,6 +126,8 @@ void Amiga_LeafReport(void);
 void Amiga_EnvReport(void);
 /* i_png_amiga.c: the decoder's comparison (Doom64Tune=K) */
 void Amiga_PNGReport(void);
+/* i_audio_amiga.c: the output in use (0 Paula, 1 AHI, -1 none) */
+int Amiga_AudioOutput(void);
 /* r_lights.c: the kept light HSV's comparison (Doom64Tune=K) */
 void Amiga_LightReport(void);
 /* sys_amiga.c: memory in use since the start, to the log */
