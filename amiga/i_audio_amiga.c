@@ -115,7 +115,8 @@ static int parm_paused;
 static struct VoiceMix vmix[ALL_VOICES];
 
 /* game side */
-static int audio_ok;
+static int audio_ok;            /* a mixer runs: sounds are played */
+static int snd_ready;           /* samples and buffers there: an output can be (re)started */
 static sndsrc_t *origin[ALL_VOICES];
 static int vol_raw[ALL_VOICES], sep_raw[ALL_VOICES];
 static ULONG started[ALL_VOICES];       /* start order, for stealing */
@@ -130,6 +131,7 @@ static volatile int mix_opened;
 static WORD *mix_buf[2];
 static LONG *mix_acc;
 static int mix_want;
+static volatile int ahi_err;    /* ahi.device's OpenDevice error, for the log */
 static volatile int mix_out;
 static volatile ULONG mix_rate = MIX_RATE;
 
@@ -357,9 +359,14 @@ static void AhiLoop(void)
 	if (port != NULL)
 		req[0] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
 	if (req[0] != NULL) {
+		BYTE err;
+
 		req[0]->ahir_Version = 4;
-		if (OpenDevice((CONST_STRPTR) AHINAME, AHI_DEFAULT_UNIT, (struct IORequest *) req[0], 0) == 0)
+		err = OpenDevice((CONST_STRPTR) AHINAME, AHI_DEFAULT_UNIT, (struct IORequest *) req[0], 0);
+		if (err == 0)
 			opened = 1;
+		else
+			ahi_err = err;
 	}
 	if (opened) {
 		req[1] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
@@ -447,6 +454,26 @@ static void MixerProc(void)
 	Signal(mix_parent, 1UL << mix_done_sig);
 }
 
+/* the mixer's signal, waited for at most `ticks' fiftieths of a second:
+ * an output whose open never returns (AHI's unit, a Paula driver) must not
+ * hang the game at its grey screen (the PiStorm, 2026-11-14) */
+static int mix_stuck;           /* a mixer that never answered: left alone */
+
+static int WaitMixer(int ticks)
+{
+	ULONG sig = 1UL << mix_done_sig;
+	int n;
+
+	for (n = 0; n < ticks; n++) {
+		if (SetSignal(0, 0) & sig) {
+			SetSignal(0, sig);
+			return 1;
+		}
+		Delay(1);
+	}
+	return 0;
+}
+
 static int StartMixer(void)
 {
 	mix_opened = 0;
@@ -460,12 +487,19 @@ static int StartMixer(void)
 		I_Printf("[sound] the mixer process did not start: no sound\n");
 		return 0;
 	}
-	Wait(1UL << mix_done_sig);
-	if (mix_opened != 1) {
-		Wait(1UL << mix_done_sig);
+	I_Printf("[sound] opening %s\n", mix_want == OUT_AHI ? "AHI" : "Paula");
+	if (!WaitMixer(250)) {
+		I_Printf("[sound] the %s output did not answer in 5 s: no sound\n",
+			 mix_want == OUT_AHI ? "AHI" : "Paula");
+		mix_stuck = 1;
 		mix_proc = NULL;
-		I_Printf("[sound] %sahi.device (unit 0) did not open: no sound\n",
-			 mix_want == OUT_PAULA ? "Paula's channels taken and " : "");
+		return 0;
+	}
+	if (mix_opened != 1) {
+		WaitMixer(250);
+		mix_proc = NULL;
+		I_Printf("[sound] %sahi.device (unit 0) did not open (error %d): no sound\n",
+			 mix_want == OUT_PAULA ? "Paula did not open and " : "", ahi_err);
 		return 0;
 	}
 	if (mix_out == OUT_PAULA)
@@ -486,24 +520,35 @@ static void RestartMixer(void)
 {
 	int want;
 
-	if (!audio_ok || mix_proc == NULL)
+	/* also after a start without sound: the samples stay loaded, so the
+	 * menu can try the other output (it showed "None" and could not change
+	 * it -- the user, 2026-11-14) */
+	if (!snd_ready || mix_stuck)
 		return;
 	want = (dstricmp(s_driver.string, "ahi") == 0) ? OUT_AHI : OUT_PAULA;
 	I_Printf("[sound] output asked for: %s\n", want == OUT_AHI ? "AHI" : "Paula");
-	if (want == mix_out) {
+	if (audio_ok && mix_proc != NULL && want == mix_out) {
 		mix_want = want;    /* already there (AHI in place of a taken Paula) */
 		return;
 	}
-	Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
-	Wait(1UL << mix_done_sig);
-	mix_proc = NULL;
+	if (audio_ok && mix_proc != NULL) {
+		Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
+		Wait(1UL << mix_done_sig);
+		mix_proc = NULL;
+	}
+	audio_ok = 0;
 	mix_want = want;
-	if (StartMixer())
+	if (StartMixer()) {
+		audio_ok = 1;
+		return;
+	}
+	if (mix_stuck)
 		return;
 	mix_want = (want == OUT_AHI) ? OUT_PAULA : OUT_AHI;
-	if (StartMixer())
+	if (StartMixer()) {
+		audio_ok = 1;
 		return;
-	audio_ok = 0;
+	}
 	I_Printf("[sound] neither output opened: no sound\n");
 }
 
@@ -593,21 +638,21 @@ void I_InitSequencer(void)
 	if (M_CheckParm("-paula"))
 		mix_want = OUT_PAULA;
 	mix_parent = FindTask(NULL);
-	if (!StartMixer()) {
-		I_ShutdownSound();
-		return;
-	}
+	snd_ready = 1;
+	if (!StartMixer())
+		return;     /* no sound for now; Sound Output can try again */
 	audio_ok = 1;
 }
 
 void I_ShutdownSound(void)
 {
-	if (mix_proc != NULL) {
+	if (mix_proc != NULL && !mix_stuck) {
 		Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
 		Wait(1UL << mix_done_sig);
 		mix_proc = NULL;
 	}
 	audio_ok = 0;
+	snd_ready = 0;
 	if (mix_done_sig != -1) {
 		FreeSignal(mix_done_sig);
 		mix_done_sig = -1;
