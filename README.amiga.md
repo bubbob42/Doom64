@@ -70,7 +70,7 @@ that ran; in a level its textures are then uploaded again at once
 (R_PrecacheLevel, as at the level's start: decoded in the frames instead,
 they cost the next 10-15 s of play a third of the frame rate). Measured:
 the screen 0.17-0.22 s on the PiStorm, 0.23-0.25 s on the A4000D, the
-textures ~1.2 s more on the PiStorm, ~5.6 s on the A4000D (its 68060
+textures ~0.45 s more on the PiStorm, ~5.6 s on the A4000D (its 68060
 decodes the remaster's PNGs). The log has `[mem]` lines: memory in
 use at the start, the level, a screen change and `-quitafter` (A4000D:
 about 27 MB in a level; PiStorm: about 56 MB, PiStorm3D's own buffers
@@ -110,7 +110,7 @@ digit), `I` the frame interpolation (no FixedMul where tic and frame agree),
 `B` the floor/ceiling tests (eye height first; the ceiling's test on the
 floor's vertices), `O` the PNG decoder (row filters chosen once per row,
 the tone curve as a table, 8-bit pictures without the per-sample switch:
-a level's textures load in 1.03 s instead of 1.85 s on the PiStorm, 5.4 s
+a level's textures load in 0.45 s instead of 1.85 s on the PiStorm, 5.4 s
 instead of 7.0 s on the A4000D; decoded PNG lumps stay cached while more
 than 32 MB of fast RAM is free). `T` makes `Doom64Profile` cover a level's
 texture upload instead of its frames. `K`
