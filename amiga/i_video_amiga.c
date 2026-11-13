@@ -55,12 +55,42 @@ float mouse_x = 0.0f;
 float mouse_y = 0.0f;
 
 /* Fullscreen by default on the Amiga (a screen of its own is the fast
- * path on both libraries); 640 x 480 as upstream. */
+ * path on both libraries); 640 x 480 as upstream.
+ *
+ * No tearing by default (the user, 2026-11-13: "a big issue"): vertical
+ * sync on (v_vsync) and two buffers asked for before the screen opens
+ * (v_buffers; GLQuake asks for three). MEASURED on the A4000D, RadeonGL
+ * 0.12, -tour from a fresh boot: sync off 47.2 fps, sync with 2 buffers
+ * 44.7, 3 buffers (panned) 41.9, v_vsync 2 28.8.
+ *   PiStorm3D 30: two or three buffers flip with ChangeScreenBuffer, which
+ *     waits for a blank (needs VideoCore.card 2.0 or newer, else it stays
+ *     single-buffered: drawn straight into the screen on display, no sync);
+ *     mglEnableSync is ignored there with buffers (it would sync twice).
+ *   RadeonGL 0.11: draws into a back buffer and copies it onto the screen;
+ *     with sync the copy waits in the ring for the beam to leave the
+ *     screen. 0.12 copies in bands from the top down (no torn wedge at the
+ *     top), and with three buffers pans a screen three times as tall
+ *     instead (RadeonGLBuffers=2 keeps the copy).
+ * Both are read when the screen opens; v_vsync also switches live. Change
+ * them for a run with -setvars v_vsync 0 v_buffers 1.
+ *
+ * v_vsync 2: each frame waits until it is on screen (glFinish after the
+ * present: RadeonGL's runs the synced copy before it returns). A frame then
+ * takes a whole number of refreshes -- where the game cannot keep up with
+ * the refresh (the A4000D, ~47 fps on 60 Hz) a steady 30 instead of frames
+ * shown for one refresh and two by turns (judder). v_vsync 1 lets the CPU
+ * go on with the next frame while the copy waits for the beam (the higher
+ * rate). The PiStorm's own present always waits (panflip_amiga.c). */
+
 CVAR(v_width, 640);
 CVAR(v_height, 480);
 CVAR(v_windowed, 0);
 CVAR(v_windowborderless, 0);
-CVAR_CMD(v_vsync, 0) {
+CVAR(v_buffers, 2);
+/* PiStorm3D without a synced flip (VideoCore.card below 2.0): Doom 64
+ * presents itself on a screen of its own (amiga/panflip_amiga.c) */
+CVAR(v_panflip, 1);
+CVAR_CMD(v_vsync, 1) {
 	if (Amiga_VideoOpen())
 		mglEnableSync(cvar->value != 0.0f ? GL_TRUE : GL_FALSE);
 }
@@ -141,8 +171,23 @@ void Amiga_VideoBeforeSwap(void)
 
 void Amiga_VideoSwap(void)
 {
-	if (ctx_open)
-		mglSwitchDisplay();
+	if (!ctx_open)
+		return;
+	mglSwitchDisplay();
+	if (PanFlip_Active())
+		PanFlip_Present(v_vsync.value != 0.0f);
+	else if (v_vsync.value >= 2.0f)
+		glFinish();     /* v_vsync 2: wait until this frame is on screen */
+}
+
+void Amiga_VideoPointer(int hide)
+{
+	if (PanFlip_Active())
+		PanFlip_Pointer(hide);
+	else if (hide)
+		mglSetPointer();        /* MiniGL's empty pointer */
+	else
+		mglClearPointer();
 }
 
 static int TryContext(int w, int h)
@@ -150,8 +195,11 @@ static int TryContext(int w, int h)
 	if (InWindow) {
 		mglChooseWindowMode(GL_TRUE);
 	} else {
+		int nb = (int) v_buffers.value;
+
 		mglChooseWindowMode(GL_FALSE);
 		mglChoosePixelDepth(16);
+		mglChooseNumberOfBuffers(nb < 1 ? 1 : nb > 3 ? 3 : nb);
 	}
 	/* EX+ draws its world in batches of up to a few thousand vertices
 	 * (r_drawlist.c); 4096 as GLQuake and GLTron ask for */
@@ -168,11 +216,27 @@ static int TryContext(int w, int h)
 	return 1;
 }
 
+/* -setvars is read by D_Init, after I_Init has opened the screen: the
+ * video cvars among its pairs are applied here already, so that
+ * -setvars v_buffers 1 v_vsync 0 counts for the screen it opens */
+static void EarlyVideoSetVars(void)
+{
+	int p = M_CheckParm("-setvars");
+
+	if (!p)
+		return;
+	for (p++; p + 1 < myargc && myargv[p][0] != '-'; p += 2) {
+		if (strncmp(myargv[p], "v_", 2) == 0)
+			CON_CvarSet(myargv[p], myargv[p + 1]);
+	}
+}
+
 void I_InitScreen(void)
 {
 	int newwidth, newheight, p;
 	int ok;
 
+	EarlyVideoSetVars();
 	InWindow = (int) v_windowed.value;
 	InWindowBorderless = (int) v_windowborderless.value;
 	video_width = (int) v_width.value;
@@ -209,7 +273,13 @@ void I_InitScreen(void)
 		mgl_open = 1;
 	}
 
-	ok = TryContext(video_width, video_height);
+	ok = 0;
+	if (!InWindow && v_panflip.value != 0.0f && PanFlip_Wanted()) {
+		mglChooseVertexBufferSize(4096);
+		ok = PanFlip_Open(video_width, video_height);
+	}
+	if (!ok)
+		ok = TryContext(video_width, video_height);
 	if (!ok && !InWindow) {
 		if (video_width != 640 || video_height != 480)
 			ok = TryContext(640, 480);
@@ -224,10 +294,15 @@ void I_InitScreen(void)
 	ctx_open = 1;
 	video_ratio = (float) video_width / (float) video_height;
 
-	/* The library opens its window without IDCMP; it is the input. */
-	in_win = (struct Window *) mglGetInputWindowHandle();
-	if (in_win == NULL)
-		in_win = (struct Window *) mglGetWindowHandle();
+	/* The library opens its window without IDCMP; it is the input (with
+	 * the own present: Doom 64's window on its own screen). */
+	if (PanFlip_Active()) {
+		in_win = PanFlip_Window();
+	} else {
+		in_win = (struct Window *) mglGetInputWindowHandle();
+		if (in_win == NULL)
+			in_win = (struct Window *) mglGetWindowHandle();
+	}
 	if (in_win != NULL) {
 		Amiga_InputAttach(in_win);
 		if (InWindow)
@@ -237,6 +312,12 @@ void I_InitScreen(void)
 	}
 
 	mglEnableSync(v_vsync.value != 0.0f ? GL_TRUE : GL_FALSE);
+	if (PanFlip_Active())
+		I_Printf("[video] vertical sync %s, own present (two halves of one screen)\n",
+			 v_vsync.value != 0.0f ? "on" : "off");
+	else
+		I_Printf("[video] vertical sync %s, %d buffer(s) asked for\n", v_vsync.value != 0.0f ? "on" : "off",
+			 InWindow ? 1 : (int) v_buffers.value);
 	ProbeMirror();
 	glClearColor(0, 0, 0, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
@@ -253,6 +334,8 @@ void Amiga_VideoShutdown(void)
 		mglDeleteContext();
 		ctx_open = 0;
 	}
+	/* the own present's screen and bitmap after the context drawing into it */
+	PanFlip_Close();
 	if (mgl_open) {
 		MiniGLClose();
 		mgl_open = 0;
@@ -277,4 +360,6 @@ void V_RegisterCvars(void)
 	CON_CvarRegister(&v_windowed);
 	CON_CvarRegister(&v_windowborderless);
 	CON_CvarRegister(&v_vsync);
+	CON_CvarRegister(&v_buffers);
+	CON_CvarRegister(&v_panflip);
 }

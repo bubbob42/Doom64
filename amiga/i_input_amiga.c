@@ -194,7 +194,7 @@ void Amiga_InputDetach(void)
 	if (win == NULL)
 		return;
 	if (grabbed)
-		mglClearPointer();
+		Amiga_VideoPointer(0);
 	grabbed = 0;
 	ModifyIDCMP(win, 0);
 	win = NULL;
@@ -209,10 +209,21 @@ void Amiga_InputShutdown(void)
 	}
 }
 
+/* events that reached the game's window, printed at -quitafter: tells a
+ * test run that keys and the mouse arrive (the PiStorm's own present has
+ * its own window, amiga/panflip_amiga.c) */
+static unsigned long in_keys, in_buttons, in_moves;
+
 static void HandleMessage(struct IntuiMessage *im)
 {
 	UWORD code = im->Code;
 
+	if (im->Class == IDCMP_RAWKEY && !(code & IECODE_UP_PREFIX) && !(im->Qualifier & IEQUALIFIER_REPEAT))
+		in_keys++;
+	else if (im->Class == IDCMP_MOUSEBUTTONS)
+		in_buttons++;
+	else if (im->Class == IDCMP_MOUSEMOVE)
+		in_moves++;
 	switch (im->Class) {
 	case IDCMP_RAWKEY:
 		if ((code & ~IECODE_UP_PREFIX) == RAW_WHEEL_UP) {
@@ -333,6 +344,8 @@ void I_StartTic(void)
 		if (ms > 0)
 			I_Printf("[input] %lu frames in %lu ms since the level started: %lu.%lu fps\n", n, ms,
 				 n * 1000UL / ms, (n * 10000UL / ms) % 10UL);
+		I_Printf("[input] events: %lu keys down, %lu mouse buttons, %lu mouse moves\n", in_keys,
+			 in_buttons, in_moves);
 		Amiga_ProfStop();
 		Amiga_FlatsReport();
 		I_Quit();
@@ -455,12 +468,12 @@ boolean I_UpdateGrab(void)
 		return false;
 	if (grab && !grabbed) {
 		grabbed = 1;
-		mglSetPointer();        /* MiniGL's empty pointer */
+		Amiga_VideoPointer(1);  /* no pointer while playing */
 		SetIdcmp();
 		acc_dx = acc_dy = 0;
 	} else if (!grab && grabbed) {
 		grabbed = 0;
-		mglClearPointer();
+		Amiga_VideoPointer(0);
 		SetIdcmp();
 	}
 	return grabbed ? true : false;

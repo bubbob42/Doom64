@@ -70,7 +70,7 @@ OUT      := dist/$(PROJECT_NAME)
 EXE      := $(OUT)/$(PROJECT_NAME)
 
 .PHONY: all clean gog-data
-all: $(EXE) dist/Test/FileSplit
+all: $(EXE) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe
 
 # i_main.c's main() runs on main_amiga.c's own stack
 build/src/engine/i_main.o: CFLAGS += -Dmain=doom64_main
@@ -80,6 +80,8 @@ $(PCPROF_O): $(RGL_DIR)/glsmoke/pcprof.c $(RGL_DIR)/glsmoke/pcprof.h
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -O2 -Wall -Wno-pointer-sign -c -o $@ $<
 
 build/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
+# cybergraphics.library's headers (RadeonGL's copy): the own present's pixel format
+build/amiga/panflip_amiga.o: CFLAGS += -I$(RGL_DIR)/sdk/cgx/include
 
 build/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -101,8 +103,24 @@ dist/Test/FileSplit: test/amiga/filesplit.c
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -o $@ $<
 
+# test aid: what WaitTOF waits for here (the RTG refresh or the chipset's),
+# and whether it sleeps or spins (vertical sync on PiStorm3D)
+dist/Test/VBlank: test/amiga/vblank.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -o $@ $<
+
+# test aids: ChangeScreenBuffer and ScrollVPort, are they locked to the
+# display's refresh and what do they cost (cybergraphics: RadeonGL's headers)
+dist/Test/FlipProbe: test/amiga/flipprobe.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -I$(RGL_DIR)/sdk/cgx/include -o $@ $<
+
+dist/Test/PanProbe: test/amiga/panprobe.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -I$(RGL_DIR)/sdk/cgx/include -o $@ $<
+
 clean:
-	rm -rf build $(EXE) dist/Test/FileSplit
+	rm -rf build $(EXE) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe
 
 -include $(DEPS)
 

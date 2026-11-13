@@ -58,6 +58,18 @@ void Amiga_InputDetach(void);
 void Amiga_AudioShutdown(void);
 void Amiga_InputShutdown(void);
 void Amiga_VideoShutdown(void);
+/* the game's pointer: hidden while playing (MiniGL's empty pointer, or
+ * the own present's on PiStorm3D) */
+void Amiga_VideoPointer(int hide);
+/* panflip_amiga.c: Doom 64's own present on PiStorm3D without a synced
+ * flip -- a screen twice as tall, the display panned onto each new frame */
+int PanFlip_Wanted(void);
+int PanFlip_Open(int w, int h);
+void PanFlip_Close(void);
+int PanFlip_Active(void);
+struct Window *PanFlip_Window(void);
+void PanFlip_Present(int sync);
+void PanFlip_Pointer(int hide);
 
 /* with the variable Doom64Trace set: a line to the serial port
  * (amiga/trace_amiga.c), also when the machine stalls */

@@ -19,6 +19,11 @@ untouched for some game tics (-quitafter), then quit.
   DLIMIT=s   how long to wait for the end (default 600)
   DUPLOAD=0  skip copying the program; the data files go up only when missing
              or of another size
+  DQUIET=s   do not poll the Amiga for the first s seconds of the run (the
+             polls are network traffic that the game's frames then share)
+  DLIB=path  a minigl.library to put FIRST in LIBS: for the run (else the
+             installed one), with an Avail FLUSH before and after so a resident
+             copy of the other does not answer; LIBS: is put back as it was
 
 The program and data go to Work:Doom64; everything the run writes (log,
 library log, profile, shot) goes to RAM:Doom64Log while Doom64 runs and is
@@ -44,7 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, '..', 'RadeonGL', 'docs', 'hw', 'a4000d'))
 os.environ.setdefault('A4K_HOST', '192.168.2.69')
-from a4k import connect, token  # noqa: E402
+from a4k import connect, libs_dirs, token  # noqa: E402
 import amiga  # noqa: E402  (a4k put its folder on the path)
 
 DEST = 'Work:Doom64'
@@ -148,9 +153,21 @@ def main():
 
     rc, st = a.exec_command('Status FULL', timeout=20)
     busy = [l for l in st.splitlines() if any(g in l for g in
-                                              ('Doom64', 'GLTron', 'GLQuake', 'GLBench', 'GLSmoke'))]
+                                              ('Doom64', 'GLTron', 'GLQuake', 'GLBench', 'GLSmoke',
+                                               'Herald', 'RadeonStat', 'Reflector'))]
     if busy:
         raise SystemExit('NOT STARTED: a GL program runs already: %r' % busy)
+    # 2026-11-13: another session's run had its own test drawer first in
+    # LIBS: (RAM Disk:HeraldGL/Libs) and this runner started beside it. A
+    # drawer in RAM: or a test drawer of another project in LIBS: means
+    # somebody else's run is going (or did not clean up): do not start.
+    rc, la = a.exec_command('Assign LIBS: EXISTS', timeout=20)
+    tests = ('ram:', 'ram disk:', 'test', 'herald', 'gltron', 'glquake', 'radeongl', 'reflector',
+             'prisma', 'wavesmith', 'amimatters')
+    foreign = [l.strip() for l in la.splitlines()
+               if any(t in l.lower() for t in tests) and 'doom64' not in l.lower()]
+    if foreign:
+        raise SystemExit('NOT STARTED: LIBS: has a drawer of another run: %r' % foreign)
 
     a.exec_command('MakeDir >NIL: %s' % DEST, timeout=20)
     if os.environ.get('DUPLOAD', '1') != '0':
@@ -170,6 +187,13 @@ def main():
              'Delete >NIL: %s ALL QUIET FORCE' % LOG, 'MakeDir %s' % LOG, 'CD %s' % DEST,
              'Version LIBS:minigl.library FULL >%s/%s.out' % (LOG, tag),
              'SetEnv RadeonGLLog %s/%s-lib.log' % (LOG, tag)]
+    libs_q = None
+    if os.environ.get('DLIB'):
+        a.exec_command('MakeDir >NIL: %s/Libs' % DEST, timeout=20)
+        a.write_file(DEST + '/Libs/minigl.library', open(os.environ['DLIB'], 'rb').read())
+        libs_q = libs_dirs(a)
+        # before the Version line, so the .out names the library that runs
+        lines.insert(1, 'Assign LIBS: "%s/Libs" %s' % (DEST, libs_q))
     if prof:
         lines.append('SetEnv Doom64Profile %s/%s.prof' % (LOG, tag))
         if os.environ.get('DPROFLONGS'):
@@ -188,6 +212,7 @@ def main():
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
               'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
               'UnSetEnv Doom64Tune',
+              ] + (['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH'] if libs_q is not None else []) + [
               'Copy %s/#? TO %s QUIET' % (LOG, DEST),
               'Delete >NIL: %s ALL QUIET FORCE' % LOG,
               'Echo >%s/done done' % DEST]
@@ -200,6 +225,11 @@ def main():
     t0 = time.time()
     limit = float(os.environ.get('DLIMIT', '600'))
     done = False
+    # DQUIET=s: no request to the Amiga for the first s seconds of the run
+    # (the network traffic of the polls costs the PiStorm's pan refreshes)
+    quiet = float(os.environ.get('DQUIET', '0'))
+    if quiet > 0:
+        time.sleep(min(quiet, limit))
     while time.time() - t0 < limit:
         try:
             a.read_file(DEST + '/done')

@@ -53,6 +53,25 @@ the four demo lumps out as files for tests. None of this is ever committed.
 Ctrl-C or the window's close gadget end it cleanly (the configuration is
 saved).
 
+Display sync (no tearing by default):
+
+    v_vsync 1      sync on (default); 0 off (fastest, tears); 2 each frame
+                   waits until it is shown (whole refreshes: steady, slower)
+    v_buffers 2    buffers asked of the library (1-3); 2 is the default
+    v_panflip 1    PiStorm3D: Doom 64 presents by itself (see below)
+
+Set them for one run with `-setvars v_vsync 0 v_buffers 3`. On RadeonGL
+0.12 the copy waits for the beam (0.11 leaves a torn wedge at the top);
+measured on the A4000D (`-tour`): off 47.2 fps, sync 44.7, three buffers
+41.9, `v_vsync 2` 28.8. PiStorm3D 30 cannot sync on VideoCore.card 1.5, the
+newest there is: it draws straight into the screen on display. There Doom
+64 renders into a bitmap of its own, copies each frame into the hidden half
+of a screen twice as tall and pans the display onto it
+(`amiga/panflip_amiga.c`): 58-59 fps on a 60 Hz output, no tearing. The
+pan waits by spinning the CPU, and now and then it misses a blank: that
+frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
+measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).
+
 Test aids: `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`; `Doom64Trace=1` copies
 the log and level/frame marks to the serial port (it works with
