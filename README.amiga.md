@@ -58,6 +58,10 @@ the four demo lumps out as files for tests. None of this is ever committed.
 Ctrl-C or the window's close gadget end it cleanly (the configuration is
 saved).
 
+From the Workbench, the program's icon (by Martin "Mason" Merz, like the
+drawer's) starts it with the defaults; the log opens in a window of its
+own, which stays open after the game until it is closed.
+
 Options > Video has the Amiga's settings in GLQuake's layout: Screen Mode
 (Enter lists the library's modes; on the PiStorm's own present, the
 display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
@@ -194,6 +198,8 @@ Engine fixes, all marked:
 - **Frank Wille**: the Paula sound driver (`amiga/snd_paula.c`, adapted)
   and its audio interrupt (`amiga/snd_int68k_gas.s`, unchanged), from his
   Amiga port of Quake; the interrupt with changes by Matt Hey.
+- **Martin "Mason" Merz**: the program and drawer icons (`amiga/icons/`),
+  drawn for this port.
 - Sean Barrett: stb_image (`amiga/thirdparty/`), used for inflate.
 
 ## Licence

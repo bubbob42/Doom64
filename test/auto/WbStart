@@ -1,0 +1,42 @@
+; WbStart -- Doom64 started from its icon (Martin "Mason" Merz's) the way a
+; double-click starts it: Workbench opens DEV:Doom64 (the drawer icon) and
+; then DEV:Doom64/Doom64 (the program icon), so Doom64 gets a WBenchMsg, no
+; arguments and no CLI, and its log goes to libnix's console window.
+; DEV:Test/WbCheck waits for the process, lets it run 60 s (the title and
+; the demos), sends Ctrl-C, and checks that config.cfg is saved on the way
+; out. Grabs: the drawer with its icon before, the Workbench after (the log
+; window stays open: CLOSE/WAIT). RadeonGL 0.11's null card logs to
+; DEV:Test/wb-lib.log; Doom64Trace copies the engine's log to the serial
+; port.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
+; LIMIT 600
+FailAt 1000
+Wait 15
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/wb-#? DEV:Test/heartbeat.log
+SetEnv RadeonGLLog DEV:Test/wb-lib.log
+SetEnv Doom64Trace 1
+Assign LIBS: DEV:Libs/RadeonGL ADD
+Echo "=== the drawer ===" >>DEV:Test/auto.log
+DEV:Test/WbCheck OPEN DEV:Doom64 >>DEV:Test/auto.log
+Wait 5
+DEV:Test/Grab 0 0 640 480 TO DEV:Test/wb-drawer.ppm
+If WARN
+  DEV:Test/Grab 0 0 640 256 TO DEV:Test/wb-drawer.ppm
+EndIf
+Echo "=== the program from its icon ===" >>DEV:Test/auto.log
+DEV:Test/WbCheck START DEV:Doom64/Doom64 TASK Doom64 RUN 60 CONFIG DEV:Doom64/config.cfg >>DEV:Test/auto.log
+Echo "WbCheck rc=$RC" >>DEV:Test/auto.log
+Wait 3
+DEV:Test/Grab 0 0 640 480 TO DEV:Test/wb-after.ppm
+If WARN
+  DEV:Test/Grab 0 0 640 256 TO DEV:Test/wb-after.ppm
+EndIf
+Echo "=== the library's log ===" >>DEV:Test/auto.log
+Type DEV:Test/wb-lib.log >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv Doom64Trace
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

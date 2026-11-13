@@ -69,8 +69,21 @@ DEPS     := $(OBJS:.o=.d)
 OUT      := dist/$(PROJECT_NAME)
 EXE      := $(OUT)/$(PROJECT_NAME)
 
+# Martin "Mason" Merz's icons (amiga/icons, cut to the artwork): the program's
+# inside its drawer, the drawer's beside it
+ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
+ICON_DRAWER := dist/$(PROJECT_NAME).info
+
 .PHONY: all clean gog-data
-all: $(EXE) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe
+all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
+
+$(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
+	@mkdir -p $(OUT)
+	cp -X $< $@
+
+$(ICON_DRAWER): amiga/icons/$(PROJECT_NAME)Drawer.info
+	@mkdir -p dist
+	cp -X $< $@
 
 # i_main.c's main() runs on main_amiga.c's own stack
 build/src/engine/i_main.o: CFLAGS += -Dmain=doom64_main
@@ -103,6 +116,12 @@ dist/Test/FileSplit: test/amiga/filesplit.c
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -o $@ $<
 
+# test aid: the program started from its icon as a double-click does, then
+# ended with Ctrl-C (test/auto/WbStart)
+dist/Test/WbCheck: test/amiga/wbcheck.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -o $@ $<
+
 # test aid: what WaitTOF waits for here (the RTG refresh or the chipset's),
 # and whether it sleeps or spins (vertical sync on PiStorm3D)
 dist/Test/VBlank: test/amiga/vblank.c
@@ -120,7 +139,7 @@ dist/Test/PanProbe: test/amiga/panprobe.c
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -I$(RGL_DIR)/sdk/cgx/include -o $@ $<
 
 clean:
-	rm -rf build $(EXE) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe
+	rm -rf build $(EXE) $(ICON_EXE) $(ICON_DRAWER) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 -include $(DEPS)
 
