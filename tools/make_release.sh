@@ -116,7 +116,10 @@ for f in "$D"/Source/* "$D"/Source/.[!.]*; do
 	cp -p "$f" "$PARTS/top$k/Doom64/Source/"
 	n=$(( (n+1) % 100 ))
 done
-for d in "$D"/Source/*/; do
+# (the dot drawers too: upstream's .vscode -- the member count below
+# caught it missing)
+for d in "$D"/Source/*/ "$D"/Source/.[!.]*/; do
+	[ -d "$d" ] || continue
 	d=$(basename "$d")
 	mkdir -p "$PARTS/src-$d/Doom64/Source"
 	cp -Rp "$D/Source/$d" "$PARTS/src-$d/Doom64/Source/"
