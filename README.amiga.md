@@ -37,7 +37,12 @@ the four demo lumps out as files for tests. None of this is ever committed.
 
 - AmigaOS 3.x, a 68020 or better **with an FPU** (the build is 68060 code;
   it also runs on Emu68, which reports a 68040)
-- `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or PiStorm3D
+- `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or newer, or
+  PiStorm3D. RadeonGL 0.12 adds tear-free sync without the torn top
+  wedge; 0.13 adds GL_ARB_multitexture, and Doom 64 then lights the world
+  with a second texture unit as on the PC (one small env texture per light
+  colour, no mid-frame texture updates: 48 fps against 42 with upstream's
+  update on the A4000D)
 - Sound: Paula (the default) or AHI (unit 0)
 
 ## Running
