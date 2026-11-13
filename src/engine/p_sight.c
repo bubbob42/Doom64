@@ -32,6 +32,9 @@
 #include "i_system.h"
 #include "p_local.h"
 #include "doomstat.h"
+#ifdef DOOM64_AMIGA
+#include "z_zone.h"
+#endif
 
 //
 // P_CheckSight
@@ -771,6 +774,342 @@ static boolean Amiga_CrossBSPTree(void) {
 	}
 }
 
+//
+// The walk on compact copies (2026-11-13). The A4000D's tour profile put
+// most of Amiga_CrossBSPTree's samples (8.1% of the running time) right
+// after loads that miss the 060's data cache: per seg the seg (36 bytes),
+// the line twice (v1/v2 at offset 0, validcount at 56 of 68 bytes) and both
+// vertices; per node x/y/dx/dy and the children 48 bytes apart. At level
+// setup (Amiga_SightSetup, after P_GroupLines) every seg gets its line and
+// that line's vertices in 20 bytes, in seg order, so a subsector's segs are
+// read in sequence; every node gets 16 bytes on a 16-byte boundary (one
+// cache line). Only the line's validcount (read and written as upstream
+// does) and, for a crossed two-sided line, the seg's sectors are read from
+// the level's own structures. Vertices, lines' vertex pointers, segs'
+// lines and the nodes are written only while a level loads, so the copies
+// hold the same values. Node partitions are whole map units (INT2F of the
+// lump's shorts, P_LoadNodes), so dx/dy fit shorts and F2INT of them is the
+// short itself: Amiga_SideOfNode is Amiga_SideOf on those. A level whose
+// nodes do not fit (none do not) or a failed allocation keeps the walk on
+// the full structures, as does Doom64Tune=R (A/B in one binary).
+//
+
+typedef struct {
+	line_t* line;        /* NULL: a miniseg */
+	fixed_t v1x;         /* the LINE's vertices (not the seg's) */
+	fixed_t v1y;
+	fixed_t v2x;
+	fixed_t v2y;
+} amiga_sseg_t;
+
+typedef struct {
+	fixed_t x;
+	fixed_t y;
+	short   dx;          /* the partition in whole map units */
+	short   dy;
+	unsigned short children[2];
+} amiga_snode_t;
+
+static amiga_sseg_t* amiga_ssegs;
+static amiga_snode_t* amiga_snodes;
+static boolean amiga_sight_compact;
+
+void Amiga_SightSetup(void) {
+	int i;
+	byte* mem;
+	unsigned long a;
+	const node_t* no;
+	amiga_snode_t* sn;
+	const seg_t* sg;
+	amiga_sseg_t* ss;
+
+	amiga_sight_compact = false;
+	amiga_ssegs = NULL;
+	amiga_snodes = NULL;
+
+	if (Amiga_Tune('R') || numnodes <= 0) {
+		return;
+	}
+
+	for (i = 0, no = nodes; i < numnodes; i++, no++) {
+		if (INT2F(F2INT(no->dx)) != no->dx || INT2F(F2INT(no->dy)) != no->dy
+			|| F2INT(no->dx) < -32768 || F2INT(no->dx) > 32767
+			|| F2INT(no->dy) < -32768 || F2INT(no->dy) > 32767) {
+			I_Printf("[sight] node %d is not in whole units: the full structures\n", i);
+			return;
+		}
+	}
+
+	/* freed with the level (PU_LEVEL) */
+	mem = (byte*)Z_Malloc(numnodes * sizeof(amiga_snode_t) + 16
+		+ numsegs * sizeof(amiga_sseg_t), PU_LEVEL, NULL);
+	if (!mem) {
+		return;
+	}
+	a = ((unsigned long)mem + 15) & ~15UL;
+	amiga_snodes = (amiga_snode_t*)a;
+	amiga_ssegs = (amiga_sseg_t*)(amiga_snodes + numnodes);
+
+	for (i = 0, no = nodes, sn = amiga_snodes; i < numnodes; i++, no++, sn++) {
+		sn->x = no->x;
+		sn->y = no->y;
+		sn->dx = (short)F2INT(no->dx);
+		sn->dy = (short)F2INT(no->dy);
+		sn->children[0] = no->children[0];
+		sn->children[1] = no->children[1];
+	}
+
+	for (i = 0, sg = segs, ss = amiga_ssegs; i < numsegs; i++, sg++, ss++) {
+		ss->line = sg->linedef;
+		if (sg->linedef) {
+			ss->v1x = sg->linedef->v1->x;
+			ss->v1y = sg->linedef->v1->y;
+			ss->v2x = sg->linedef->v2->x;
+			ss->v2y = sg->linedef->v2->y;
+		}
+		else {
+			ss->v1x = ss->v1y = ss->v2x = ss->v2y = 0;
+		}
+	}
+
+	amiga_sight_compact = true;
+}
+
+static inline __attribute__((always_inline)) int Amiga_SideOfNode(fixed_t x, fixed_t y,
+	const amiga_snode_t* n) {
+	fixed_t    left;
+	fixed_t    right;
+	int        ndx = n->dx;
+	int        ndy = n->dy;
+
+	if (!ndx) {
+		if (x == n->x) {
+			return 2;
+		}
+
+		if (x <= n->x) {
+			return ndy > 0;
+		}
+
+		return ndy < 0;
+	}
+
+	if (!ndy) {
+		if (x == n->y) {
+			return 2;
+		}
+
+		if (y <= n->y) {
+			return ndx < 0;
+		}
+
+		return ndx > 0;
+	}
+
+	left = ndy * F2INT(x - n->x);
+	right = F2INT(y - n->y) * ndx;
+
+	if (right < left) {
+		return 0;    // front side
+	}
+
+	if (left == right) {
+		return 2;
+	}
+
+	return 1;        // back side
+}
+
+static boolean Amiga_CrossSubsectorC(int num, fixed_t sx, fixed_t sy, fixed_t sdx, fixed_t sdy,
+	fixed_t ex, fixed_t ey) {
+	const amiga_sseg_t* ss;
+	const seg_t* seg;
+	line_t* line;
+	int             s1;
+	int             s2;
+	int             count;
+	int             vc;
+	const subsector_t* sub;
+	sector_t* front;
+	sector_t* back;
+	fixed_t         opentop;
+	fixed_t         openbottom;
+	fixed_t         v1x;
+	fixed_t         v1y;
+	fixed_t         ldx;
+	fixed_t         ldy;
+	divline_t       divl;
+	fixed_t         frac;
+	fixed_t         slope;
+
+	sub = &subsectors[num];
+	vc = validcount;
+
+	// check lines
+	count = sub->numlines;
+	ss = amiga_ssegs + sub->firstline;
+	seg = segs + sub->firstline;
+
+	for (; count; ss++, seg++, count--) {
+		line = ss->line;
+		if (!line) { //miniseg!
+			continue;
+		}
+
+		// allready checked other side?
+		if (line->validcount == vc) {
+			continue;
+		}
+
+		line->validcount = vc;
+
+		v1x = ss->v1x;
+		v1y = ss->v1y;
+		s1 = Amiga_SideOf(v1x, v1y, sx, sy, sdx, sdy);
+		s2 = Amiga_SideOf(ss->v2x, ss->v2y, sx, sy, sdx, sdy);
+
+		// line isn't crossed?
+		if (s1 == s2) {
+			continue;
+		}
+
+		ldx = ss->v2x - v1x;
+		ldy = ss->v2y - v1y;
+		s1 = Amiga_SideOf(sx, sy, v1x, v1y, ldx, ldy);
+		s2 = Amiga_SideOf(ex, ey, v1x, v1y, ldx, ldy);
+
+		// line isn't crossed?
+		if (s1 == s2) {
+			continue;
+		}
+
+		// stop because it is not two sided anyway
+		if (!(line->flags & ML_TWOSIDED)) {
+			return false;
+		}
+
+		// crosses a two sided line
+		front = seg->frontsector;
+		back = seg->backsector;
+
+		// no wall to block sight with?
+		if (front->floorheight == back->floorheight
+			&& front->ceilingheight == back->ceilingheight) {
+			continue;
+		}
+
+		// possible occluder
+		// because of ceiling height differences
+		if (front->ceilingheight < back->ceilingheight) {
+			opentop = front->ceilingheight;
+		}
+		else {
+			opentop = back->ceilingheight;
+		}
+
+		// because of ceiling height differences
+		if (front->floorheight > back->floorheight) {
+			openbottom = front->floorheight;
+		}
+		else {
+			openbottom = back->floorheight;
+		}
+
+		// quick test for totally closed doors
+		if (openbottom >= opentop) {
+			return false;    // stop
+		}
+
+		divl.x = v1x;
+		divl.y = v1y;
+		divl.dx = ldx;
+		divl.dy = ldy;
+		frac = P_InterceptVector2(&strace, &divl);
+
+		if (front->floorheight != back->floorheight) {
+			slope = FixedDiv(openbottom - sightzstart, frac);
+			if (slope > bottomslope) {
+				bottomslope = slope;
+			}
+		}
+
+		if (front->ceilingheight != back->ceilingheight) {
+			slope = FixedDiv(opentop - sightzstart, frac);
+			if (slope < topslope) {
+				topslope = slope;
+			}
+		}
+
+		if (topslope <= bottomslope) {
+			return false;    // stop
+		}
+	}
+
+	// passed the subsector ok
+	return true;
+}
+
+static boolean Amiga_CrossBSPTreeC(void) {
+	unsigned short stack[AMIGA_SIGHT_STACK];
+	int sp = 0;
+	int bspnum = numnodes - 1;
+	const amiga_snode_t* const sn = amiga_snodes;
+	const fixed_t sx = strace.x;
+	const fixed_t sy = strace.y;
+	const fixed_t sdx = strace.dx;
+	const fixed_t sdy = strace.dy;
+	const fixed_t ex = t2x;
+	const fixed_t ey = t2y;
+
+	for (;;) {
+		while (!(bspnum & NF_SUBSECTOR)) {
+			const amiga_snode_t* bsp = sn + bspnum;
+			int side;
+
+			// decide which side the start point is on
+			side = Amiga_SideOfNode(sx, sy, bsp);
+			if (side == 2) {
+				side = 0;    // an "on" should cross both sides
+			}
+
+			if (side == Amiga_SideOfNode(ex, ey, bsp)) {
+				// the line doesn't touch the other side
+				bspnum = bsp->children[side];
+				continue;
+			}
+
+			if (sp < AMIGA_SIGHT_STACK) {
+				stack[sp++] = bsp->children[side ^ 1];
+				bspnum = bsp->children[side];
+				continue;
+			}
+
+			// a deeper tree than the stack: this subtree recursively
+			if (!Amiga_CrossBSPNode(bsp->children[side])) {
+				return false;
+			}
+			bspnum = bsp->children[side ^ 1];
+		}
+
+		if (!Amiga_CrossSubsectorC(bspnum == -1 ? 0 : (bspnum & (~NF_SUBSECTOR)), sx, sy, sdx, sdy, ex, ey)) {
+			return false;
+		}
+		if (sp == 0) {
+			return true;
+		}
+		bspnum = stack[--sp];
+	}
+}
+
+/* the walk on the compact copies, or on the full structures (Doom64Tune=R,
+ * or a level without the copies) */
+static boolean Amiga_SightWalk(void) {
+	if (amiga_sight_compact) {
+		return Amiga_CrossBSPTreeC();
+	}
+	return Amiga_CrossBSPTree();
+}
+
 static unsigned long amiga_sight_checks, amiga_sight_bad;
 
 void Amiga_SightReport(void) {
@@ -837,7 +1176,7 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 		if (mode < 0)
 			mode = Amiga_Tune('S') ? 1 : Amiga_Tune('K') ? 2 : 0;
 		if (mode == 0)
-			return Amiga_CrossBSPTree();
+			return Amiga_SightWalk();
 		if (mode == 2) {
 			fixed_t ts = topslope, bs = bottomslope, ta, ba;
 			boolean a, b;
@@ -848,7 +1187,7 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 			validcount++;
 			topslope = ts;
 			bottomslope = bs;
-			b = Amiga_CrossBSPTree();
+			b = Amiga_SightWalk();
 			amiga_sight_checks++;
 			if (a != b || ta != topslope || ba != bottomslope) {
 				amiga_sight_bad++;

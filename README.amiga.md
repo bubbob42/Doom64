@@ -105,7 +105,11 @@ multitasking stopped).
 Speed-ups that keep upstream's results each have a switch back to
 upstream's code in the variable `Doom64Tune` (letters, for A/B runs in one
 binary): `S` the sight check (an iterative BSP walk with the trace in
-registers), `N` the HUD numbers (one Draw_BigText per number, not one per
+registers), `R` the same walk on the level's own nodes and segs instead
+of compact copies made at level setup (a node in one cache line, a seg's
+line and vertices in 20 bytes in seg order: +1.7% on the A4000D), `H`
+the light fade-in (upstream converts every light colour to HSV on each of
+its 100 tics; now once per colour, about +3% during the fade-in), `N` the HUD numbers (one Draw_BigText per number, not one per
 digit), `I` the frame interpolation (no FixedMul where tic and frame agree),
 `B` the floor/ceiling tests (eye height first; the ceiling's test on the
 floor's vertices), `O` the PNG decoder (row filters chosen once per row,
@@ -114,10 +118,12 @@ a level's textures load in 0.45 s instead of 1.85 s on the PiStorm, 5.4 s
 instead of 7.0 s on the A4000D; decoded PNG lumps stay cached while more
 than 32 MB of fast RAM is free). `T` makes `Doom64Profile` cover a level's
 texture upload instead of its frames. `K`
-runs upstream's sight check, floor/ceiling tests and PNG decoding beside
-the new ones and prints how often they differ at `-quitafter`
-(0 in 50,000 sight checks and 129,000 subsectors on the PiStorm, MAP01 and
-MAP04 with `-tour`; deliberately broken builds showed 2,266 and 204). `M`
+runs upstream's sight check, floor/ceiling tests, PNG decoding and light
+colour conversion beside the new ones and prints how often they differ at
+`-quitafter` (0 in 50,000 sight checks and 129,000 subsectors on the
+PiStorm, MAP01 and MAP04 with `-tour`; 0 in 16,000 sight checks on the
+compact copies and 14,280 light colours on the A4000D; deliberately broken
+builds showed 2,266 and 204). `M`
 takes PiStorm3D's GL_MGL_ARB_multitexture as GL_ARB_multitexture (the path
 RadeonGL's next release opens; PiStorm3D draws it dark).
 

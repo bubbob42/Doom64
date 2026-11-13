@@ -208,10 +208,65 @@ void R_LightGetRGB(int h, int s, int v, int* r, int* g, int* b) {
 // R_SetLightFactor
 //
 
+#ifdef DOOM64_AMIGA
+/* R_SetLightFactor runs every tic of a level's fade-in (100 tics) and on
+ * every brightness change, for every light (MAP01: 600). The A4000D's
+ * profile of a 600-tic tour had R_LightGetHSV 1.6%, Amiga_ToneCurve 1.1%,
+ * R_SetLightFactor 1.1% -- all of it in the fade-in's first 3 s. The HSV
+ * of a colour now stays in its light (light_t, keyed on r, g, b) and the
+ * tone curve is looked up in its table. Doom64Tune=H converts every light
+ * on every call as upstream does; Doom64Tune=K converts it anyway and
+ * counts the lights where the kept HSV differs (printed at -quitafter). */
+static unsigned long amiga_light_checks, amiga_light_bad;
+
+void Amiga_LightReport(void) {
+	if (amiga_light_checks) {
+		I_Printf("[light] Doom64Tune=K: %lu kept colours against upstream's, %lu different\n",
+			amiga_light_checks, amiga_light_bad);
+	}
+}
+
+/* h, s, v of the light's r, g, b: kept, or converted (and kept when they
+ * fit the bytes; they always do, but a value that would not is simply
+ * converted again next time) */
+static void Amiga_LightHSV(light_t* light, int mode, int* h, int* s, int* v) {
+	if (mode != 1 && light->hsv_ok && light->hsv_r == light->r
+		&& light->hsv_g == light->g && light->hsv_b == light->b) {
+		*h = light->h;
+		*s = light->s;
+		*v = light->v;
+		if (mode == 2) {
+			int uh, us, uv;
+
+			R_LightGetHSV(light->r, light->g, light->b, &uh, &us, &uv);
+			amiga_light_checks++;
+			if (uh != *h || us != *s || uv != *v) {
+				amiga_light_bad++;
+			}
+		}
+		return;
+	}
+
+	R_LightGetHSV(light->r, light->g, light->b, h, s, v);
+	light->hsv_ok = (*h >= 0 && *h <= 255 && *s >= 0 && *s <= 255
+		&& *v >= 0 && *v <= 255);
+	light->hsv_r = light->r;
+	light->hsv_g = light->g;
+	light->hsv_b = light->b;
+	light->h = (byte)*h;
+	light->s = (byte)*s;
+	light->v = (byte)*v;
+}
+#endif
+
 void R_SetLightFactor(float lightfactor) {
 	int l;
 	light_t* light;
 	float f;
+#ifdef DOOM64_AMIGA
+	static int mode = -1;   /* 0 HSV kept, 1 upstream's (H), 2 both (K) */
+	const byte* tone;
+#endif
 
 	f = lightfactor / 100.0f;
 #ifdef DOOM64_AMIGA
@@ -224,6 +279,10 @@ void R_SetLightFactor(float lightfactor) {
 	 * colours (HSV value, clamped at 255). The menu's brightness keeps its
 	 * meaning: 100 = the remaster's look. */
 	f *= 1.86f;
+	if (mode < 0) {
+		mode = Amiga_Tune('H') ? 1 : Amiga_Tune('K') ? 2 : 0;
+	}
+	tone = Amiga_ToneTable();
 #endif
 
 	for (l = 0; l < numlights; l++) {
@@ -232,7 +291,11 @@ void R_SetLightFactor(float lightfactor) {
 		if (l >= 256) {
 			int h, s, v;
 
+#ifdef DOOM64_AMIGA
+			Amiga_LightHSV(light, mode, &h, &s, &v);
+#else
 			R_LightGetHSV(light->r, light->g, light->b, &h, &s, &v);
+#endif
 
 			v = MIN((int)((float)v * f), 255);
 
@@ -261,10 +324,11 @@ void R_SetLightFactor(float lightfactor) {
 		}
 
 #ifdef DOOM64_AMIGA
-		/* the tone curve's light half (i_png_amiga.c has the texture half) */
-		light->base_r = Amiga_ToneCurve(light->base_r);
-		light->base_g = Amiga_ToneCurve(light->base_g);
-		light->base_b = Amiga_ToneCurve(light->base_b);
+		/* the tone curve's light half (i_png_amiga.c has the texture half);
+		 * a byte needs no clamping, so the table is Amiga_ToneCurve */
+		light->base_r = tone[light->base_r];
+		light->base_g = tone[light->base_g];
+		light->base_b = tone[light->base_b];
 #endif
 		light->active_r = light->base_r;
 		light->active_g = light->base_g;

@@ -310,6 +310,19 @@ typedef struct {
 	byte g;
 	byte b;
 	short tag;
+#ifdef DOOM64_AMIGA
+	/* R_SetLightFactor's HSV of r, g, b, kept while hsv_ok is set and
+	 * hsv_r/g/b still equal r/g/b (a light morph or a savegame changes
+	 * the colour): the fade-in and the brightness setting change only the
+	 * value, so the conversion runs once per colour, not once per tic */
+	byte hsv_ok;
+	byte hsv_r;
+	byte hsv_g;
+	byte hsv_b;
+	byte h;
+	byte s;
+	byte v;
+#endif
 } light_t;
 
 //

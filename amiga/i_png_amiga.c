@@ -77,9 +77,10 @@ static byte tone_table[256];
 static byte tone_ident[256];
 static int tone_state;      /* 0 unset, 1 on, 2 off */
 
-/* the curve as a table (the identity with Doom64Tune=C): the decoder looks
- * its bytes up directly instead of calling Amiga_ToneCurve for each */
-static const byte *Amiga_ToneTable(void)
+/* the curve as a table (the identity with Doom64Tune=C): the decoder and
+ * R_SetLightFactor look their bytes up directly instead of calling
+ * Amiga_ToneCurve for each */
+const byte *Amiga_ToneTable(void)
 {
 	int i;
 

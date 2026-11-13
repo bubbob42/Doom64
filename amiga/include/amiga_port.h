@@ -104,6 +104,7 @@ void Amiga_ProfStart(void);
 void Amiga_ProfStop(void);
 /* i_png_amiga.c: the remaster's tone curve (textures and light colours) */
 unsigned char Amiga_ToneCurve(int c);
+const unsigned char *Amiga_ToneTable(void);
 /* tour_amiga.c: -tour, the camera tour for timing (P_Ticker, every tic) */
 void Amiga_Tour(void);
 
@@ -115,6 +116,8 @@ void Amiga_DglSetIndexCount(int n);
 const unsigned short *Amiga_DglIndices(void);
 /* r_scene.c: the flats check's totals (Doom64Tune=V), printed at -quitafter */
 void Amiga_FlatsReport(void);
+/* p_sight.c: the sight check's compact nodes and segs (level setup) */
+void Amiga_SightSetup(void);
 /* p_sight.c: the sight check's comparison (Doom64Tune=K), at -quitafter */
 void Amiga_SightReport(void);
 /* r_bsp.c: the floor/ceiling tests' comparison (Doom64Tune=K) */
@@ -123,6 +126,8 @@ void Amiga_LeafReport(void);
 void Amiga_EnvReport(void);
 /* i_png_amiga.c: the decoder's comparison (Doom64Tune=K) */
 void Amiga_PNGReport(void);
+/* r_lights.c: the kept light HSV's comparison (Doom64Tune=K) */
+void Amiga_LightReport(void);
 /* sys_amiga.c: memory in use since the start, to the log */
 void Amiga_MemLog(const char *when);
 
