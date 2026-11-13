@@ -685,7 +685,15 @@ void GL_UpdateEnvTexture(rcolor color) {
 	}
 
 #ifdef DOOM64_AMIGA
-	for (i = 0; i < amiga_env_n; i++) {
+	{
+		static int upstream = -1;   /* Doom64Tune=E: upstream's update (A/B) */
+
+		if (upstream < 0) {
+			upstream = Amiga_Tune('E');
+		}
+		i = upstream ? amiga_env_n + AMIGA_ENV_CACHE : 0;
+	}
+	for (; i < amiga_env_n; i++) {
 		if (amiga_env_color[i] == color) {
 			break;
 		}
@@ -695,7 +703,7 @@ void GL_UpdateEnvTexture(rcolor color) {
 		dglActiveTextureARB(GL_TEXTURE0_ARB);
 		return;
 	}
-	if (amiga_env_n < AMIGA_ENV_CACHE) {
+	if (i == amiga_env_n && amiga_env_n < AMIGA_ENV_CACHE) {
 		dglGenTextures(1, &amiga_env_tex[amiga_env_n]);
 		dglBindTexture(GL_TEXTURE_2D, amiga_env_tex[amiga_env_n]);
 		dglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, (byte*)rgb);
