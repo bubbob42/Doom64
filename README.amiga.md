@@ -89,6 +89,19 @@ Test aids: `-quitafter N` quits after N game tics; the variable
 the log and level/frame marks to the serial port (it works with
 multitasking stopped).
 
+Speed-ups that keep upstream's results each have a switch back to
+upstream's code in the variable `Doom64Tune` (letters, for A/B runs in one
+binary): `S` the sight check (an iterative BSP walk with the trace in
+registers), `N` the HUD numbers (one Draw_BigText per number, not one per
+digit), `I` the frame interpolation (no FixedMul where tic and frame agree),
+`B` the floor/ceiling tests (eye height first; the ceiling's test on the
+floor's vertices). `K` runs upstream's sight check and floor/ceiling tests
+beside the new ones and prints how often they differ at `-quitafter`
+(0 in 50,000 sight checks and 129,000 subsectors on the PiStorm, MAP01 and
+MAP04 with `-tour`; deliberately broken builds showed 2,266 and 204). `M`
+takes PiStorm3D's GL_MGL_ARB_multitexture as GL_ARB_multitexture (the path
+RadeonGL's next release opens; PiStorm3D draws it dark).
+
 Profiling: `Doom64Profile=<file>` samples the game task's program counter
 every 5 ms from the first frame of a level until `-quitafter` ends the run
 (RadeonGL's PC sampler, `../RadeonGL/glsmoke/pcprof.c`);

@@ -92,6 +92,9 @@ typedef struct {
 
 static gl_env_state_t gl_env_state[GL_MAX_TEX_UNITS];
 static int curunit = -1;
+#ifdef DOOM64_AMIGA
+static int amiga_virtual_unit;      /* see GL_SetTextureUnit */
+#endif
 
 CVAR_EXTERNAL(r_fillmode);
 CVAR_CMD(r_texturecombiner, 1) {
@@ -545,6 +548,11 @@ dtexture GL_ScreenToTexture(void) {
 static dtexture dummytexture = 0;
 
 void GL_BindDummyTexture(void) {
+#ifdef DOOM64_AMIGA
+	if (has_GL_ARB_multitexture && amiga_virtual_unit) {
+		return;     /* "unit 2 or 3": the library has no such unit */
+	}
+#endif
 	if (dummytexture == 0) {
 		//
 		// build dummy texture
@@ -580,6 +588,11 @@ void GL_BindEnvTexture(void) {
 	if (r_fillmode.value <= 0) {
 		return;
 	}
+#ifdef DOOM64_AMIGA
+	if (has_GL_ARB_multitexture && amiga_virtual_unit) {
+		return;
+	}
+#endif
 
 	dmemset(rgb, 0xff, sizeof(rcolor) * 16);
 
@@ -675,17 +688,47 @@ void GL_UnloadTexture(dtexture* texture) {
  * one real unit: RadeonGL 0.11 took GL_ADD there and drew texture + light
  * (far too bright, MEASURED on the A4000D 2026-11-12, against a picture of
  * the remaster's MAP01 start). The unit asked for is remembered here, and
- * GL_SetTextureMode ignores modes meant for a unit that does not exist. */
-static int amiga_virtual_unit;
+ * GL_SetTextureMode ignores modes meant for a unit that does not exist.
+ *
+ * Likewise with multitexture: EX+ asks for units 2 and 3 (r_main.c, r_sky.c,
+ * r_scene.c, r_things.c), while minigl.library has GL_MAX_TEXTURE_UNITS_ARB
+ * 2 (RadeonGL; its next release advertises GL_ARB_multitexture). There
+ * glActiveTextureARB(GL_TEXTURE2_ARB) fails and keeps the current unit, so
+ * the dummy texture bound "on unit 2" and its modes landed on unit 1. A unit
+ * at or above the library's count is virtual now: no GL call, its modes
+ * dropped, nothing bound -- but curunit still records it, so the next real
+ * unit is selected again (upstream's GL_SetTextureUnit(1, false) after units
+ * 2 and 3 disables unit 1 only because the unit changed).
+ *
+ * And without multitexture upstream left curunit at -1: GL_SetTextureMode
+ * and the other env functions used gl_env_state[-1], the 76 bytes before the
+ * array -- the end of gl_main.o's BSS (GL_SetEnvColor's colour would fall on
+ * glstate_flag, GL_SetState's enable cache; only r_texturecombiner, 0
+ * without a combiner, kept it from being called). The one unit's state is
+ * gl_env_state[0] now (AMIGA_ENV_STATE). */
+#define AMIGA_ENV_STATE (&gl_env_state[curunit < 0 ? 0 : curunit])
 #endif
 
 void GL_SetTextureUnit(int unit, int enable) {
-	if (!has_GL_ARB_multitexture) {
 #ifdef DOOM64_AMIGA
-		amiga_virtual_unit = unit;
-#endif
+	if (!has_GL_ARB_multitexture) {
+		amiga_virtual_unit = unit != 0;
+		curunit = 0;
 		return;
 	}
+	if (unit >= gl_max_texture_units && unit <= 3) {
+		amiga_virtual_unit = 1;
+		curunit = unit;
+		return;
+	}
+	if (unit <= 3) {
+		amiga_virtual_unit = 0;
+	}
+#else
+	if (!has_GL_ARB_multitexture) {
+		return;
+	}
+#endif
 
 	if (r_fillmode.value <= 0) {
 		return;
@@ -713,12 +756,13 @@ void GL_SetTextureMode(int mode) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!has_GL_ARB_multitexture && amiga_virtual_unit != 0) {
+	if (amiga_virtual_unit) {
 		return;     /* a mode for a unit that does not exist, see above */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 #ifdef DOOM64_AMIGA
 	/* Without a combine extension upstream still asks for GL_COMBINE_ARB
@@ -747,12 +791,13 @@ void GL_SetCombineState(int combine) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->combine_rgb == combine) {
 		return;
@@ -770,12 +815,13 @@ void GL_SetCombineStateAlpha(int combine) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->combine_alpha == combine) {
 		return;
@@ -791,7 +837,15 @@ void GL_SetCombineStateAlpha(int combine) {
 
 void GL_SetEnvColor(float* param) {
 	float* f = (float*)param;
+#ifdef DOOM64_AMIGA
+	gl_env_state_t* state = AMIGA_ENV_STATE;
+
+	if (amiga_virtual_unit) {
+		return;
+	}
+#else
 	gl_env_state_t* state = &gl_env_state[curunit];
+#endif
 
 	if (f == NULL) {
 		CON_Warnf("GL_SetEnvColor: passed in NULL for GL_TEXTURE_ENV_COLOR\n");
@@ -821,12 +875,13 @@ void GL_SetCombineSourceRGB(int source, int target) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->source_rgb[source] == target) {
 		return;
@@ -844,12 +899,13 @@ void GL_SetCombineSourceAlpha(int source, int target) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->source_alpha[source] == target) {
 		return;
@@ -867,12 +923,13 @@ void GL_SetCombineOperandRGB(int operand, int target) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->operand_rgb[operand] == target) {
 		return;
@@ -890,12 +947,13 @@ void GL_SetCombineOperandAlpha(int operand, int target) {
 	gl_env_state_t* state;
 
 #ifdef DOOM64_AMIGA
-	if (!gl_has_combiner) {
+	if (!gl_has_combiner || amiga_virtual_unit) {
 		return;     /* combine-only state: see GL_SetTextureMode */
 	}
-#endif
-
+	state = AMIGA_ENV_STATE;
+#else
 	state = &gl_env_state[curunit];
+#endif
 
 	if (state->operand_alpha[operand] == target) {
 		return;
@@ -1003,7 +1061,7 @@ void GL_ReleaseTextures(void) {
 	GL_UnloadTexture(&dummytexture);
 	GL_UnloadTexture(&envtexture);
 	lastenvcolor = 0;
-	curunit = -1;
+	curunit = has_GL_ARB_multitexture ? -1 : 0;
 	for (i = 0; i < GL_MAX_TEX_UNITS; i++) {
 		dmemset(&gl_env_state[i], 0, sizeof(gl_env_state_t));
 	}

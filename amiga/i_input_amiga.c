@@ -348,6 +348,8 @@ void I_StartTic(void)
 			 in_buttons, in_moves);
 		Amiga_ProfStop();
 		Amiga_FlatsReport();
+		Amiga_SightReport();
+		Amiga_LeafReport();
 		I_Quit();
 	}
 

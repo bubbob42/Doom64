@@ -508,8 +508,33 @@ static void R_SetViewClipping(angle_t angle) {
 // R_Interpolate
 //
 
+#ifdef DOOM64_AMIGA
+/* Every frame R_InterpolateSectors interpolated the floor and ceiling of
+ * every sector, two FixedMul calls each (on the 68060 a function of four
+ * multiplies: no 64-bit product in hardware), and nearly all of them stand
+ * still. FixedMul(f, 0) is 0 (Amiga_FixedMul too: every partial product is
+ * 0), so where tic and frame agree the value is the frame's as it was --
+ * the same result without the call, for every caller (sectors, sprites,
+ * the view). The tour profile on the A4000D (2026-11-13): FixedMul 2.1%,
+ * R_Interpolate 1.0% of the running samples. Doom64Tune=I: upstream's. */
+static int amiga_interp_upstream = -1;
+#endif
+
 fixed_t R_Interpolate(fixed_t ticframe, fixed_t updateframe, boolean enable) {
+#ifdef DOOM64_AMIGA
+	fixed_t d;
+
+	if (!enable) {
+		return ticframe;
+	}
+	d = ticframe - updateframe;
+	if (!d && amiga_interp_upstream == 0) {
+		return updateframe;
+	}
+	return updateframe + FixedMul(rendertic_frac, d);
+#else
 	return !enable ? ticframe : updateframe + FixedMul(rendertic_frac, ticframe - updateframe);
+#endif
 }
 
 //
@@ -519,6 +544,26 @@ fixed_t R_Interpolate(fixed_t ticframe, fixed_t updateframe, boolean enable) {
 static void R_InterpolateSectors(void) {
 	int i;
 
+#ifdef DOOM64_AMIGA
+	if (amiga_interp_upstream < 0) {
+		amiga_interp_upstream = Amiga_Tune('I');
+	}
+	if (!amiga_interp_upstream) {
+		fixed_t frac = rendertic_frac;
+
+		for (i = 0; i < numsectors; i++) {
+			sector_t* s = &sectors[i];
+			fixed_t f0 = s->frame_z1[0];
+			fixed_t c0 = s->frame_z2[0];
+			fixed_t df = s->floorheight - f0;
+			fixed_t dc = s->ceilingheight - c0;
+
+			s->frame_z1[1] = df ? f0 + FixedMul(frac, df) : f0;
+			s->frame_z2[1] = dc ? c0 + FixedMul(frac, dc) : c0;
+		}
+		return;
+	}
+#endif
 	for (i = 0; i < numsectors; i++) {
 		sector_t* s = &sectors[i];
 

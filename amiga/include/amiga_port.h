@@ -115,6 +115,10 @@ void Amiga_DglSetIndexCount(int n);
 const unsigned short *Amiga_DglIndices(void);
 /* r_scene.c: the flats check's totals (Doom64Tune=V), printed at -quitafter */
 void Amiga_FlatsReport(void);
+/* p_sight.c: the sight check's comparison (Doom64Tune=K), at -quitafter */
+void Amiga_SightReport(void);
+/* r_bsp.c: the floor/ceiling tests' comparison (Doom64Tune=K) */
+void Amiga_LeafReport(void);
 
 /* store an rcolor (R in the low byte, upstream's D_RGBA) as the bytes
  * R, G, B, A -- what glColorPointer(4, GL_UNSIGNED_BYTE) and glColor4ubv

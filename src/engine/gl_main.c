@@ -636,6 +636,16 @@ void GL_Init(void) {
     r_fillmode.value = 1.0f;
 
     GL_ARB_multitexture_Init();
+#ifdef DOOM64_AMIGA
+    /* test aid, Doom64Tune=M: PiStorm3D's GL_MGL_ARB_multitexture (two
+     * units) taken as GL_ARB_multitexture -- the path RadeonGL's release
+     * after 0.12 opens, with EX+'s units 2 and 3 virtual (gl_texture.c) */
+    if(!has_GL_ARB_multitexture && Amiga_Tune('M') && FindExtension("GL_MGL_ARB_multitexture")) {
+        has_GL_ARB_multitexture = true;
+        I_Printf("[amiga] Doom64Tune=M: GL_MGL_ARB_multitexture used as GL_ARB_multitexture, %d units\n",
+                 gl_max_texture_units);
+    }
+#endif
     GL_ARB_texture_env_combine_Init();
     GL_EXT_texture_env_combine_Init();
     GL_EXT_texture_filter_anisotropic_Init();

@@ -821,6 +821,52 @@ void Draw_Number(int x, int y, int num, int type, rcolor c) {
 	int j;
 	char str[2];
 
+#ifdef DOOM64_AMIGA
+	/* The HUD's numbers (health, armour, ammo, several a frame): upstream
+	 * formats each digit with sprintf and draws it with a Draw_BigText of
+	 * its own -- a texture bind, ortho set-up and draw call per digit
+	 * (vfprintf alone was 0.8% of the A4000D's tour profile). Draw_BigText
+	 * advances by the same glyph widths as the loops below, so the number's
+	 * digits as one string land on the same pixels: types 0 and 1 from the
+	 * start x, type 2 (right-aligned) from x less the digits' widths. A
+	 * negative number (never shown: health and ammo stop at 0) takes
+	 * upstream's path, as everything with Doom64Tune=N (A/B). */
+	static int upstream_number = -1;
+
+	if (upstream_number < 0) {
+		upstream_number = Amiga_Tune('N');
+	}
+	if (num >= 0 && !upstream_number) {
+		char buf[12];
+		int n = 0;
+
+		for (count = 0; count < 11; count++) {
+			buf[count] = (char)('0' + num % 10);
+			nx += symboldata[SM_NUMBERS + num % 10].w;
+			num /= 10;
+			n++;
+			if (!num) {
+				break;
+			}
+		}
+		for (j = 0; j < n / 2; j++) {
+			char t = buf[j];
+
+			buf[j] = buf[n - 1 - j];
+			buf[n - 1 - j] = t;
+		}
+		buf[n] = 0;
+		if (type == 0) {
+			x -= (nx >> 1);
+		}
+		else if (type != 1) {
+			x -= nx;
+		}
+		Draw_BigText(x, y, c, buf);
+		return;
+	}
+#endif
+
 	for (count = 0, j = 0; count < 16; count++, j++) {
 		digits[j] = num % 10;
 		nx += symboldata[SM_NUMBERS + digits[j]].w;

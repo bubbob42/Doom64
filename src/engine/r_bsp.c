@@ -787,6 +787,17 @@ static void AddLeafToDrawlist(drawlist_t* dl, subsector_t* sub, int texid) {
 	list->texid = (list->flags << 16) | texid;
 }
 
+#ifdef DOOM64_AMIGA
+static unsigned long amiga_leaf_checks, amiga_leaf_bad;
+
+void Amiga_LeafReport(void) {
+	if (amiga_leaf_checks) {
+		I_Printf("[leaf] Doom64Tune=K: %lu subsectors against upstream's tests, %lu different\n",
+			amiga_leaf_checks, amiga_leaf_bad);
+	}
+}
+#endif
+
 //
 // R_AddLeaf
 //
@@ -823,6 +834,101 @@ static void R_AddLeaf(subsector_t* sub) {
 
 		i++;
 	}
+
+#ifdef DOOM64_AMIGA
+	/* The frustum test has no side effects and its answer does not depend
+	 * on the order of the vertices (every plane needs one vertex inside),
+	 * and subsector_buffer serves only this test. So: the cheap eye-height
+	 * test first, and the ceiling's test on the floor's vertices with only
+	 * z changed, instead of the same vertices built again in reverse order.
+	 * Same answers. Doom64Tune=B: upstream's; Doom64Tune=K also works out
+	 * upstream's answers and counts the differences (printed at -quitafter). */
+	{
+		static int upstream = -1;
+
+		if (upstream < 0) {
+			upstream = Amiga_Tune('B') ? 1 : Amiga_Tune('K') ? 2 : 0;
+		}
+		if (upstream != 1) {
+			sector_t* sec = sub->sector;
+			boolean fvis = false;
+			boolean cvis = false;
+
+			if (sec->floorpic != skyflatnum) {
+				fvis = viewz > sec->floorheight &&
+					R_FrustrumTestVertex(subsector_buffer, sub->numleafs);
+			}
+			if (sec->ceilingpic != skyflatnum && viewz < sec->ceilingheight) {
+				float cz = F2D3D(sec->ceilingheight);
+
+				for (i = 0; i < sub->numleafs; i++) {
+					subsector_buffer[i].z = cz;
+				}
+				cvis = R_FrustrumTestVertex(subsector_buffer, sub->numleafs);
+			}
+			if (upstream == 2) {
+				boolean fu = false;
+				boolean cu = false;
+
+				for (i = 0; i < sub->numleafs; i++) {
+					subsector_buffer[i].z = F2D3D(sec->floorheight);
+				}
+				if (sec->floorpic != skyflatnum) {
+					fu = R_FrustrumTestVertex(subsector_buffer, sub->numleafs) &&
+						viewz > sec->floorheight;
+				}
+				if (sec->ceilingpic != skyflatnum) {
+					for (i = 0; i < sub->numleafs; i++) {
+						leaf = &leafs[(sub->leaf + (sub->numleafs - 1)) - i];
+
+						subsector_buffer[i].z = F2D3D(sec->ceilingheight);
+						subsector_buffer[i].x = F2D3D(leaf->vertex->x);
+						subsector_buffer[i].y = F2D3D(leaf->vertex->y);
+					}
+					cu = R_FrustrumTestVertex(subsector_buffer, sub->numleafs) &&
+						viewz < sec->ceilingheight;
+				}
+				amiga_leaf_checks++;
+				if (fu != fvis || cu != cvis) {
+					amiga_leaf_bad++;
+				}
+			}
+
+			if (sec->floorpic != skyflatnum) {
+				if (fvis) {
+					drawlist_t* dl = &drawlist[DLT_FLAT];
+
+					if (sec->flags & MS_LIQUIDFLOOR) {
+						AddLeafToDrawlist(dl, sub, sec->floorpic);
+						dl->list[dl->index - 1].flags |= DLF_WATER1;
+
+						AddLeafToDrawlist(dl, sub, sec->floorpic + 1);
+						dl->list[dl->index - 1].flags |= DLF_WATER2;
+					}
+					else {
+						AddLeafToDrawlist(dl, sub, sec->floorpic);
+					}
+				}
+			}
+			else {
+				bRenderSky = true;
+			}
+
+			if (sec->ceilingpic != skyflatnum) {
+				if (cvis) {
+					drawlist_t* dl = &drawlist[DLT_FLAT];
+
+					AddLeafToDrawlist(dl, sub, sec->ceilingpic);
+					dl->list[dl->index - 1].flags |= DLF_CEILING;
+				}
+			}
+			else {
+				bRenderSky = true;
+			}
+			return;
+		}
+	}
+#endif
 
 	// FLOOR
 
