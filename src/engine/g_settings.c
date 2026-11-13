@@ -120,6 +120,13 @@ void G_ExecuteFile(char* name) {
 	buff = Z_Malloc(len + 1, PU_STATIC, NULL);
 	fread(buff, 1, len, fh);
 	buff[len] = 0;
+#ifdef DOOM64_AMIGA
+	/* upstream never closes it: on AmigaDOS the open file keeps a shared
+	 * lock, so M_SaveDefaults' fopen(.., "wt") at the quit failed (object
+	 * in use) and no setting was ever saved after the first start
+	 * (test/auto/WbStart, 2026-11-13) */
+	fclose(fh);
+#endif
 	G_ExecuteMultipleCommands(buff);
 	Z_Free(buff);
 }

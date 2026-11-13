@@ -4,10 +4,13 @@
 ; arguments and no CLI, and its log goes to libnix's console window.
 ; DEV:Test/WbCheck waits for the process, lets it run 60 s (the title and
 ; the demos), sends Ctrl-C, and checks that config.cfg is saved on the way
-; out. Grabs: the drawer with its icon before, the Workbench after (the log
-; window stays open: CLOSE/WAIT). RadeonGL 0.11's null card logs to
-; DEV:Test/wb-lib.log; Doom64Trace copies the engine's log to the serial
-; port.
+; out: it is deleted first, so Doom64 writes upstream's default (bindings
+; only) and only the save adds the "seta" lines (upstream's config loader
+; kept the file open, so before 2026-11-13 the save failed). Grabs: the
+; drawer with its icon before, the Workbench after (the log window stays
+; open: CLOSE/WAIT).
+; RadeonGL 0.11's null card logs to DEV:Test/wb-lib.log; Doom64Trace copies
+; the engine's log to the serial port.
 ; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library.
 ; LIMIT 600
 FailAt 1000

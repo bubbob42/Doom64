@@ -11,11 +11,15 @@
  *          a process without a CLI (a Workbench start);
  *       3. lets it run RUN seconds (default 60) and checks it is still
  *          there;
- *       4. sends it Ctrl-C and waits up to 60 s for CONFIG's date to change
- *          (the program saves its configuration on the way out);
- *       5. says whether the task is still there afterwards (libnix's
- *          console, CON://///AUTO/CLOSE/WAIT, keeps it until its log
- *          window is closed).
+ *       4. sends it Ctrl-C and waits up to 60 s for CONFIG to hold "seta "
+ *          lines: CONFIG is deleted before the start, so the program
+ *          writes upstream's default (key bindings only) when it loads it,
+ *          and only the save on the way out (M_SaveDefaults) adds the
+ *          settings. (Not the file's date: FS-UAE's directory mounts keep
+ *          the Amiga date in a .uaem file that a rewrite leaves alone.);
+ *       5. says whether the task is still there afterwards (it should be
+ *          gone; libnix's console, CON://///AUTO/CLOSE/WAIT, keeps the
+ *          log window open on its own until it is closed).
  *
  * One line per step; 0 when every step passed, 10 when one did not, 20
  * without workbench.library 44 or the arguments.
@@ -73,39 +77,40 @@ static BOOL SendBreak(CONST_STRPTR name)
 	return t != NULL;
 }
 
-/* the file's date, or FALSE when it cannot be examined */
-static BOOL FileDate(CONST_STRPTR name, struct DateStamp *ds)
+/* TRUE when the file's first 64 KB hold the text */
+static BOOL FileHas(CONST_STRPTR name, const char *text)
 {
-	BPTR lock;
-	struct FileInfoBlock *fib;
-	BOOL ok;
+	static char buf[65537];
+	BPTR fh;
+	LONG n, i, k;
 
-	ok = FALSE;
-	lock = Lock(name, ACCESS_READ);
-	if (lock) {
-		fib = AllocDosObject(DOS_FIB, NULL);
-		if (fib) {
-			if (Examine(lock, fib)) {
-				*ds = fib->fib_Date;
-				ok = TRUE;
-			}
-			FreeDosObject(DOS_FIB, fib);
-		}
-		UnLock(lock);
+	fh = Open(name, MODE_OLDFILE);
+	if (!fh)
+		return FALSE;
+	n = Read(fh, buf, sizeof(buf) - 1);
+	Close(fh);
+	if (n <= 0)
+		return FALSE;
+	for (i = 0; i < n; i++) {
+		for (k = 0; text[k] && i + k < n && buf[i + k] == text[k]; k++)
+			;
+		if (!text[k])
+			return TRUE;
 	}
-	return ok;
+	return FALSE;
 }
 
 static int Start(CONST_STRPTR prog, CONST_STRPTR task, LONG run, CONST_STRPTR config)
 {
-	struct DateStamp before, after;
-	BOOL had_config;
 	int kind;
 	int fails;
 	LONG s;
 
 	fails = 0;
-	had_config = config ? FileDate(config, &before) : FALSE;
+	if (config) {
+		DeleteFile(config);
+		printf("[wb] %s deleted: the program starts from upstream's default\n", config);
+	}
 
 	if (!OpenWorkbenchObjectA(prog, NULL)) {
 		printf("[wb] FAIL: Workbench did not open %s (IoErr %ld)\n", prog, (long) IoErr());
@@ -149,14 +154,13 @@ static int Start(CONST_STRPTR prog, CONST_STRPTR task, LONG run, CONST_STRPTR co
 	if (config) {
 		for (s = 0; s < 60; s++) {
 			Delay(50);
-			if (FileDate(config, &after) &&
-			    (!had_config || CompareDates(&before, &after) > 0))
+			if (FileHas(config, "seta "))
 				break;
 		}
 		if (s < 60)
-			printf("[wb] %s saved %ld s after Ctrl-C (the game's own way out)\n", config, (long) s + 1);
+			printf("[wb] %s saved with the settings %ld s after Ctrl-C (the game's own way out)\n", config, (long) s + 1);
 		else {
-			printf("[wb] FAIL: %s not saved within 60 s of Ctrl-C\n", config);
+			printf("[wb] FAIL: no settings saved in %s within 60 s of Ctrl-C\n", config);
 			fails++;
 		}
 	}
@@ -164,7 +168,9 @@ static int Start(CONST_STRPTR prog, CONST_STRPTR task, LONG run, CONST_STRPTR co
 	Delay(150);
 	kind = TaskKind(task);
 	printf("[wb] %s afterwards: %s\n", task,
-	       kind == 0 ? "gone" : "still there (its log window waits to be closed: CLOSE/WAIT)");
+	       kind == 0 ? "gone (its log window stays open until it is closed)" : "FAIL: still there");
+	if (kind != 0)
+		fails++;
 
 	return fails ? 10 : 0;
 }
