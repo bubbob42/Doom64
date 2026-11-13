@@ -200,6 +200,11 @@ int Draw_Text(int x, int y, rcolor color, float scale,
 	va_list    va;
 	const int ix = x;
 	boolean fill = false;
+#ifdef DOOM64_AMIGA
+	int pic;
+	float th;
+	float tv0, tv1;
+#endif
 
 	va_start(va, string);
 	vsprintf(msg, string, va);
@@ -214,7 +219,15 @@ int Draw_Text(int x, int y, rcolor color, float scale,
         fill = true;
     }
 
+#ifdef DOOM64_AMIGA
+	pic = GL_BindGfxTexture("SFONT", true);
+	th = (float)gfxheight[pic];
+	if (th < 16.0f) {
+		th = 16.0f;
+	}
+#else
 	GL_BindGfxTexture("SFONT", true);
+#endif
 
 	dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, DGL_CLAMP);
 	dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, DGL_CLAMP);
@@ -252,23 +265,43 @@ int Draw_Text(int x, int y, rcolor color, float scale,
 
 			fcol = (col * size);
 			frow = (start >= ST_FONTNUMSET) ? 0.5f : 0.0f;
+#ifdef DOOM64_AMIGA
+			/* The glyph rows from the texture's height. EX+'s own SFONT
+			 * (doom64ex-plus.wad, not shipped) is 256 x 16: two rows of 8
+			 * pixels, picked by upstream as the texture's halves. The
+			 * remaster's is 256 x 64 with the same two rows at the top and
+			 * accented letters below, so the halves were 32-pixel bands:
+			 * the letters' an empty one, the digits' and signs' squeezed
+			 * into 8 pixels -- the Bindings page showed no action names and
+			 * specks for the keys (the user's photo, 2026-11-13). For a
+			 * 16-pixel font these are upstream's numbers exactly. */
+			tv0 = ((start >= ST_FONTNUMSET ? 8.0f : 0.0f) + 0.5f) / th;
+			tv1 = ((start >= ST_FONTNUMSET ? 8.0f : 0.0f) + 8.0f) / th;
+#else
+#define tv0 (frow + size)
+#define tv1 (frow + 0.5f)
+#endif
 
 			vtxstring[vi + 0].x = (float)x;
 			vtxstring[vi + 0].y = (float)y;
 			vtxstring[vi + 0].tu = fcol + 0.0015f;
-			vtxstring[vi + 0].tv = frow + size;
+			vtxstring[vi + 0].tv = tv0;
 			vtxstring[vi + 1].x = (float)x + ST_FONTWHSIZE;
 			vtxstring[vi + 1].y = (float)y;
 			vtxstring[vi + 1].tu = (fcol + size) - 0.0015f;
-			vtxstring[vi + 1].tv = frow + size;
+			vtxstring[vi + 1].tv = tv0;
 			vtxstring[vi + 2].x = (float)x + ST_FONTWHSIZE;
 			vtxstring[vi + 2].y = (float)y + ST_FONTWHSIZE;
 			vtxstring[vi + 2].tu = (fcol + size) - 0.0015f;
-			vtxstring[vi + 2].tv = frow + 0.5f;
+			vtxstring[vi + 2].tv = tv1;
 			vtxstring[vi + 3].x = (float)x;
 			vtxstring[vi + 3].y = (float)y + ST_FONTWHSIZE;
 			vtxstring[vi + 3].tu = fcol + 0.0015f;
-			vtxstring[vi + 3].tv = frow + 0.5f;
+			vtxstring[vi + 3].tv = tv1;
+#ifndef DOOM64_AMIGA
+#undef tv0
+#undef tv1
+#endif
 
 			dglSetVertexColor(vtxstring + vi, color, 4);
 

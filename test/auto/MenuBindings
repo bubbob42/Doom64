@@ -1,0 +1,38 @@
+; MenuBindings -- the Options > Controls > Bindings page, drawn: MAP01 is
+; started (-warp 1), then Esc (the pause menu), Return (Options), Return
+; (Controls), Return (Bindings) are typed into Doom64's window with
+; DEV:Test/InputPoke. RadeonGL 0.11's null card dumps frame {DUMP} (set
+; below) for r200view: the page's small-font list (Draw_Text, SFONT) must
+; show the actions and their keys (before 2026-11-13: no names at all and
+; specks for the keys -- the remaster's SFONT is 256 x 64, upstream's
+; Draw_Text assumed EX+'s 256 x 16). Render the dump with RadeonGL's
+; build/host/r200view. The serial trace's frame marks say when each key
+; went in.
+; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library,
+; DEV:Test/InputPoke (RadeonGL's).
+; LIMIT 300
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-mb#? DEV:Test/heartbeat.log
+Echo "=== MAP01, then the Bindings page ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel mb 1 3000 6000 -nosound
+Wait 45
+Echo "keys: Esc" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=69
+Wait 3
+Echo "keys: Return (Options)" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=68
+Wait 3
+Echo "keys: Return (Controls)" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=68
+Wait 3
+Echo "keys: Return (Bindings)" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=68
+Execute DEV:Test/WaitDone DEV:Test/lvl-mb.done 12
+Type DEV:Test/lvl-mb.log >>DEV:Test/auto.log
+Type DEV:Test/lvl-mb-lib.log >>DEV:Test/auto.log
+List DEV:Test/lvl-mb-f#? >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
