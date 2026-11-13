@@ -40,6 +40,7 @@
 #include <exec/memory.h>
 #include <exec/execbase.h>
 #include <graphics/modeid.h>
+#include <graphics/displayinfo.h>
 #include <graphics/gfx.h>
 #include <intuition/intuition.h>
 #include <intuition/screens.h>
@@ -334,6 +335,51 @@ void PanFlip_Present(int sync)
 	}
 	pf_last = t2;
 	pf_have_last = 1;
+}
+
+/* Options > Video > Screen Mode where Doom 64 opens the screen itself: the
+ * display database's BGRA32 modes (the format V3D writes) between 5:4 and
+ * 16:9, each size once. PiStorm3D 30's mglGetSupportedScreenModes lists
+ * nothing. Returns how many (0: no cybergraphics.library). */
+int PanFlip_ListModes(int *w, int *h, int max)
+{
+	struct Library *cgx = CyberGfxBase;
+	struct DimensionInfo dims;
+	ULONG id = INVALID_ID;
+	int n = 0, i;
+
+	if (cgx == NULL)
+		CyberGfxBase = OpenLibrary((CONST_STRPTR) "cybergraphics.library", 40);
+	if (CyberGfxBase == NULL)
+		return 0;
+	while (n < max && (id = NextDisplayInfo(id)) != INVALID_ID) {
+		int mw, mh;
+		float r;
+
+		if (!IsCyberModeID(id) || GetCyberIDAttr(CYBRIDATTR_PIXFMT, id) != PIXFMT_BGRA32)
+			continue;
+		if (GetDisplayInfoData(NULL, (UBYTE *) &dims, sizeof(dims), DTAG_DIMS, id) == 0)
+			continue;
+		mw = dims.Nominal.MaxX - dims.Nominal.MinX + 1;
+		mh = dims.Nominal.MaxY - dims.Nominal.MinY + 1;
+		if (mw < 320 || mh < 200 || mw > 2048 || mh > 2048)
+			continue;
+		r = (float) mw / (float) mh;
+		if (r < 1.2f || r > 1.9f)
+			continue;
+		for (i = 0; i < n && (w[i] != mw || h[i] != mh); i++)
+			;
+		if (i < n)
+			continue;
+		w[n] = mw;
+		h[n] = mh;
+		n++;
+	}
+	if (cgx == NULL && pf_scr == NULL) {
+		CloseLibrary(CyberGfxBase);
+		CyberGfxBase = NULL;
+	}
+	return n;
 }
 
 /* the game's pointer: none while playing, Intuition's otherwise */

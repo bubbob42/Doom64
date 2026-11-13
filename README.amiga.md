@@ -53,6 +53,13 @@ the four demo lumps out as files for tests. None of this is ever committed.
 Ctrl-C or the window's close gadget end it cleanly (the configuration is
 saved).
 
+Options > Video has the Amiga's settings in GLQuake's layout: Screen Mode
+(Enter lists the library's modes; on the PiStorm's own present, the
+display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
+VSync, Steady, 3 Buffers, each with its cost). Screen mode, depth and three
+buffers count from the next start (a new screen means a new GL context); the
+others switch at once.
+
 Display sync (no tearing by default):
 
     v_vsync 1      sync on (default); 0 off (fastest, tears); 2 each frame

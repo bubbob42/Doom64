@@ -61,6 +61,13 @@ void Amiga_VideoShutdown(void);
 /* the game's pointer: hidden while playing (MiniGL's empty pointer, or
  * the own present's on PiStorm3D) */
 void Amiga_VideoPointer(int hide);
+/* Options > Video (m_menu.c): the library's screen modes, sorted (returns
+ * how many); Display Sync as one choice of four (0 off, 1 vsync, 2 steady,
+ * 3 three buffers); the size and depth running now */
+int Amiga_VideoModes(int *w, int *h, int max);
+int Amiga_SyncMode(void);
+void Amiga_SetSyncMode(int mode);
+void Amiga_VideoRunning(int *w, int *h, int *depth);
 /* panflip_amiga.c: Doom 64's own present on PiStorm3D without a synced
  * flip -- a screen twice as tall, the display panned onto each new frame */
 int PanFlip_Wanted(void);
@@ -70,6 +77,7 @@ int PanFlip_Active(void);
 struct Window *PanFlip_Window(void);
 void PanFlip_Present(int sync);
 void PanFlip_Pointer(int hide);
+int PanFlip_ListModes(int *w, int *h, int max);
 
 /* with the variable Doom64Trace set: a line to the serial port
  * (amiga/trace_amiga.c), also when the machine stalls */

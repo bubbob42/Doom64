@@ -37,6 +37,7 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/intuition.h>
+#include <proto/graphics.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,6 +91,9 @@ CVAR(v_buffers, 2);
 /* PiStorm3D without a synced flip (VideoCore.card below 2.0): Doom 64
  * presents itself on a screen of its own (amiga/panflip_amiga.c) */
 CVAR(v_panflip, 1);
+/* the screen's depth asked of the library: 16 or 32 (Options > Video >
+ * Screen Depth, from the next start; a size without a 32-bit mode gets 16) */
+CVAR(v_depth, 16);
 CVAR_CMD(v_vsync, 1) {
 	if (Amiga_VideoOpen())
 		mglEnableSync(cvar->value != 0.0f ? GL_TRUE : GL_FALSE);
@@ -198,7 +202,7 @@ static int TryContext(int w, int h)
 		int nb = (int) v_buffers.value;
 
 		mglChooseWindowMode(GL_FALSE);
-		mglChoosePixelDepth(16);
+		mglChoosePixelDepth(v_depth.value >= 32.0f ? 32 : 16);
 		mglChooseNumberOfBuffers(nb < 1 ? 1 : nb > 3 ? 3 : nb);
 	}
 	/* EX+ draws its world in batches of up to a few thousand vertices
@@ -214,6 +218,97 @@ static int TryContext(int w, int h)
 		CON_CvarSetValue(v_height.name, (float) h);
 	}
 	return 1;
+}
+
+/* Options > Video > Screen Mode (m_menu.c), as GLQuake's Video Modes page:
+ * the library's screen modes (mglGetSupportedScreenModes) between 5:4 and
+ * 16:9 (half-height modes such as 640 x 200 would squash the picture),
+ * each size once, sorted by width, then height; a library without the call
+ * gets the common sizes. */
+static int *ml_w, *ml_h, ml_n, ml_max;
+
+static GLboolean CollectMode(MGLScreenMode *m)
+{
+	float r;
+	int i;
+
+	if (ml_n >= ml_max)
+		return GL_TRUE;         /* enough: stop */
+	if (m->width < 320 || m->height < 200 || m->width > 2048 || m->height > 2048)
+		return GL_FALSE;
+	r = (float) m->width / (float) m->height;
+	if (r < 1.2f || r > 1.9f)
+		return GL_FALSE;
+	for (i = 0; i < ml_n; i++) {
+		if (ml_w[i] == m->width && ml_h[i] == m->height)
+			return GL_FALSE;
+	}
+	ml_w[ml_n] = m->width;
+	ml_h[ml_n] = m->height;
+	ml_n++;
+	return GL_FALSE;
+}
+
+int Amiga_VideoModes(int *w, int *h, int max)
+{
+	static const short common[][2] = { {320, 240}, {400, 300}, {512, 384}, {640, 400}, {640, 480},
+					   {800, 600}, {1024, 768}, {1280, 720}, {1280, 1024} };
+	int i, j;
+
+	ml_w = w;
+	ml_h = h;
+	ml_n = 0;
+	ml_max = max;
+	if (PanFlip_Active())
+		ml_n = PanFlip_ListModes(w, h, max);   /* the screens Doom 64 opens itself */
+	else if (mgl_open)
+		mglGetSupportedScreenModes(CollectMode);
+	if (ml_n == 0) {
+		for (i = 0; i < (int) (sizeof(common) / sizeof(common[0])) && i < max; i++) {
+			w[i] = common[i][0];
+			h[i] = common[i][1];
+		}
+		ml_n = i;
+	}
+	for (i = 1; i < ml_n; i++) {    /* by width, then height */
+		int tw = w[i], th = h[i];
+
+		for (j = i; j > 0 && (w[j - 1] > tw || (w[j - 1] == tw && h[j - 1] > th)); j--) {
+			w[j] = w[j - 1];
+			h[j] = h[j - 1];
+		}
+		w[j] = tw;
+		h[j] = th;
+	}
+	return ml_n;
+}
+
+/* Options > Video > Display Sync: 0 off, 1 vsync (two buffers), 2 steady
+ * (v_vsync 2: each frame waits until it is shown), 3 three buffers */
+int Amiga_SyncMode(void)
+{
+	if (v_vsync.value == 0.0f)
+		return 0;
+	if (v_vsync.value >= 2.0f)
+		return 2;
+	return v_buffers.value >= 3.0f ? 3 : 1;
+}
+
+void Amiga_SetSyncMode(int mode)
+{
+	CON_CvarSetValue(v_buffers.name, mode == 3 ? 3.0f : 2.0f);
+	CON_CvarSetValue(v_vsync.name, mode == 0 ? 0.0f : mode == 2 ? 2.0f : 1.0f);
+}
+
+/* the size and depth the screen runs at now (the menu's "Running:" line) */
+void Amiga_VideoRunning(int *w, int *h, int *depth)
+{
+	struct Window *win = Amiga_VideoWindow();
+
+	*w = video_width;
+	*h = video_height;
+	*depth = (win != NULL && win->WScreen != NULL &&
+		  GetBitMapAttr(win->WScreen->RastPort.BitMap, BMA_DEPTH) > 16) ? 32 : 16;
 }
 
 /* -setvars is read by D_Init, after I_Init has opened the screen: the
@@ -362,4 +457,5 @@ void V_RegisterCvars(void)
 	CON_CvarRegister(&v_vsync);
 	CON_CvarRegister(&v_buffers);
 	CON_CvarRegister(&v_panflip);
+	CON_CvarRegister(&v_depth);
 }
