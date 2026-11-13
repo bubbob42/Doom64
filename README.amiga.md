@@ -125,9 +125,9 @@ the tone curve as a table, 8-bit pictures without the per-sample switch:
 a level's textures load in 0.45 s instead of 1.85 s on the PiStorm, 5.4 s
 instead of 7.0 s on the A4000D; decoded PNG lumps stay cached while more
 than 32 MB of fast RAM is free). `U` the level-restart melt as upstream draws it (it
-reads the whole screen back after each of its 80 steps: 101 s on the
-A4000D with RadeonGL's checker on; the port computes the same smear from
-one capture, 30 s there, the checker making every frame slow). `T` makes
+reads the whole screen back after each of its 80 steps: melt and fade
+101 s on the A4000D; the port computes the smear from one capture, six
+copies a frame, stepped by the clock: 5.7 s there). `T` makes
 `Doom64Profile` cover a level's texture upload instead of its frames. `K`
 runs upstream's sight check, floor/ceiling tests, PNG decoding and light
 colour conversion beside the new ones and prints how often they differ at

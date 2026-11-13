@@ -160,17 +160,21 @@ void WIPE_FadeScreen(int fadetics) {
 // shift D being the sum of the steps taken (each with probability a =
 // 16/255): its distribution follows exactly from step to step (half-pixel
 // units, up to 79 x 80 / 2). Drawn as AMIGA_MELT_BINS copies of the one
-// captured picture, each at the mean shift of a twelfth of that
+// captured picture, each at the mean shift of a sixth of that
 // distribution, averaged by blending, and the red that the steps add,
 // uniform, on top; the fade after it scales the same picture down instead
 // of capturing it again. One read-back instead of 82. Second-order
 // differences: the rows above a shifted copy (upstream's moving quad leaves
-// them unblended) and the 16-bit frame's rounding between steps.
-// Doom64Tune=U runs upstream's melt.
+// them unblended) and the 16-bit frame's rounding between steps. Checked on
+// the host against upstream's feedback, one column with sharp bars
+// (scratch melt_check.py, 2026-11-13): mean difference 0.6% of full scale
+// after 20 steps, 2% after 40, 5% after 80 (6 copies; 12 copies 4.3% at 80:
+// the rest is the model, not the copies) -- the streaks of the last steps
+// lie a little differently. Doom64Tune=U runs upstream's melt.
 //
 
 #define AMIGA_MELT_STEPS 80
-#define AMIGA_MELT_BINS 12
+#define AMIGA_MELT_BINS 6
 #define AMIGA_MELT_MAXD ((AMIGA_MELT_STEPS - 1) * AMIGA_MELT_STEPS / 2)
 
 static float amiga_melt_p[AMIGA_MELT_MAXD + 1];
@@ -249,10 +253,15 @@ static void Amiga_MeltScreen(void) {
 	int step, maxd, d;
 	int alpha;
 	const float a = 16.0f / 255.0f;
+	unsigned long tc, t0, t1;
+	unsigned long t_draw = 0, t_wait = 0;
+	int frames = 0;
+	int tic0, lastalpha;
 
 	M_ClearMenus();
 	allowmenu = false;
 
+	tc = Amiga_Ticks();
 	wipeMeltTexture = GL_ScreenToTexture();
 
 	padw = GL_PadTextureDims(video_width);
@@ -279,26 +288,64 @@ static void Amiga_MeltScreen(void) {
 	dglBindTexture(GL_TEXTURE_2D, wipeMeltTexture);
 	GL_SetTextureMode(GL_MODULATE);
 
-	/* step k shifts by k half pixels with probability a */
+	/* One step a tic, as upstream (WIPE_RefreshDelay after each step), but
+	 * by the clock: a frame that takes longer than a tic shows the step its
+	 * time has reached instead of slowing the melt down (MEASURED on the
+	 * A4000D: 190 ms a frame, 123 frames 24 s; the melt now lasts its 80
+	 * tics and the fade its 43, as on a fast machine). Step k shifts by k
+	 * half pixels with probability a. */
 	amiga_melt_p[0] = 1.0f;
 	maxd = 0;
-	for (step = 0; step < AMIGA_MELT_STEPS; step++) {
-		if (step > 0) {
-			for (d = maxd; d >= 0; d--) {
-				amiga_melt_p[d + step] += a * amiga_melt_p[d];
-				amiga_melt_p[d] *= (1.0f - a);
-			}
-			maxd += step;
+	step = 0;
+	t0 = Amiga_Ticks();
+	tic0 = I_GetTime();
+	while (step < AMIGA_MELT_STEPS) {
+		int target = I_GetTime() - tic0 + 1;
+
+		if (target > AMIGA_MELT_STEPS) {
+			target = AMIGA_MELT_STEPS;
 		}
-		Amiga_MeltDraw(v, maxd, step + 1, 1.0f);
-		WIPE_RefreshDelay();
+		if (target <= step) {
+			I_Sleep(1);     /* this step is shown: wait for the next tic */
+			continue;
+		}
+		for (; step < target; step++) {
+			if (step > 0) {
+				for (d = maxd; d >= 0; d--) {
+					amiga_melt_p[d + step] += a * amiga_melt_p[d];
+					amiga_melt_p[d] *= (1.0f - a);
+				}
+				maxd += step;
+			}
+		}
+		t1 = Amiga_Ticks();
+		Amiga_MeltDraw(v, maxd, step, 1.0f);
+		t_draw += Amiga_Ticks() - t1;
+		frames++;
 	}
 
-	/* the fade (upstream: WIPE_FadeScreen(6) on the melted screen) */
-	for (alpha = 0xff; alpha > 0; alpha -= 6) {
+	/* the fade (upstream: WIPE_FadeScreen(6) on the melted screen, 6 a
+	 * tic), by the clock too */
+	tic0 = I_GetTime();
+	lastalpha = 0x100;
+	for (;;) {
+		alpha = 0xff - 6 * (I_GetTime() - tic0);
+		if (alpha <= 0) {
+			break;
+		}
+		if (alpha == lastalpha) {
+			I_Sleep(1);
+			continue;
+		}
+		lastalpha = alpha;
+		t1 = Amiga_Ticks();
 		Amiga_MeltDraw(v, maxd, AMIGA_MELT_STEPS, (float)alpha / 255.0f);
-		WIPE_RefreshDelay();
+		t_draw += Amiga_Ticks() - t1;
+		frames++;
 	}
+	t_wait = (Amiga_Ticks() - t0) - t_draw;
+	I_Printf("[wipe] %d frames in %lu ms: drawing and swapping %lu ms, waiting %lu ms; "
+		"the capture %lu ms\n", frames, Amiga_Ticks() - t0, t_draw, t_wait, t0 - tc);
 
 	for (d = 0; d <= maxd; d++) {
 		amiga_melt_p[d] = 0.0f;
