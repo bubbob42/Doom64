@@ -53,6 +53,10 @@ BX - branches the instructions and exchanges if need be
 
 */
 
+#ifdef FixedMul
+#undef FixedMul     /* inlined (m_fixed.h): the function stays for anyone else */
+#endif
+
 fixed_t
 FixedMul
 (fixed_t    a,

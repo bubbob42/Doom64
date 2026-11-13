@@ -121,6 +121,10 @@ void Amiga_SightReport(void);
 void Amiga_LeafReport(void);
 /* gl_texture.c: how many env textures multitexture made (at -quitafter) */
 void Amiga_EnvReport(void);
+/* i_png_amiga.c: the decoder's comparison (Doom64Tune=K) */
+void Amiga_PNGReport(void);
+/* sys_amiga.c: memory in use since the start, to the log */
+void Amiga_MemLog(const char *when);
 
 /* store an rcolor (R in the low byte, upstream's D_RGBA) as the bytes
  * R, G, B, A -- what glColorPointer(4, GL_UNSIGNED_BYTE) and glColor4ubv

@@ -13,9 +13,10 @@
  * window at once (Amiga_VideoApply): after the frame's present the context
  * is deleted and a new one opened, minigl.library staying open (as GLTron's
  * "restart video"). Texture objects die with the old context, so the engine
- * deletes them first (GL_ReleaseTextures: each is uploaded again on its
- * next bind), and GL_Init sets the new context's state. A mode that does
- * not open falls back to the one that ran.
+ * deletes them first (GL_ReleaseTextures), GL_Init sets the new context's
+ * state, and in a level R_PrecacheLevel uploads its textures again at once
+ * (the rest as they are next bound). A mode that does not open falls back
+ * to the one that ran.
  *
  * Test aid: the variable Doom64Shot=N reads frame N back before it is shown
  * and writes Doom64Shot-N.ppm (MiniGL's mglWriteShotPPM) into PROGDIR:, or
@@ -36,6 +37,7 @@
 #include "con_console.h"
 #include "con_cvar.h"
 #include "gl_main.h"
+#include "r_main.h"
 
 #include "SDL_opengl.h"
 
@@ -499,6 +501,16 @@ static void VideoRestart(void)
 	GL_Init();
 	Amiga_DglNewContext();
 	I_Printf("[video] opened anew in %lu ms\n", Amiga_Ticks() - t0);
+	/* the level's textures and sprites uploaded at once, as at the level's
+	 * start: decoded in the frames instead, they cost the next 10-15 s of
+	 * play about a third of the frame rate (A4000D, 2026-11-13: 34 against
+	 * 48 fps; the profile was PNG decoding) */
+	if (gamestate == GS_LEVEL) {
+		t0 = Amiga_Ticks();
+		R_PrecacheLevel();
+		I_Printf("[video] the level's textures uploaded again in %lu ms\n", Amiga_Ticks() - t0);
+		Amiga_MemLog("after the screen change");
+	}
 }
 
 void I_InitScreen(void)

@@ -1054,7 +1054,17 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 
 	// preload graphics
 	D64TRACE("R_PrecacheLevel");
+#ifdef DOOM64_AMIGA
+	{
+		unsigned long t0 = Amiga_Ticks();
+
+		R_PrecacheLevel();
+		I_Printf("[amiga] the level's textures uploaded in %lu ms\n", Amiga_Ticks() - t0);
+		Amiga_MemLog("level loaded");
+	}
+#else
 	R_PrecacheLevel();
+#endif
 	R_SetupLevel();
 
 	Z_CheckHeap();

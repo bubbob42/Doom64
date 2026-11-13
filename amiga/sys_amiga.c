@@ -95,3 +95,22 @@ int Amiga_Tune(int letter)
 	}
 	return strchr(tune, letter) != NULL;
 }
+
+/* memory in use since the program started (AvailMem of all types), for the
+ * log: at the start, after a level's textures, after a live screen change,
+ * at -quitafter. The first call is the baseline. */
+void Amiga_MemLog(const char *when)
+{
+	static ULONG base;
+	static int have;
+	ULONG avail = AvailMem(MEMF_ANY);
+
+	if (!have) {
+		base = avail;
+		have = 1;
+	}
+	printf("[mem] %s: %lu KB in use by Doom64 (fast free %lu KB, largest block %lu KB)\n", when,
+	       base > avail ? (unsigned long) ((base - avail) >> 10) : 0UL,
+	       (unsigned long) (AvailMem(MEMF_FAST) >> 10),
+	       (unsigned long) (AvailMem(MEMF_FAST | MEMF_LARGEST) >> 10));
+}

@@ -129,6 +129,7 @@ int main(int argc, char *argv[])
 	CNumbers();
 	/* line by line: a redirected log shows where a run stopped */
 	setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+	Amiga_MemLog("start");
 
 	me = FindTask(NULL);
 	if ((ULONG) me->tc_SPUpper - (ULONG) me->tc_SPLower >= DOOM64_STACK) {

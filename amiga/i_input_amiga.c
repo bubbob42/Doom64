@@ -351,6 +351,8 @@ void I_StartTic(void)
 		Amiga_SightReport();
 		Amiga_LeafReport();
 		Amiga_EnvReport();
+		Amiga_PNGReport();
+		Amiga_MemLog("at -quitafter");
 		I_Quit();
 	}
 

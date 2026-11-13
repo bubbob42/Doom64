@@ -61,7 +61,13 @@ A new mode, depth, three buffers or the window toggle open the screen anew
 after the frame: the GL context is deleted and a new one made
 (minigl.library stays open), the engine's textures are uploaded again as
 they are next drawn, and a mode that does not open falls back to the one
-that ran. Measured: 0.17-0.22 s on the PiStorm, 0.23-0.25 s on the A4000D.
+that ran; in a level its textures are then uploaded again at once
+(R_PrecacheLevel, as at the level's start: decoded in the frames instead,
+they cost the next 10-15 s of play a third of the frame rate). Measured:
+the screen 0.17-0.22 s on the PiStorm, 0.23-0.25 s on the A4000D, the
+textures ~1.2 s more on the PiStorm. The log has `[mem]` lines: memory in
+use at the start, the level, a screen change and `-quitafter` (PiStorm:
+about 56 MB in a level, PiStorm3D's own buffers included).
 
 Display sync (no tearing by default):
 
@@ -95,8 +101,11 @@ binary): `S` the sight check (an iterative BSP walk with the trace in
 registers), `N` the HUD numbers (one Draw_BigText per number, not one per
 digit), `I` the frame interpolation (no FixedMul where tic and frame agree),
 `B` the floor/ceiling tests (eye height first; the ceiling's test on the
-floor's vertices). `K` runs upstream's sight check and floor/ceiling tests
-beside the new ones and prints how often they differ at `-quitafter`
+floor's vertices), `O` the PNG decoder (row filters chosen once per row,
+the tone curve as a table, 8-bit pictures without the per-sample switch:
+a level's textures load in 1.03 s instead of 1.85 s on the PiStorm). `K`
+runs upstream's sight check, floor/ceiling tests and PNG decoding beside
+the new ones and prints how often they differ at `-quitafter`
 (0 in 50,000 sight checks and 129,000 subsectors on the PiStorm, MAP01 and
 MAP04 with `-tour`; deliberately broken builds showed 2,266 and 204). `M`
 takes PiStorm3D's GL_MGL_ARB_multitexture as GL_ARB_multitexture (the path

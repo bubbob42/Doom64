@@ -48,4 +48,14 @@ fixed_t FixedDiv(fixed_t a, fixed_t b);
 fixed_t FixedDiv2(fixed_t a, fixed_t b);
 fixed_t FixedDot(fixed_t a1, fixed_t b1, fixed_t c1, fixed_t a2, fixed_t b2, fixed_t c2);
 
+#if defined(DOOM64_AMIGA) && !defined(AMIGA_FIXEDMUL_CALL)
+/* FixedMul inlined everywhere instead of a call (the 68060 has no 64-bit
+ * product: Amiga_FixedMul is four 16x16 multiplies, and gcc passes a call's
+ * arguments on the stack). MEASURED on the A4000D 2026-11-13, -tour, two
+ * binaries ABBA: 49.3/49.1 fps against 48.8/48.9 (+0.7%), 21 KB more code.
+ * The call again: gmake -B DEFS="-DDOOM64_AMIGA -DNDEBUG -DAMIGA_FIXEDMUL_CALL". */
+#include "fixed_amiga.h"
+#define FixedMul(a, b) Amiga_FixedMul((a), (b))
+#endif
+
 #endif

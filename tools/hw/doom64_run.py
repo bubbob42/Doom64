@@ -19,6 +19,9 @@ untouched for some game tics (-quitafter), then quit.
   DRESTART=f,w,h[,f,w,h...]  open the screen anew in w x h at frame f
              (Doom64Restart: Options > Video's live mode change)
   DLIMIT=s   how long to wait for the end (default 600)
+  DBIN=path  upload that build of Doom64 instead of dist's (two-binary A/B:
+             a compile-time change, e.g. FixedMul inlined; keep its
+             build/Doom64.syms beside it as <path>.syms for DPROF)
   DUPLOAD=0  skip copying the program; the data files go up only when missing
              or of another size
   DQUIET=s   do not poll the Amiga for the first s seconds of the run (the
@@ -58,6 +61,7 @@ DEST = 'Work:Doom64'
 LOG = 'RAM:Doom64Log'       # the run's output while it runs; copied to DEST after
 OUT = os.path.join(ROOT, 'build', 'hw')
 DIST = os.path.join(ROOT, 'dist', 'Doom64')
+BIN = os.environ.get('DBIN') or os.path.join(DIST, 'Doom64')
 PIECE = 4 * 1024 * 1024
 
 
@@ -179,7 +183,7 @@ def main():
 
     a.exec_command('MakeDir >NIL: %s' % DEST, timeout=20)
     if os.environ.get('DUPLOAD', '1') != '0':
-        a.write_file(DEST + '/Doom64', open(os.path.join(DIST, 'Doom64'), 'rb').read())
+        a.write_file(DEST + '/Doom64', open(BIN, 'rb').read())
         a.exec_command('Protect %s/Doom64 +rwed' % DEST, timeout=20)
         print('program uploaded')
     put_big(a, 'DOOM64.WAD')
@@ -285,9 +289,10 @@ def main():
             exe = os.path.join(OUT, tag + '.Doom64')
             if os.environ.get('DUPLOAD', '1') == '0':
                 print('  DUPLOAD=0: the saved binary is dist\'s -- check it is the one that ran')
-            open(exe, 'wb').write(open(os.path.join(DIST, 'Doom64'), 'rb').read())
+            open(exe, 'wb').write(open(BIN, 'rb').read())
             syms = os.path.join(OUT, tag + '.syms')
-            open(syms, 'wb').write(open(os.path.join(ROOT, 'build', 'Doom64.syms'), 'rb').read())
+            src_syms = BIN + '.syms' if os.environ.get('DBIN') else os.path.join(ROOT, 'build', 'Doom64.syms')
+            open(syms, 'wb').write(open(src_syms, 'rb').read())
             print('profile', path, len(data))
             print('  python3 tools/prof_report.py %s %s --progsyms %s [--libfuncs ...]' %
                   (path, exe, syms))

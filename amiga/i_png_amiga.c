@@ -70,14 +70,18 @@ static unsigned long BE32(const byte *p)
  * 255-normalised -- the darks lifted, as a display gamma. (t x l)^g = t^g x l^g, so the curve goes on
  * the texture colours here and on the light colours (r_lights.c), which
  * minigl.library can do without any shader. Doom64Tune=C turns it off. */
-byte Amiga_ToneCurve(int c)
+static byte tone_table[256];
+static byte tone_ident[256];
+static int tone_state;      /* 0 unset, 1 on, 2 off */
+
+/* the curve as a table (the identity with Doom64Tune=C): the decoder looks
+ * its bytes up directly instead of calling Amiga_ToneCurve for each */
+static const byte *Amiga_ToneTable(void)
 {
-	static byte table[256];
-	static int state;   /* 0 unset, 1 on, 2 off */
 	int i;
 
-	if (state == 0) {
-		state = Amiga_Tune('C') ? 2 : 1;
+	if (tone_state == 0) {
+		tone_state = Amiga_Tune('C') ? 2 : 1;
 		for (i = 0; i < 256; i++) {
 			/* through an int, clamped: libm's pow(1.0, 0.85) on the 68k
 			 * is a hair over 1, and (byte) 256.x wrapped table[255] to 0
@@ -85,21 +89,42 @@ byte Amiga_ToneCurve(int c)
 			 * start light turned the weapon green, MEASURED 2026-11-12) */
 			int t = (int) (255.0 * pow(i / 255.0, 0.92) + 0.5);
 
-			table[i] = (byte) (t < 0 ? 0 : t > 255 ? 255 : t);
+			tone_table[i] = (byte) (t < 0 ? 0 : t > 255 ? 255 : t);
+			tone_ident[i] = (byte) i;
 		}
 	}
+	return tone_state == 1 ? tone_table : tone_ident;
+}
+
+byte Amiga_ToneCurve(int c)
+{
 	if (c < 0)
 		c = 0;
 	if (c > 255)
 		c = 255;
-	return state == 1 ? table[c] : (byte) c;
+	return Amiga_ToneTable()[c];
 }
 
+/* i_gamma on a palette byte: upstream's pow, once per value and gamma
+ * setting instead of for all 768 palette bytes of every paletted picture
+ * (pow was 0.8% of the profile after a screen change) */
 static byte GammaByte(int c)
 {
-	float v = (float) pow((float) c, (1.0f + (0.01f * i_gamma.value)));
+	static float table_gamma;
+	static int table_set;
+	static byte table[256];
+	int i;
 
-	return (byte) (v > 255.0f ? 255 : (int) v);
+	if (!table_set || table_gamma != i_gamma.value) {
+		table_set = 1;
+		table_gamma = i_gamma.value;
+		for (i = 0; i < 256; i++) {
+			float v = (float) pow((float) i, (1.0f + (0.01f * i_gamma.value)));
+
+			table[i] = (byte) (v > 255.0f ? 255 : (int) v);
+		}
+	}
+	return table[c & 255];
 }
 
 static size_t RowSize(int width, int bits)
@@ -121,8 +146,86 @@ static int Paeth(int a, int b, int c)
 	return c;
 }
 
+/* Decoding is most of what a texture costs to load: R_PrecacheLevel at a
+ * level's start, and after a live screen change (Options > Video) every
+ * texture again -- in the frame, before the precache was added there: the
+ * A4000D's profile after a restart had I_PNGReadData 9.7%, Amiga_ToneCurve
+ * 6.4%, Sample 3.5% (2026-11-13). So: the filter chosen once per row
+ * (Unfilter), the tone curve looked up in its table, and 8-bit pictures
+ * converted without Sample (the paletted ones through a palette toned
+ * once). Byte for byte as before: Doom64Tune=K also decodes each picture
+ * the old way (UnfilterRef, the generic loop with Amiga_ToneCurve) and
+ * counts the pictures that differ (printed at -quitafter); Doom64Tune=O
+ * decodes the old way only (A/B). */
+
 /* raw: h rows of (1 filter byte + stride); out: h * stride */
 static int Unfilter(const byte *raw, size_t rawlen, byte *out, int h, size_t stride, int bpp)
+{
+	int y;
+	size_t x, b = (size_t) bpp;
+
+	if (rawlen < (size_t) h * (stride + 1))
+		return 0;
+	if (b > stride)
+		b = stride;
+	for (y = 0; y < h; y++) {
+		const byte *src = raw + (size_t) y * (stride + 1) + 1;
+		byte *dst = out + (size_t) y * stride;
+		const byte *up = y ? dst - stride : NULL;
+
+		switch (src[-1]) {
+		case 0:
+			memcpy(dst, src, stride);
+			break;
+		case 1:
+			for (x = 0; x < b; x++)
+				dst[x] = src[x];
+			for (; x < stride; x++)
+				dst[x] = (byte) (src[x] + dst[x - bpp]);
+			break;
+		case 2:
+			if (up) {
+				for (x = 0; x < stride; x++)
+					dst[x] = (byte) (src[x] + up[x]);
+			} else {
+				memcpy(dst, src, stride);
+			}
+			break;
+		case 3:
+			if (up) {
+				for (x = 0; x < b; x++)
+					dst[x] = (byte) (src[x] + (up[x] >> 1));
+				for (; x < stride; x++)
+					dst[x] = (byte) (src[x] + ((dst[x - bpp] + up[x]) >> 1));
+			} else {
+				for (x = 0; x < b; x++)
+					dst[x] = src[x];
+				for (; x < stride; x++)
+					dst[x] = (byte) (src[x] + (dst[x - bpp] >> 1));
+			}
+			break;
+		case 4:
+			if (up) {
+				for (x = 0; x < b; x++)
+					dst[x] = (byte) (src[x] + Paeth(0, up[x], 0));
+				for (; x < stride; x++)
+					dst[x] = (byte) (src[x] + Paeth(dst[x - bpp], up[x], up[x - bpp]));
+			} else {
+				for (x = 0; x < b; x++)
+					dst[x] = (byte) (src[x] + Paeth(0, 0, 0));
+				for (; x < stride; x++)
+					dst[x] = (byte) (src[x] + Paeth(dst[x - bpp], 0, 0));
+			}
+			break;
+		default:
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/* upstream's form of the above (the Doom64Tune=K reference) */
+static int UnfilterRef(const byte *raw, size_t rawlen, byte *out, int h, size_t stride, int bpp)
 {
 	int y;
 	size_t x;
@@ -169,6 +272,12 @@ static int Sample(const byte *row, int i, int bits)
 	return 0;
 }
 
+static int png_check = -1;      /* Doom64Tune=K */
+static int png_old;             /* Doom64Tune=O */
+static unsigned long png_checked, png_bad;
+static void PixelsRef(byte *out, const byte *img, size_t stride, size_t rowsize, int width, int height,
+		      int ctype, int depth, int outch, byte pal[256][3], const byte *trns);
+
 byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	int *w, int *h, int *offset, int palindex)
 {
@@ -182,6 +291,7 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	byte trns[256];
 	int npal = 0, ntrns = 0;
 	int i, x, y, outch;
+	const byte *tc;
 
 	memset(pal, 0, sizeof(pal));
 	memset(trns, 0xff, sizeof(trns));
@@ -272,9 +382,24 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	free(idat);
 	if (raw == NULL)
 		I_Error("I_PNGReadData: %s does not inflate", lumpinfo[lump].name);
+	if (png_check < 0) {
+		png_check = Amiga_Tune('K');
+		png_old = Amiga_Tune('O');
+	}
 	img = malloc(stride * height);
-	if (img == NULL || !Unfilter(raw, (size_t) rawlen, img, (int) height, stride, bpp))
+	if (img == NULL || !(png_old ? UnfilterRef : Unfilter)(raw, (size_t) rawlen, img, (int) height, stride, bpp))
 		I_Error("I_PNGReadData: %s is damaged", lumpinfo[lump].name);
+	if (png_check) {
+		byte *img2 = malloc(stride * height);
+
+		if (img2 != NULL) {
+			UnfilterRef(raw, (size_t) rawlen, img2, (int) height, stride, bpp);
+			png_checked++;
+			if (memcmp(img, img2, stride * height) != 0)
+				png_bad++;
+			free(img2);
+		}
+	}
 	free(raw);
 
 	if (w)
@@ -342,11 +467,126 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 
 	rowsize = width * outch;
 	out = (byte *) Z_Calloc(rowsize * height, PU_STATIC, 0);
+	tc = Amiga_ToneTable();
+	if (png_old) {      /* Doom64Tune=O: upstream's loop (A/B) */
+		PixelsRef(out, img, stride, rowsize, (int) width, (int) height, ctype, depth, outch, pal, trns);
+		free(img);
+		Z_Free(png);
+		return out;
+	}
+	if (depth == 8 && (ctype == 3 || ctype == 2 || ctype == 6)) {
+		byte tp[256][4];
+
+		if (ctype == 3) {
+			for (i = 0; i < 256; i++) {
+				tp[i][0] = tc[pal[i][0]];
+				tp[i][1] = tc[pal[i][1]];
+				tp[i][2] = tc[pal[i][2]];
+				tp[i][3] = trns[i];
+			}
+		}
+		for (y = 0; y < (int) height; y++) {
+			const byte *src = img + y * stride;
+			byte *dst = out + y * rowsize;
+
+			if (ctype == 3) {
+				for (x = 0; x < (int) width; x++, dst += outch) {
+					const byte *c = tp[src[x]];
+
+					dst[0] = c[0];
+					dst[1] = c[1];
+					dst[2] = c[2];
+					if (outch == 4)
+						dst[3] = c[3];
+				}
+			} else if (ctype == 2) {
+				for (x = 0; x < (int) width; x++, src += 3, dst += outch) {
+					dst[0] = tc[src[0]];
+					dst[1] = tc[src[1]];
+					dst[2] = tc[src[2]];
+					if (outch == 4)
+						dst[3] = 255;
+				}
+			} else {
+				for (x = 0; x < (int) width; x++, src += 4, dst += outch) {
+					dst[0] = tc[src[0]];
+					dst[1] = tc[src[1]];
+					dst[2] = tc[src[2]];
+					dst[3] = src[3];
+				}
+			}
+		}
+		if (png_check) {
+			byte *ref = (byte *) Z_Calloc(rowsize * height, PU_STATIC, 0);
+
+			PixelsRef(ref, img, stride, rowsize, (int) width, (int) height, ctype, depth, outch,
+				  pal, trns);
+			png_checked++;
+			if (memcmp(ref, out, rowsize * height) != 0)
+				png_bad++;
+			Z_Free(ref);
+		}
+		free(img);
+		Z_Free(png);
+		return out;
+	}
 	for (y = 0; y < (int) height; y++) {
 		const byte *src = img + y * stride;
 		byte *dst = out + y * rowsize;
 
 		for (x = 0; x < (int) width; x++, dst += outch) {
+			int r, g, b, a = 255;
+
+			switch (ctype) {
+			case 3:
+				i = Sample(src, x, depth);
+				r = pal[i][0];
+				g = pal[i][1];
+				b = pal[i][2];
+				a = trns[i];
+				break;
+			case 0:
+				r = g = b = Sample(src, x, depth) * (depth < 8 ? 255 / ((1 << depth) - 1) : 1);
+				break;
+			case 4:
+				r = g = b = Sample(src, x * 2, depth);
+				a = Sample(src, x * 2 + 1, depth);
+				break;
+			case 2:
+				r = Sample(src, x * 3, depth);
+				g = Sample(src, x * 3 + 1, depth);
+				b = Sample(src, x * 3 + 2, depth);
+				break;
+			default:    /* 6 */
+				r = Sample(src, x * 4, depth);
+				g = Sample(src, x * 4 + 1, depth);
+				b = Sample(src, x * 4 + 2, depth);
+				a = Sample(src, x * 4 + 3, depth);
+				break;
+			}
+			dst[0] = tc[r];     /* r, g, b are 0..255 here */
+			dst[1] = tc[g];
+			dst[2] = tc[b];
+			if (outch == 4)
+				dst[3] = (byte) a;
+		}
+	}
+	free(img);
+	Z_Free(png);
+	return out;
+}
+
+/* upstream's pixel loop (the Doom64Tune=K reference) */
+static void PixelsRef(byte *out, const byte *img, size_t stride, size_t rowsize, int width, int height,
+		      int ctype, int depth, int outch, byte pal[256][3], const byte *trns)
+{
+	int x, y, i;
+
+	for (y = 0; y < height; y++) {
+		const byte *src = img + y * stride;
+		byte *dst = out + y * rowsize;
+
+		for (x = 0; x < width; x++, dst += outch) {
 			int r, g, b, a = 255;
 
 			switch (ctype) {
@@ -383,9 +623,13 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				dst[3] = (byte) a;
 		}
 	}
-	free(img);
-	Z_Free(png);
-	return out;
+}
+
+void Amiga_PNGReport(void)
+{
+	if (png_checked)
+		I_Printf("[png] Doom64Tune=K: %lu pictures against upstream's decode, %lu different\n",
+			 png_checked, png_bad);
 }
 
 /* ------------------------------------------------------------------ */
