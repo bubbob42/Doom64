@@ -285,6 +285,20 @@ static void Amiga_MeltScreen(void) {
 	v[0].tv = v[1].tv = (float)video_height / (float)padh;
 	v[2].tv = v[3].tv = 0.0f;
 
+	/* nothing of the world's frame on while the copies fill the screen:
+	 * the light's env texture on unit 1 (the ARB path of RadeonGL 0.13)
+	 * and fog. MiniGL's GLFill drew this frame in about 26 ms, Doom 64 in
+	 * 115 (2026-11-14); a second texture fetch per pixel is the candidate.
+	 * The next frame of the level sets both up again (R_SetupFrame). */
+	if (has_GL_ARB_multitexture) {
+		/* unit 0 first: GL_SetTextureUnit returns early, enable and all,
+		 * when the unit asked for is the current one */
+		GL_SetTextureUnit(0, true);
+		GL_SetTextureUnit(1, false);
+		GL_SetTextureUnit(0, true);
+	}
+	dglDisable(GL_FOG);
+
 	dglBindTexture(GL_TEXTURE_2D, wipeMeltTexture);
 	GL_SetTextureMode(GL_MODULATE);
 

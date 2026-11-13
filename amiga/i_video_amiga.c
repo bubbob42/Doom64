@@ -49,6 +49,7 @@
 #include <dos/dos.h>
 #include <proto/exec.h>
 #include <proto/dos.h>
+#include <dos/var.h>
 #include <proto/intuition.h>
 #include <proto/graphics.h>
 
@@ -101,6 +102,15 @@ CVAR(v_height, 480);
 CVAR(v_windowed, 0);
 CVAR(v_windowborderless, 0);
 CVAR(v_buffers, 2);
+/* Three buffers on RadeonGL: how the library switches them -- "pan" (the
+ * screen three times as tall, ScrollVPort; fast and tear-free from RadeonGL
+ * 0.14) or "csb" (ChangeScreenBuffer) -- handed over as the variable
+ * RadeonGLFlip, set LOCAL before the screen opens (GLQuake for R200's
+ * SetFlipVar) and put back at the end. Libraries without it ignore it. */
+CVAR(v_flip, pan);
+static int flip_had = -1;       /* -1 untouched, 0 there was none, 1 flip_old */
+static char flip_old[16];
+static char open_flip[8];
 /* PiStorm3D without a synced flip (VideoCore.card below 2.0): Doom 64
  * presents itself on a screen of its own (amiga/panflip_amiga.c) */
 CVAR(v_panflip, 1);
@@ -266,6 +276,24 @@ void Amiga_VideoPointer(int hide)
 		mglClearPointer();
 }
 
+static void SetFlipVar(void)
+{
+	if (flip_had < 0)
+		flip_had = (GetVar((CONST_STRPTR) "RadeonGLFlip", (STRPTR) flip_old, sizeof(flip_old),
+				   GVF_LOCAL_ONLY) > 0) ? 1 : 0;
+	SetVar((CONST_STRPTR) "RadeonGLFlip",
+	       (CONST_STRPTR) (dstricmp(v_flip.string, "csb") == 0 ? "csb" : "pan"), -1, GVF_LOCAL_ONLY);
+}
+
+static void FlipVarBack(void)
+{
+	if (flip_had == 1)
+		SetVar((CONST_STRPTR) "RadeonGLFlip", (CONST_STRPTR) flip_old, -1, GVF_LOCAL_ONLY);
+	else if (flip_had == 0)
+		DeleteVar((CONST_STRPTR) "RadeonGLFlip", GVF_LOCAL_ONLY);
+	flip_had = -1;
+}
+
 static int TryContext(int w, int h)
 {
 	if (InWindow) {
@@ -273,6 +301,8 @@ static int TryContext(int w, int h)
 	} else {
 		int nb = (int) v_buffers.value;
 
+		if (nb >= 3)
+			SetFlipVar();
 		mglChooseWindowMode(GL_FALSE);
 		mglChoosePixelDepth(v_depth.value >= 32.0f ? 32 : 16);
 		mglChooseNumberOfBuffers(nb < 1 ? 1 : nb > 3 ? 3 : nb);
@@ -356,19 +386,25 @@ int Amiga_VideoModes(int *w, int *h, int max)
 }
 
 /* Options > Video > Display Sync: 0 off, 1 vsync (two buffers), 2 steady
- * (v_vsync 2: each frame waits until it is shown), 3 three buffers */
+ * (v_vsync 2: each frame waits until it is shown), 3 ScrollVPort (three
+ * buffers, the screen panned: v_flip pan), 4 ChangeScreenBuffer (three
+ * buffers, v_flip csb) -- GLQuake for R200's choices */
 int Amiga_SyncMode(void)
 {
 	if (v_vsync.value == 0.0f)
 		return 0;
 	if (v_vsync.value >= 2.0f)
 		return 2;
-	return v_buffers.value >= 3.0f ? 3 : 1;
+	if (v_buffers.value >= 3.0f)
+		return dstricmp(v_flip.string, "csb") == 0 ? 4 : 3;
+	return 1;
 }
 
 void Amiga_SetSyncMode(int mode)
 {
-	CON_CvarSetValue(v_buffers.name, mode == 3 ? 3.0f : 2.0f);
+	CON_CvarSetValue(v_buffers.name, mode >= 3 ? 3.0f : 2.0f);
+	if (mode >= 3)
+		CON_CvarSet(v_flip.name, mode == 4 ? "csb" : "pan");
 	CON_CvarSetValue(v_vsync.name, mode == 0 ? 0.0f : mode == 2 ? 2.0f : 1.0f);
 }
 
@@ -448,6 +484,7 @@ static int OpenContext(int alt_w, int alt_h)
 	video_ratio = (float) video_width / (float) video_height;
 	open_depth = v_depth.value >= 32.0f ? 32 : 16;
 	open_buffers = (int) v_buffers.value;
+	strncpy(open_flip, v_flip.string, sizeof(open_flip) - 1);
 	open_wincvar = v_windowed.value;
 
 	/* The library opens its window without IDCMP; it is the input (with
@@ -495,7 +532,8 @@ void Amiga_VideoApply(void)
 		return;
 	if ((int) v_width.value != video_width || (int) v_height.value != video_height ||
 	    v_windowed.value != open_wincvar ||
-	    (!PanFlip_Active() && !InWindow && (depth != open_depth || (int) v_buffers.value != open_buffers)))
+	    (!PanFlip_Active() && !InWindow && (depth != open_depth || (int) v_buffers.value != open_buffers ||
+	     (open_buffers >= 3 && dstricmp(v_flip.string, open_flip) != 0))))
 		restart_pending = 1;
 }
 
@@ -586,6 +624,7 @@ void Amiga_VideoShutdown(void)
 		MiniGLClose();
 		mgl_open = 0;
 	}
+	FlipVarBack();
 }
 
 void I_ShutdownVideo(void)
@@ -607,6 +646,7 @@ void V_RegisterCvars(void)
 	CON_CvarRegister(&v_windowborderless);
 	CON_CvarRegister(&v_vsync);
 	CON_CvarRegister(&v_buffers);
+	CON_CvarRegister(&v_flip);
 	CON_CvarRegister(&v_panflip);
 	CON_CvarRegister(&v_depth);
 }

@@ -2107,17 +2107,21 @@ void M_DrawVideo(void) {
 	DRAWVIDEOITEM2(windowed, v_windowed.value, msgNames);
 #ifdef DOOM64_AMIGA
 	{
-		static const char* syncName[4] = { "Off", "VSync", "Steady", "3 Buffers" };
+		/* Amiga_SyncMode's order; the chooser goes Off, ScrollVPort,
+		 * VSync, Steady, ChangeScreenBuffer (M_AmigaSync), GLQuake for
+		 * R200's choices */
+		static const char* syncName[5] = { "Off", "VSync", "Steady", "ScrollVPort", "ChangeScrBuf" };
 		/* each way's cost, as GLQuake's page gives it (A4000D, RadeonGL
 		 * 0.12, -tour: off 47.2 fps, vsync 44.7, 3 buffers 41.9, steady
 		 * 28.8; PiStorm3D: Doom 64's own present, ~59 fps at 60 Hz) */
 		/* the big font has no comma (Draw_BigText repeats the glyph
 		 * before it) and skips line breaks: one line each */
-		static char* syncHint[4] = {
+		static char* syncHint[5] = {
 			"drawn at once: fastest - tears",
 			"shown at the next refresh: no tearing",
 			"each frame waits until shown: steady",
-			"three buffers - the screen panned"
+			"three buffers - the screen panned: no tearing",
+			"three buffers - intuition switches: slow"
 		};
 		static char modeHint[96];
 		int rw, rh, rd;
@@ -2452,11 +2456,18 @@ void M_AmigaDepth(int choice) {
 }
 
 void M_AmigaSync(int choice) {
+	/* the chooser's order (GLQuake for R200's: the fast ways first) */
+	static const int order[5] = { 0, 3, 1, 2, 4 };
 	int m = Amiga_SyncMode();
+	int i;
 
-	m = (choice == 0) ? (m + 3) % 4 : (m + 1) % 4;
-	Amiga_SetSyncMode(m);
-	Amiga_VideoApply();     /* into or out of three buffers: a new screen */
+	for (i = 0; i < 5 && order[i] != m; i++)
+		;
+	if (i == 5)
+		i = 0;
+	i = (choice == 0) ? (i + 4) % 5 : (i + 1) % 5;
+	Amiga_SetSyncMode(order[i]);
+	Amiga_VideoApply();     /* into or out of three buffers, or pan <-> csb: a new screen */
 }
 #endif
 

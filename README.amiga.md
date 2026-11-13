@@ -68,7 +68,10 @@ own, which stays open after the game until it is closed.
 Options > Video has the Amiga's settings in GLQuake's layout: Screen Mode
 (Enter lists the library's modes; on the PiStorm's own present, the
 display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
-VSync, Steady, 3 Buffers, each with its cost). Every change counts at once.
+ScrollVPort, VSync, Steady, ChangeScreenBuffer, each with its cost: the two
+three-buffer ways as GLQuake for R200 offers them, handed to RadeonGL as
+the variable RadeonGLFlip, `pan` or `csb`, set local to Doom 64; cvar
+`v_flip`). Every change counts at once.
 A new mode, depth, three buffers or the window toggle open the screen anew
 after the frame: the GL context is deleted and a new one made
 (minigl.library stays open), the engine's textures are uploaded again as
@@ -116,7 +119,9 @@ library), `Doom64ShotMenu=1` a frame 15 frames after each time a menu opens
 `Doom64Restart=f,w,h[,f,w,h...]` opens the screen anew in w x h at frame f
 (the menu's live mode change; `DRESTART` in the hardware runner); `Doom64Trace=1` copies
 the log and level/frame marks to the serial port (it works with
-multitasking stopped).
+multitasking stopped); `Doom64Trace=RAM:Doom64.trace` (a path) writes them
+into that file instead, line by line, readable while Doom 64 runs -- a
+Shell's redirection keeps its file locked until the program ends.
 
 Speed-ups that keep upstream's results each have a switch back to
 upstream's code in the variable `Doom64Tune` (letters, for A/B runs in one
