@@ -61,6 +61,7 @@ static struct Screen *pf_scr;
 static struct Window *pf_win;
 static struct BitMap *pf_off;
 static UWORD *pf_blank;         /* an empty sprite in chip RAM: no pointer */
+static int pf_pointer = 1;      /* Intuition's pointer shown (menus, title) */
 static int pf_w, pf_h;
 static int pf_shown;            /* the half on display: 0 top, 1 bottom */
 static unsigned long pf_frames, pf_tear_frames;
@@ -234,6 +235,7 @@ int PanFlip_Open(int w, int h)
 				WA_Activate, TRUE, WA_RMBTrap, TRUE, WA_SimpleRefresh, TRUE,
 				WA_NoCareRefresh, TRUE, WA_BackFill, (ULONG) LAYERS_NOBACKFILL,
 				WA_IDCMP, 0, TAG_DONE);
+	pf_pointer = 1;     /* a new window shows Intuition's pointer */
 	if (pf_off == NULL || pf_blank == NULL || pf_win == NULL) {
 		I_Printf("[video] own present: bitmap, pointer or window missing\n");
 		PanFlip_Close();
@@ -275,7 +277,17 @@ int PanFlip_Active(void)
  * into the half on display */
 void PanFlip_Present(int sync)
 {
-	int target = sync ? !pf_shown : pf_shown;
+	int target;
+
+	/* No panning while Intuition's pointer is shown (the menus, the title:
+	 * the game does not own the mouse). The pointer stays where it is in
+	 * the screen while the view jumps between its halves, so with
+	 * VideoCore.card 1.5's hardware pointer it flickered across the
+	 * screen (the user, 2026-11-14). The frame goes into the half on
+	 * display instead; behind a menu the game is paused, so nothing tears. */
+	if (pf_pointer)
+		sync = 0;
+	target = sync ? !pf_shown : pf_shown;
 	struct timeval t0, t1, t2;
 	unsigned long work = 0, blit, wait, frame;
 
@@ -391,4 +403,5 @@ void PanFlip_Pointer(int hide)
 		SetPointer(pf_win, pf_blank, 1, 16, 0, 0);
 	else
 		ClearPointer(pf_win);
+	pf_pointer = !hide;
 }

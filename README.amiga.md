@@ -95,7 +95,10 @@ measured on the A4000D (`-tour`): off 47.2 fps, sync 44.7, three buffers
 newest there is: it draws straight into the screen on display. There Doom
 64 renders into a bitmap of its own, copies each frame into the hidden half
 of a screen twice as tall and pans the display onto it
-(`amiga/panflip_amiga.c`): 58-59 fps on a 60 Hz output, no tearing. The
+(`amiga/panflip_amiga.c`): 58-59 fps on a 60 Hz output, no tearing. While
+Intuition's pointer is shown (menus, the title) it does not pan but copies
+into the half on display: VideoCore.card 1.5's hardware pointer stays in
+the screen while the view jumps, and it flickered across the screen. The
 pan waits by spinning the CPU, and now and then it misses a blank: that
 frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
 measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).
