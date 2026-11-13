@@ -126,6 +126,7 @@ def quit_blankers(a):
     cmd = 'Work:RadeonGL/CxBreak NewMode Blanker DPMSManager' if host == '192.168.2.132' else \
         'Work:Testing/C/CxBreak NewMode Blanker DPMSManager'
     cx = a.exec_command(cmd, timeout=30)[1]
+    stopped = 'sent CTRL-C' in cx
     print('CxBreak:', ' | '.join(l.strip() for l in cx.splitlines() if l.strip()))
     if [n for n in still_running(cx) if n != 'NewMode']:
         # a blanking blanker ignores CTRL-C until it wakes: a small mouse move
@@ -147,6 +148,13 @@ def quit_blankers(a):
     if [n for n in still if n != 'NewMode'] or \
             any('dpms' in t.lower() or 'blank' in t.lower() for t in titles):
         raise SystemExit('NOT STARTED: a blanker is still running or its screen is up %r' % titles)
+    # 2026-11-13: two PiStorm freezes came right after a blanker that had
+    # been blanking was stopped -- before Doom64 ran (its log was never
+    # made); the run script began with Avail FLUSH at once. A blanker that
+    # was running gets time to finish closing down first.
+    if stopped or 'sent CTRL-C' in cx:
+        print('a blanker was stopped: 10 s for it to close down')
+        time.sleep(10)
 
 
 def main():
@@ -195,7 +203,9 @@ def main():
     # everything the run writes goes to RAM: while Doom64 runs and is copied
     # to Work: after it (standing rule: a crash must not leave a disk to
     # validate, and no disk writes during the measured frames)
-    lines = ['FailAt 1000', 'Avail >NIL: FLUSH',
+    # Avail FLUSH only where a test library replaces the installed one (a
+    # resident copy must not answer); not on every run (see quit_blankers)
+    lines = ['FailAt 1000'] + (['Avail >NIL: FLUSH'] if os.environ.get('DLIB') else []) + [
              'Delete >NIL: %s ALL QUIET FORCE' % LOG, 'MakeDir %s' % LOG, 'CD %s' % DEST,
              'Version LIBS:minigl.library FULL >%s/%s.out' % (LOG, tag),
              'SetEnv RadeonGLLog %s/%s-lib.log' % (LOG, tag)]
