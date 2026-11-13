@@ -16,6 +16,8 @@ untouched for some game tics (-quitafter), then quit.
              keeps more of the stack per sample
   DTRACE=1   the serial trace (Doom64Trace)
   DTUNE=xy   test switches for the run (Doom64Tune, see amiga/sys_amiga.c users)
+  DRESTART=f,w,h[,f,w,h...]  open the screen anew in w x h at frame f
+             (Doom64Restart: Options > Video's live mode change)
   DLIMIT=s   how long to wait for the end (default 600)
   DUPLOAD=0  skip copying the program; the data files go up only when missing
              or of another size
@@ -152,9 +154,15 @@ def main():
     a = connect()
 
     rc, st = a.exec_command('Status FULL', timeout=20)
-    busy = [l for l in st.splitlines() if any(g in l for g in
+    # the user's own Herald (the notification daemon, from WBStartup on the
+    # A4000D since 2026-11-13) is no GL run: Herald counts only as another
+    # session's test (its GL client, a test drawer, RAM:)
+    def herald_test(l):
+        low = l.lower()
+        return 'herald' in low and any(t in low for t in ('heraldgl', 'test', 'ram', 'dev:'))
+    busy = [l for l in st.splitlines() if herald_test(l) or any(g in l for g in
                                               ('Doom64', 'GLTron', 'GLQuake', 'GLBench', 'GLSmoke',
-                                               'Herald', 'RadeonStat', 'Reflector'))]
+                                               'RadeonStat', 'Reflector'))]
     if busy:
         raise SystemExit('NOT STARTED: a GL program runs already: %r' % busy)
     # 2026-11-13: another session's run had its own test drawer first in
@@ -205,13 +213,15 @@ def main():
         lines.append('SetEnv Doom64Trace 1')
     if os.environ.get('DTUNE'):
         lines.append('SetEnv Doom64Tune %s' % os.environ['DTUNE'])
+    if os.environ.get('DRESTART'):
+        lines.append('SetEnv Doom64Restart %s' % os.environ['DRESTART'])
     lines += ['%s/Doom64 -warp %s -skill 3 -quitafter %s %s%s >>%s/%s.out' %
               (DEST, os.environ.get('DMAP', '1'), os.environ.get('DTICS', '600'), sound, args,
                LOG, tag),
               'Echo "Doom64 rc=$RC" >>%s/%s.out' % (LOG, tag),
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
               'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
-              'UnSetEnv Doom64Tune',
+              'UnSetEnv Doom64Tune', 'UnSetEnv Doom64Restart',
               ] + (['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH'] if libs_q is not None else []) + [
               'Copy %s/#? TO %s QUIET' % (LOG, DEST),
               'Delete >NIL: %s ALL QUIET FORCE' % LOG,

@@ -174,6 +174,16 @@ void dglTriangle(int v0, int v1, int v2) {
 
 #define AMIGA_FCOLOR_MAX 65536    /* the indices are 16 bits */
 static float *amiga_fcolor;         /* allocated on the first F draw */
+static int amiga_dgl_tune = -1;     /* -1: not yet read for this context */
+
+/* a new GL context (Options > Video, Amiga_VideoRestart): the array
+ * pointers and the dynamic-arrays hint are set again on the first draw */
+void Amiga_DglNewContext(void)
+{
+	amiga_dgl_tune = -1;
+	dgl_prevptr = NULL;
+	indicecnt = 0;
+}
 #endif
 
 void dglDrawGeometry(int count, vtx_t* vtx) {
@@ -183,7 +193,7 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 
 #ifdef DOOM64_AMIGA
 	{
-		static int tune = -1;
+		int tune = amiga_dgl_tune;
 		int i, n;
 
 		if (tune < 0) {
@@ -199,11 +209,12 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 				dglHint(0x52474c03 /* GL_RGL_DYNAMIC_ARRAYS_HINT */, GL_NICEST);
 			I_Printf("[amiga] arrays %s%s\n", (tune & 8) ? "locked per draw" : "not locked",
 				 ((tune & 8) && rgl_dyn) ? ", dynamic-arrays hint" : "");
-			if (tune & 2) {
+			if ((tune & 2) && amiga_fcolor == NULL) {
 				amiga_fcolor = malloc(4 * AMIGA_FCOLOR_MAX * sizeof(float));
 				if (amiga_fcolor == NULL)
 					tune &= ~2;
 			}
+			amiga_dgl_tune = tune;
 		}
 		if (tune & 1) {
 			dglTexCoordPointer(2, GL_FLOAT, sizeof(vtx_t), &vtx->tu);

@@ -9,6 +9,14 @@
  * A fullscreen size the library cannot open falls back to 640 x 480, then
  * 320 x 240; the cvars follow, so the engine's viewport matches.
  *
+ * Options > Video applies a new screen mode, depth, buffer count or the
+ * window at once (Amiga_VideoApply): after the frame's present the context
+ * is deleted and a new one opened, minigl.library staying open (as GLTron's
+ * "restart video"). Texture objects die with the old context, so the engine
+ * deletes them first (GL_ReleaseTextures: each is uploaded again on its
+ * next bind), and GL_Init sets the new context's state. A mode that does
+ * not open falls back to the one that ran.
+ *
  * Test aid: the variable Doom64Shot=N reads frame N back before it is shown
  * and writes Doom64Shot-N.ppm (MiniGL's mglWriteShotPPM) into PROGDIR:, or
  * into the drawer Doom64ShotDir names (the hardware runner: RAM:), so no
@@ -119,6 +127,15 @@ static void ProbeMirror(void)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 }
 static struct Window *in_win;
+/* what the running context was opened with (Amiga_VideoApply compares) */
+static int open_depth, open_buffers;
+static float open_wincvar;
+static int restart_pending;
+/* test aid: Doom64Restart=frame,w,h[,frame,w,h...] opens the screen anew
+ * at those frames (FS-UAE autotest LevelRestart, hardware runs) */
+#define MAX_RESTARTS 4
+static long rs_frame[MAX_RESTARTS], rs_w[MAX_RESTARTS], rs_h[MAX_RESTARTS];
+static int rs_n;
 #define MAX_SHOTS 8
 static long shot_frame = -2;    /* -2 unread, -1 none, else the count */
 static long shot_list[MAX_SHOTS];
@@ -157,6 +174,26 @@ void Amiga_VideoBeforeSwap(void)
 					p++;
 			}
 		}
+		if (GetVar((CONST_STRPTR) "Doom64Restart", (STRPTR) buf, sizeof(buf), 0) > 0) {
+			char *p = buf;
+
+			while (*p && rs_n < MAX_RESTARTS) {
+				long v[3];
+				int k2;
+
+				for (k2 = 0; k2 < 3; k2++) {
+					while (*p && (*p < '0' || *p > '9'))
+						p++;
+					v[k2] = strtol(p, &p, 10);
+				}
+				if (v[0] > 0 && v[1] >= 320 && v[2] >= 200) {
+					rs_frame[rs_n] = v[0];
+					rs_w[rs_n] = v[1];
+					rs_h[rs_n] = v[2];
+					rs_n++;
+				}
+			}
+		}
 		if (GetVar((CONST_STRPTR) "Doom64ShotDir", (STRPTR) name, sizeof(shot_dir) - 1, 0) > 0) {
 			strcpy(shot_dir, name);
 			if (shot_dir[strlen(shot_dir) - 1] != ':' && shot_dir[strlen(shot_dir) - 1] != '/')
@@ -164,6 +201,15 @@ void Amiga_VideoBeforeSwap(void)
 		}
 	}
 	swaps++;
+	for (k = 0; k < rs_n; k++) {
+		if (swaps == (unsigned long) rs_frame[k]) {
+			I_Printf("[video] Doom64Restart: frame %ld, %ld x %ld, at %lu ms\n", rs_frame[k], rs_w[k],
+				 rs_h[k], Amiga_Ticks());
+			CON_CvarSetValue(v_width.name, (float) rs_w[k]);
+			CON_CvarSetValue(v_height.name, (float) rs_h[k]);
+			Amiga_VideoApply();
+		}
+	}
 	for (k = 0; k < shot_frame; k++) {
 		if (swaps == (unsigned long) shot_list[k]) {
 			snprintf(name, sizeof(name), "%sDoom64Shot-%ld.ppm", shot_dir, shot_list[k]);
@@ -172,6 +218,8 @@ void Amiga_VideoBeforeSwap(void)
 		}
 	}
 }
+
+static void VideoRestart(void);
 
 void Amiga_VideoSwap(void)
 {
@@ -182,6 +230,11 @@ void Amiga_VideoSwap(void)
 		PanFlip_Present(v_vsync.value != 0.0f);
 	else if (v_vsync.value >= 2.0f)
 		glFinish();     /* v_vsync 2: wait until this frame is on screen */
+	/* between frames: nothing is half drawn, no vertices are pending */
+	if (restart_pending) {
+		restart_pending = 0;
+		VideoRestart();
+	}
 }
 
 void Amiga_VideoPointer(int hide)
@@ -326,10 +379,131 @@ static void EarlyVideoSetVars(void)
 	}
 }
 
+static void CloseContext(void)
+{
+	if (ctx_open) {
+		Amiga_InputDetach();
+		in_win = NULL;
+		mglDeleteContext();
+		ctx_open = 0;
+	}
+	/* the own present's screen and bitmap after the context drawing into it */
+	PanFlip_Close();
+}
+
+/* a context of video_width x video_height (the cvars follow a fallback):
+ * then alt_w x alt_h (the mode that ran before, alt_w 0 for none), then on
+ * a screen 640 x 480 and 320 x 240 */
+static int OpenContext(int alt_w, int alt_h)
+{
+	int ok = 0;
+
+	if (!InWindow && v_panflip.value != 0.0f && PanFlip_Wanted()) {
+		mglChooseVertexBufferSize(4096);
+		ok = PanFlip_Open(video_width, video_height);
+		if (!ok && alt_w > 0 && (alt_w != video_width || alt_h != video_height)) {
+			ok = PanFlip_Open(alt_w, alt_h);
+			if (ok) {
+				I_Printf("[video] %d x %d did not open, using %d x %d\n", video_width, video_height,
+					 alt_w, alt_h);
+				video_width = alt_w;
+				video_height = alt_h;
+				CON_CvarSetValue(v_width.name, (float) alt_w);
+				CON_CvarSetValue(v_height.name, (float) alt_h);
+			}
+		}
+	}
+	if (!ok)
+		ok = TryContext(video_width, video_height);
+	if (!ok && alt_w > 0 && (alt_w != video_width || alt_h != video_height))
+		ok = TryContext(alt_w, alt_h);
+	if (!ok && !InWindow) {
+		if (video_width != 640 || video_height != 480)
+			ok = TryContext(640, 480);
+		if (!ok && (video_width != 320 || video_height != 240))
+			ok = TryContext(320, 240);
+	}
+	if (!ok)
+		return 0;
+	ctx_open = 1;
+	video_ratio = (float) video_width / (float) video_height;
+	open_depth = v_depth.value >= 32.0f ? 32 : 16;
+	open_buffers = (int) v_buffers.value;
+	open_wincvar = v_windowed.value;
+
+	/* The library opens its window without IDCMP; it is the input (with
+	 * the own present: Doom 64's window on its own screen). */
+	if (PanFlip_Active()) {
+		in_win = PanFlip_Window();
+	} else {
+		in_win = (struct Window *) mglGetInputWindowHandle();
+		if (in_win == NULL)
+			in_win = (struct Window *) mglGetWindowHandle();
+	}
+	if (in_win != NULL) {
+		Amiga_InputAttach(in_win);
+		if (InWindow)
+			SetWindowTitles(in_win, (CONST_STRPTR) "Doom 64", (CONST_STRPTR) ~0);
+	} else {
+		I_Printf("[video] the GL context has no window: no keyboard input\n");
+	}
+
+	mglEnableSync(v_vsync.value != 0.0f ? GL_TRUE : GL_FALSE);
+	if (PanFlip_Active())
+		I_Printf("[video] vertical sync %s, own present (two halves of one screen)\n",
+			 v_vsync.value != 0.0f ? "on" : "off");
+	else
+		I_Printf("[video] vertical sync %s, %d buffer(s) asked for\n", v_vsync.value != 0.0f ? "on" : "off",
+			 InWindow ? 1 : (int) v_buffers.value);
+	ProbeMirror();
+	glClearColor(0, 0, 0, 0);
+	glClear(GL_COLOR_BUFFER_BIT);
+	mglSwitchDisplay();
+	I_Printf("[video] %s, %d x %d %s\n", (const char *) glGetString(GL_RENDERER),
+		video_width, video_height, InWindow ? "window" : "screen");
+	return 1;
+}
+
+/* Options > Video (m_menu.c) after a change: when the screen asked for is
+ * not the one running -- another size, the window toggled, or (on the
+ * library's own screen) another depth or buffer count -- it is opened anew
+ * after this frame */
+void Amiga_VideoApply(void)
+{
+	int depth = v_depth.value >= 32.0f ? 32 : 16;
+
+	if (!ctx_open)
+		return;
+	if ((int) v_width.value != video_width || (int) v_height.value != video_height ||
+	    v_windowed.value != open_wincvar ||
+	    (!PanFlip_Active() && !InWindow && (depth != open_depth || (int) v_buffers.value != open_buffers)))
+		restart_pending = 1;
+}
+
+static void VideoRestart(void)
+{
+	int old_w = video_width, old_h = video_height;
+	unsigned long t0 = Amiga_Ticks();
+
+	GL_ReleaseTextures();   /* while the old context is current */
+	CloseContext();
+	if (v_windowed.value != open_wincvar)
+		InWindow = v_windowed.value != 0.0f;    /* else -window / -fullscreen stay */
+	video_width = (int) v_width.value;
+	video_height = (int) v_height.value;
+	if (!OpenContext(old_w, old_h)) {
+		I_Error("Amiga_VideoRestart: minigl.library gave no %s of %d x %d",
+			InWindow ? "window" : "screen", video_width, video_height);
+		return;
+	}
+	GL_Init();
+	Amiga_DglNewContext();
+	I_Printf("[video] opened anew in %lu ms\n", Amiga_Ticks() - t0);
+}
+
 void I_InitScreen(void)
 {
 	int newwidth, newheight, p;
-	int ok;
 
 	EarlyVideoSetVars();
 	InWindow = (int) v_windowed.value;
@@ -368,69 +542,17 @@ void I_InitScreen(void)
 		mgl_open = 1;
 	}
 
-	ok = 0;
-	if (!InWindow && v_panflip.value != 0.0f && PanFlip_Wanted()) {
-		mglChooseVertexBufferSize(4096);
-		ok = PanFlip_Open(video_width, video_height);
-	}
-	if (!ok)
-		ok = TryContext(video_width, video_height);
-	if (!ok && !InWindow) {
-		if (video_width != 640 || video_height != 480)
-			ok = TryContext(640, 480);
-		if (!ok && (video_width != 320 || video_height != 240))
-			ok = TryContext(320, 240);
-	}
-	if (!ok) {
+	if (!OpenContext(0, 0)) {
 		I_Error("I_InitScreen: minigl.library gave no %s of %d x %d",
 			InWindow ? "window" : "screen", video_width, video_height);
 		return;
 	}
-	ctx_open = 1;
-	video_ratio = (float) video_width / (float) video_height;
-
-	/* The library opens its window without IDCMP; it is the input (with
-	 * the own present: Doom 64's window on its own screen). */
-	if (PanFlip_Active()) {
-		in_win = PanFlip_Window();
-	} else {
-		in_win = (struct Window *) mglGetInputWindowHandle();
-		if (in_win == NULL)
-			in_win = (struct Window *) mglGetWindowHandle();
-	}
-	if (in_win != NULL) {
-		Amiga_InputAttach(in_win);
-		if (InWindow)
-			SetWindowTitles(in_win, (CONST_STRPTR) "Doom 64", (CONST_STRPTR) ~0);
-	} else {
-		I_Printf("[video] the GL context has no window: no keyboard input\n");
-	}
-
-	mglEnableSync(v_vsync.value != 0.0f ? GL_TRUE : GL_FALSE);
-	if (PanFlip_Active())
-		I_Printf("[video] vertical sync %s, own present (two halves of one screen)\n",
-			 v_vsync.value != 0.0f ? "on" : "off");
-	else
-		I_Printf("[video] vertical sync %s, %d buffer(s) asked for\n", v_vsync.value != 0.0f ? "on" : "off",
-			 InWindow ? 1 : (int) v_buffers.value);
-	ProbeMirror();
-	glClearColor(0, 0, 0, 0);
-	glClear(GL_COLOR_BUFFER_BIT);
-	mglSwitchDisplay();
-	I_Printf("[video] %s, %d x %d %s\n", (const char *) glGetString(GL_RENDERER),
-		video_width, video_height, InWindow ? "window" : "screen");
 }
 
 void Amiga_VideoShutdown(void)
 {
-	if (ctx_open) {
-		Amiga_InputDetach();
-		in_win = NULL;
-		mglDeleteContext();
-		ctx_open = 0;
-	}
-	/* the own present's screen and bitmap after the context drawing into it */
-	PanFlip_Close();
+	restart_pending = 0;
+	CloseContext();
 	if (mgl_open) {
 		MiniGLClose();
 		mgl_open = 0;

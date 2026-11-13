@@ -592,6 +592,12 @@ static int GetVersionInt(const char* version) {
 //
 
 void GL_Init(void) {
+#ifdef DOOM64_AMIGA
+    /* also for each new context (Options > Video, Amiga_VideoRestart):
+     * the state caches start again from a fresh context's defaults */
+    glstate_flag = 0;
+    checkortho = 0;
+#endif
     gl_vendor = dglGetString(GL_VENDOR);
     I_Printf("GL_VENDOR: %s\n", gl_vendor);
     gl_renderer = dglGetString(GL_RENDERER);
@@ -660,5 +666,15 @@ void GL_Init(void) {
 
     usingGL = true;
 
+#ifdef DOOM64_AMIGA
+    {
+        static int cmd_added;
+
+        if(cmd_added) {
+            return;
+        }
+        cmd_added = 1;
+    }
+#endif
     G_AddCommand("dumpglext", CMD_DumpGLExtensions, 0);
 }

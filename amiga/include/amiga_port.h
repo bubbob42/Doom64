@@ -68,6 +68,15 @@ int Amiga_VideoModes(int *w, int *h, int max);
 int Amiga_SyncMode(void);
 void Amiga_SetSyncMode(int mode);
 void Amiga_VideoRunning(int *w, int *h, int *depth);
+/* after a change in Options > Video: the screen asked for (v_width,
+ * v_height, v_windowed, v_depth, v_buffers) opened anew after this frame
+ * when it is not the one running */
+void Amiga_VideoApply(void);
+/* gl_texture.c: before the GL context is deleted, every texture deleted
+ * and forgotten (uploaded again into the next context on its next bind) */
+void GL_ReleaseTextures(void);
+/* dgl.c: a new GL context -- array pointers and hints set again */
+void Amiga_DglNewContext(void);
 /* panflip_amiga.c: Doom 64's own present on PiStorm3D without a synced
  * flip -- a screen twice as tall, the display panned onto each new frame */
 int PanFlip_Wanted(void);

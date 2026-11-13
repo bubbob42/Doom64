@@ -1777,14 +1777,15 @@ void M_ChangeVsync(int choice);
 #ifdef DOOM64_AMIGA
 /* Options > Video on the Amiga, as GLQuake's Video Options page: Screen Mode
  * (the library's modes on a page of their own), Screen Depth and Display
- * Sync in place of Aspect Ratio, Resolution and VSync. Screen mode and depth
- * count from the next start: a screen opened anew starts a new GL context,
- * and the engine would keep using the textures of the old one, so Apply
- * Settings is hidden here. */
+ * Sync in place of Aspect Ratio, Resolution and VSync. Every change counts
+ * at once: where it needs another screen (mode, depth, three buffers, the
+ * window) Amiga_VideoApply opens one after this frame, with a new GL
+ * context and the textures uploaded again, so Apply Settings is hidden. */
 void M_AmigaScreenMode(int choice);
 void M_AmigaDepth(int choice);
 void M_AmigaSync(int choice);
 CVAR_EXTERNAL(v_depth);
+CVAR_EXTERNAL(v_buffers);
 #endif
 
 CVAR_EXTERNAL(v_width);
@@ -1858,8 +1859,8 @@ char* VideoHints[video_end] = {
 	"toggle blur reduction on textures",
 	"toggle windowed mode",
 #ifdef DOOM64_AMIGA
-	"the library's screen modes: enter\n lists them (from the next start)",
-	"16 or 32 bits per pixel\n (from the next start)",
+	"the library's screen modes: enter\n lists them",
+	"16 or 32 bits per pixel",
 #else
 	"select aspect ratio",
 	"resolution changes will take effect\n after restarting",
@@ -1879,6 +1880,10 @@ menudefault_t VideoDefault[] = {
 	{ &i_interpolateframes, 1 },
 	{ &v_vsync, 1 },
 	{ &v_accessibility, 0 },
+#ifdef DOOM64_AMIGA
+	{ &v_depth, 16 },
+	{ &v_buffers, 2 },
+#endif
 	{ NULL, -1 }
 };
 
@@ -2106,11 +2111,13 @@ void M_DrawVideo(void) {
 		/* each way's cost, as GLQuake's page gives it (A4000D, RadeonGL
 		 * 0.12, -tour: off 47.2 fps, vsync 44.7, 3 buffers 41.9, steady
 		 * 28.8; PiStorm3D: Doom 64's own present, ~59 fps at 60 Hz) */
+		/* the big font has no comma (Draw_BigText repeats the glyph
+		 * before it) and skips line breaks: one line each */
 		static char* syncHint[4] = {
-			"drawn at once: fastest, tears",
-			"shown at the next refresh: no tearing,\n slightly slower",
-			"each frame waits until it is shown:\n steady whole refreshes, slower",
-			"three buffers, the screen panned\n (from the next start)"
+			"drawn at once: fastest - tears",
+			"shown at the next refresh: no tearing",
+			"each frame waits until shown: steady",
+			"three buffers - the screen panned"
 		};
 		static char modeHint[96];
 		int rw, rh, rd;
@@ -2123,7 +2130,7 @@ void M_DrawVideo(void) {
 		DRAWVIDEOITEM2(accessibility, v_accessibility.value, onofftype);
 		VideoDef.hints[vsync] = syncHint[Amiga_SyncMode()];
 		Amiga_VideoRunning(&rw, &rh, &rd);
-		sprintf(modeHint, "running %ix%i, %i bit: enter lists\n the modes (from the next start)", rw, rh, rd);
+		sprintf(modeHint, "running %ix%i in %i bit: enter lists modes", rw, rh, rd);
 		VideoDef.hints[ratio] = modeHint;
 	}
 #else
@@ -2222,6 +2229,9 @@ void M_ChangeAnisotropic(int choice) {
 
 void M_ChangeWindowed(int choice) {
 	M_SetOptionValue(choice, 0, 1, 1, &v_windowed);
+#ifdef DOOM64_AMIGA
+	Amiga_VideoApply();
+#endif
 }
 
 static void M_SetResolution(void) {
@@ -2350,8 +2360,8 @@ void M_ChangeAccessibility(int choice)
 
 #ifdef DOOM64_AMIGA
 /* Options > Video > Screen Mode: the library's modes, one per line (12 to
- * a page, scrolled), the chosen one marked; enter keeps the choice for the
- * next start (v_width, v_height) and goes back */
+ * a page, scrolled), the chosen one marked; enter opens the screen in that
+ * mode (v_width, v_height, kept for the next start too) and goes back */
 #define AMIGA_MAXMODES  40
 static menuitem_t AmigaModeMenu[AMIGA_MAXMODES + 1];
 static int amiga_mode_w[AMIGA_MAXMODES], amiga_mode_h[AMIGA_MAXMODES];
@@ -2382,6 +2392,7 @@ static void M_AmigaChooseMode(int choice) {
 	}
 	M_SetCvar(&v_width, (float)amiga_mode_w[choice]);
 	M_SetCvar(&v_height, (float)amiga_mode_h[choice]);
+	Amiga_VideoApply();
 	M_Return(0);
 }
 
@@ -2397,7 +2408,7 @@ void M_AmigaScreenMode(int choice) {
 		snprintf(AmigaModeMenu[i].name, sizeof(AmigaModeMenu[i].name), "%ix%i", amiga_mode_w[i], amiga_mode_h[i]);
 		AmigaModeMenu[i].routine = M_AmigaChooseMode;
 		AmigaModeMenu[i].alphaKey = 0;
-		AmigaModeHints[i] = "keeps the mode for the next start";
+		AmigaModeHints[i] = "enter opens the screen in this mode";
 		if (amiga_mode_w[i] == (int)v_width.value && amiga_mode_h[i] == (int)v_height.value) {
 			cur = i;
 		}
@@ -2437,6 +2448,7 @@ static void M_DrawAmigaModes(void) {
 void M_AmigaDepth(int choice) {
 	(void) choice;
 	M_SetCvar(&v_depth, v_depth.value >= 32.0f ? 16.0f : 32.0f);
+	Amiga_VideoApply();
 }
 
 void M_AmigaSync(int choice) {
@@ -2444,6 +2456,7 @@ void M_AmigaSync(int choice) {
 
 	m = (choice == 0) ? (m + 3) % 4 : (m + 1) % 4;
 	Amiga_SetSyncMode(m);
+	Amiga_VideoApply();     /* into or out of three buffers: a new screen */
 }
 #endif
 
@@ -3609,6 +3622,9 @@ static void M_DoDefaults(int choice) {
 
 		GL_DumpTextures();
 		GL_SetTextureFilter();
+#ifdef DOOM64_AMIGA
+		Amiga_VideoApply();
+#endif
 	}
 
 	S_StartSound(NULL, sfx_switch2);

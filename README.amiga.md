@@ -56,9 +56,12 @@ saved).
 Options > Video has the Amiga's settings in GLQuake's layout: Screen Mode
 (Enter lists the library's modes; on the PiStorm's own present, the
 display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
-VSync, Steady, 3 Buffers, each with its cost). Screen mode, depth and three
-buffers count from the next start (a new screen means a new GL context); the
-others switch at once.
+VSync, Steady, 3 Buffers, each with its cost). Every change counts at once.
+A new mode, depth, three buffers or the window toggle open the screen anew
+after the frame: the GL context is deleted and a new one made
+(minigl.library stays open), the engine's textures are uploaded again as
+they are next drawn, and a mode that does not open falls back to the one
+that ran. Measured: 0.17-0.22 s on the PiStorm, 0.23-0.25 s on the A4000D.
 
 Display sync (no tearing by default):
 
@@ -80,7 +83,9 @@ frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
 measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).
 
 Test aids: `-quitafter N` quits after N game tics; the variable
-`Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`; `Doom64Trace=1` copies
+`Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
+`Doom64Restart=f,w,h[,f,w,h...]` opens the screen anew in w x h at frame f
+(the menu's live mode change; `DRESTART` in the hardware runner); `Doom64Trace=1` copies
 the log and level/frame marks to the serial port (it works with
 multitasking stopped).
 

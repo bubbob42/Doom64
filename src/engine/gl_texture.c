@@ -987,3 +987,27 @@ void GL_DumpTextures(void) {
 void GL_ResetTextures(void) {
 	curtexture = cursprite = curgfx = -1;
 }
+
+#ifdef DOOM64_AMIGA
+/* Options > Video opens a new screen at once (i_video_amiga.c,
+ * Amiga_VideoRestart), and a new screen is a new GL context: texture
+ * objects do not outlive the old one. Called while the old context is
+ * still current: every texture is deleted and its name forgotten, so each
+ * is uploaded again into the new context on its next bind (as after
+ * upstream's GL_DumpTextures), and the texture unit and env caches start
+ * again from GL's defaults. */
+void GL_ReleaseTextures(void) {
+	int i;
+
+	GL_DumpTextures();
+	GL_UnloadTexture(&dummytexture);
+	GL_UnloadTexture(&envtexture);
+	lastenvcolor = 0;
+	curunit = -1;
+	for (i = 0; i < GL_MAX_TEX_UNITS; i++) {
+		dmemset(&gl_env_state[i], 0, sizeof(gl_env_state_t));
+	}
+	amiga_virtual_unit = 0;
+	GL_ResetTextures();
+}
+#endif
