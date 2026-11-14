@@ -7,16 +7,18 @@
 ; Install: the user chooses the drawer that holds Doom64's drawer.
 ;
 ;   Files/Doom64(.info)       the program (Mason's icon)
+;   Files/GOGExtract          the game's files out of GOG's installer
 ;   Doom64.guide(.info)       the manual
 ;   Icons/Doom64Drawer.info   the drawer's icon, only when the drawer has none
 ;
 ; The GAME is not in the package: Doom 64 needs the player's own copy of the
 ; 2020 remaster (GOG, Steam or Epic), whose DOOM64.WAD, DOOMSND.DLS and
-; Doom64.kpf go beside the program. Above NOVICE the Installer offers to copy
-; them from a drawer (the one the variable Doom64Data names, when it is
-; set: the program reads its files from there too); the closing page says
-; what is still missing. config.cfg, the player's settings, is not in the
-; package: an installation over an older one keeps it.
+; Doom64.kpf go beside the program. Above NOVICE the Installer offers to
+; unpack them from GOG's offline installer (GOGExtract) or to copy them from
+; a drawer (the one the variable Doom64Data names, when it is set: the
+; program reads its files from there too); the closing page says what is
+; still missing. config.cfg, the player's settings, is not in the package:
+; an installation over an older one keeps it.
 ;
 ; Written for the V44 Installer of AmigaOS 3.2, like GLTron's (whose
 ; measured traps apply here too). It runs from the package drawer: every
@@ -98,7 +100,8 @@
 ; --- the files -------------------------------------------------------------
 (copyfiles
     (prompt "Copying Doom 64.")
-    (help "The program and its icon.\n\n"
+    (help "The program and its icon, and GOGExtract, which unpacks the "
+          "game's files from GOG's offline installer.\n\n"
           @copyfiles-help)
     (source "Files")
     (dest #dest)
@@ -133,70 +136,129 @@
 ; --- the game's files (the player's own) ----------------------------------
 ; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments, not played
 ; yet) and Doom64.kpf (the remaster's strings) go with it. Above NOVICE,
-; when the drawer has no DOOM64.WAD yet: copy them from a drawer the user
-; chooses. The default is the drawer the variable Doom64Data names (the
-; program reads its files from there too), else the parent.
+; when the drawer has no DOOM64.WAD yet, the user chooses where they come
+; from (askchoice answers the 0-based number of the choice):
+;   0  GOG's offline installer, setup_doom_64_*.exe: GOGExtract, installed
+;      above, unpacks them in a window of its own (GO: at once; the window
+;      closes itself after a success, else it says why and stays). The user
+;      chooses the installer, or the drawer that holds it (GOGExtract looks
+;      for setup_doom_64*.exe there); the default is the drawer that holds
+;      this package's drawer, where a download often sits.
+;   1  a drawer the user chooses: the default is the drawer the variable
+;      Doom64Data names (the program reads its files from there too), else
+;      the parent.
+;   2  not now.
+; The first choice is the default, the second when Doom64Data names a
+; drawer with DOOM64.WAD in it.
 (set #envdata (getenv "Doom64Data"))
 (set #havewad (exists (tackon #dest "DOOM64.WAD") (noreq)))
 (set #copied 0)
 (set #gamedir "")
+(set #how 2)
+(set #gogexe "")
+(set #gogrc 0)
 (if (AND (= #havewad 0) (> @user-level 0))
-    (if (askbool
-            (prompt "Doom 64 needs the game's files from your copy of the "
-                    "2020 remaster (GOG, Steam or Epic): DOOM64.WAD, "
-                    "DOOMSND.DLS and Doom64.kpf.\n\n"
-                    "Copy them into the Doom64 drawer now, from a drawer "
-                    "you choose?")
-            (help "The files are in the remaster's installation drawer on "
-                  "a PC or Mac. Copy that drawer (or just the three files) "
-                  "to the Amiga first, then choose it here. You can also "
-                  "copy the files into the Doom64 drawer later yourself.\n\n"
-                  @askbool-help)
-            (default 1)
-        )
-        (
-            (set #gamedef #where)
-            (if (NOT (= #envdata ""))
-                (if (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1)
-                    (set #gamedef #envdata)))
-            (set #gamedir
-                (askdir
-                    (prompt "Choose the drawer that holds DOOM64.WAD.")
-                    (help "The drawer with the remaster's DOOM64.WAD, "
-                          "DOOMSND.DLS and Doom64.kpf.\n\n"
-                          @askdir-help)
-                    (default #gamedef)
+    (
+        (set #gamedef #where)
+        (set #howdef 0)
+        (if (NOT (= #envdata ""))
+            (if (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1)
+                (
+                    (set #gamedef #envdata)
+                    (set #howdef 1)
                 )
             )
-            (if (= (exists (tackon #gamedir "DOOM64.WAD") (noreq)) 1)
-                (
-                    (copyfiles
-                        (prompt "Copying the game, DOOM64.WAD.")
-                        (help @copyfiles-help)
-                        (source (tackon #gamedir "DOOM64.WAD"))
-                        (dest #dest)
-                        (optional "force")
-                    )
-                    (if (= (exists (tackon #gamedir "DOOMSND.DLS") (noreq)) 1)
-                        (copyfiles
-                            (prompt "Copying the instruments, DOOMSND.DLS.")
-                            (help @copyfiles-help)
-                            (source (tackon #gamedir "DOOMSND.DLS"))
-                            (dest #dest)
-                            (optional "force" "nofail")
-                        )
-                    )
-                    (if (= (exists (tackon #gamedir "Doom64.kpf") (noreq)) 1)
-                        (copyfiles
-                            (prompt "Copying the remaster's package, Doom64.kpf.")
-                            (help @copyfiles-help)
-                            (source (tackon #gamedir "Doom64.kpf"))
-                            (dest #dest)
-                            (optional "force" "nofail")
-                        )
-                    )
-                    (set #copied 1)
+        )
+        (set #how
+            (askchoice
+                (prompt "Doom 64 needs the game's files from your copy of the "
+                        "2020 remaster: DOOM64.WAD, DOOMSND.DLS and "
+                        "Doom64.kpf.\n\n"
+                        "Where should they come from?")
+                (help "GOG's offline installer: setup_doom_64_....exe (about "
+                      "196 MB), from your GOG library's offline backup "
+                      "installers. Copy it to the Amiga; GOGExtract unpacks "
+                      "the three files from it here, no PC needed (one or "
+                      "two minutes on a 68060).\n\n"
+                      "A drawer: the remaster's installation drawer on a PC "
+                      "or Mac (GOG, Steam or Epic), copied to the Amiga.\n\n"
+                      "Not now: copy the files into the Doom64 drawer later, "
+                      "or start GOGExtract there.\n\n"
+                      @askchoice-help)
+                (choices "Unpack them from GOG's installer (setup_doom_64_...exe)"
+                         "Copy them from a drawer"
+                         "Not now")
+                (default #howdef)
+            )
+        )
+    )
+)
+(if (= #how 0)
+    (
+        (set #gogdef (expandpath "/"))
+        (if (= #gogdef "") (set #gogdef #where))
+        (set #gogexe
+            (askfile
+                (prompt "Choose GOG's installer of DOOM 64, setup_doom_64_....exe "
+                        "-- or just the drawer that holds it.")
+                (help "GOGExtract reads DOOM64.WAD, DOOMSND.DLS and Doom64.kpf "
+                      "out of it into the Doom64 drawer and checks each "
+                      "against the installer's checksums. Given a drawer, it "
+                      "takes the setup_doom_64_...exe in it.\n\n"
+                      @askfile-help)
+                (default #gogdef)
+            )
+        )
+        (if (> (exists #gogexe (noreq)) 0)
+            (set #gogrc
+                (run (cat "\"" (tackon #dest "GOGExtract") "\" SETUP \"" #gogexe
+                          "\" TO \"" #dest "\" GO")
+                    (prompt "Unpacking the game's files from GOG's installer.")
+                    (help "GOGExtract shows its progress in a window of its own.")
                 )
+            )
+        )
+    )
+)
+(if (= #how 1)
+    (
+        (set #gamedir
+            (askdir
+                (prompt "Choose the drawer that holds DOOM64.WAD.")
+                (help "The drawer with the remaster's DOOM64.WAD, "
+                      "DOOMSND.DLS and Doom64.kpf.\n\n"
+                      @askdir-help)
+                (default #gamedef)
+            )
+        )
+        (if (= (exists (tackon #gamedir "DOOM64.WAD") (noreq)) 1)
+            (
+                (copyfiles
+                    (prompt "Copying the game, DOOM64.WAD.")
+                    (help @copyfiles-help)
+                    (source (tackon #gamedir "DOOM64.WAD"))
+                    (dest #dest)
+                    (optional "force")
+                )
+                (if (= (exists (tackon #gamedir "DOOMSND.DLS") (noreq)) 1)
+                    (copyfiles
+                        (prompt "Copying the instruments, DOOMSND.DLS.")
+                        (help @copyfiles-help)
+                        (source (tackon #gamedir "DOOMSND.DLS"))
+                        (dest #dest)
+                        (optional "force" "nofail")
+                    )
+                )
+                (if (= (exists (tackon #gamedir "Doom64.kpf") (noreq)) 1)
+                    (copyfiles
+                        (prompt "Copying the remaster's package, Doom64.kpf.")
+                        (help @copyfiles-help)
+                        (source (tackon #gamedir "Doom64.kpf"))
+                        (dest #dest)
+                        (optional "force" "nofail")
+                    )
+                )
+                (set #copied 1)
             )
         )
     )
@@ -220,6 +282,21 @@
     (set #closing
         (cat #closing
              ("\n\nThere is no DOOM64.WAD in %s, so nothing was copied." #gamedir))))
+; GOGExtract's return code: 0 done, 5 stopped, 10 the installer could not
+; be used, 20 a failure (memory, disk); its window said why
+(if (= #how 0)
+    (if (= (exists #gogexe (noreq)) 0)
+        (set #closing
+            (cat #closing
+                 ("\n\nThere is no %s, so nothing was unpacked." #gogexe)))
+        (if (= #gogrc 5)
+            (set #closing
+                (cat #closing "\n\nThe unpacking was stopped; nothing was kept."))
+            (if (>= #gogrc 10)
+                (set #closing
+                    (cat #closing
+                         "\n\nGOGExtract could not unpack the game's files "
+                         "(its window said why)."))))))
 (if (= #havewad 0)
     (if (AND (NOT (= #envdata ""))
              (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1))
@@ -231,7 +308,8 @@
             (cat #closing
                  "\n\nBefore you play, copy DOOM64.WAD, DOOMSND.DLS and "
                  "Doom64.kpf from your copy of the 2020 remaster (GOG, Steam "
-                 "or Epic) into the Doom64 drawer."))))
+                 "or Epic) into the Doom64 drawer -- or unpack them from "
+                 "GOG's installer with GOGExtract there (see Doom64.guide)."))))
 (if (AND (= #havewad 1) (= #havekpf 0))
     (set #closing
         (cat #closing

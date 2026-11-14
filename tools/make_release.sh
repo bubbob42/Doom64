@@ -1,7 +1,8 @@
 #!/bin/sh
 # make_release.sh -- Doom 64 for AmigaOS's binary release: release/Doom64.lha
 # (one drawer Doom64 with the Installer, the manual, COPYING, Files/ -- the
-# program and its icon -- Icons/ and the complete source, GPL) and its Aminet
+# program and its icon, GOGExtract (no icon: the Installer and the Shell
+# start it) -- Icons/ and the complete source, GPL) and its Aminet
 # readme, release/Doom64.readme. GLTron's tools/make_release.sh, the form of
 # GLQuake for R200's.
 #
@@ -53,6 +54,7 @@ rm -rf "$STAGE"
 mkdir -p "$F" "$D/Icons" "$D/Source"
 cp dist/Doom64/Doom64 "$F/Doom64"
 cp amiga/icons/Doom64.info "$F/Doom64.info"
+cp dist/Doom64/GOGExtract "$F/GOGExtract"
 cp package/Install "$D/Install"
 cp amiga/icons/Install.info "$D/Install.info"
 cp guide/Doom64.guide "$D/Doom64.guide"
@@ -64,17 +66,18 @@ cp amiga/icons/Doom64Drawer.info "$STAGE/Doom64.info"            # the release d
 git archive HEAD | tar -x -C "$D/Source"
 rm -rf "$D/Source/release"              # no archive inside the archive
 
-# nothing of the game's and nothing a run leaves behind
+# nothing of the game's and nothing a run leaves behind (nor GOG's
+# installer, of which GOGExtract's tests keep copies in dist/)
 BAD=$(find "$STAGE" -type f \( -iname '*.wad' -o -iname '*.kpf' -o -iname '*.dls' \
 	-o -iname '*.lmp' -o -iname 'config.cfg' -o -iname '*.uaem' -o -iname '*.log' \
-	-o -iname 'Doom64Shot*' \) | sed "s|$STAGE/||")
+	-o -iname 'Doom64Shot*' -o -iname 'setup_doom_64*' -o -iname '*.part' \) | sed "s|$STAGE/||")
 test -z "$BAD" || { echo "make_release: game data or run state staged:"; echo "$BAD"; exit 1; }
 
 # Amiga LhA records the HOST file's mode as the member's protection bits:
-# everything readable, writable and deletable, the program executable
+# everything readable, writable and deletable, the programs executable
 find "$STAGE" -type d -exec chmod 755 {} +
 find "$STAGE" -type f -exec chmod 644 {} +
-chmod 755 "$F/Doom64"
+chmod 755 "$F/Doom64" "$F/GOGExtract"
 
 P="python3 -I tools/set_icon_pos.py"
 $P "$D/Install.info"        --center-x  72 23     # glow 45 x 45
