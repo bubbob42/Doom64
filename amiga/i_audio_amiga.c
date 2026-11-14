@@ -507,7 +507,7 @@ static int StartMixer(void)
 			 (unsigned long) mix_rate);
 	else
 		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo\n",
-			 mix_want == OUT_PAULA ? "Paula's channels taken: " : "", MIX_RATE);
+			 mix_want == OUT_PAULA ? "Paula did not open: " : "", MIX_RATE);
 	return 1;
 }
 

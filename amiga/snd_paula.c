@@ -156,8 +156,16 @@ int Paula_Open(ULONG *rate)
 	ULONG sysclock = CLOCK_PAL;
 	int channelnr = 0, n;
 
+	/* the clock opens on its first use (sys_amiga.c), and the sound
+	 * starts before anything has asked it the time: without this Paula
+	 * never opened at the start -- the PiStorm and FS-UAE went to AHI and
+	 * the log blamed Paula's channels (2026-11-14) */
 	if (TimerBase == NULL)
+		(void) Amiga_Ticks();
+	if (TimerBase == NULL) {
+		I_Printf("[sound] Paula: no timer.device\n");
 		return 0;
+	}
 	gfx = (struct GfxBase *) OpenLibrary((CONST_STRPTR) "graphics.library", 0);
 	if (gfx != NULL) {
 		sysclock = (gfx->DisplayFlags & REALLY_PAL) ? CLOCK_PAL : CLOCK_NTSC;

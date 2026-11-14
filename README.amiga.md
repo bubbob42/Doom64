@@ -106,7 +106,10 @@ into the half on display: VideoCore.card 1.5's hardware pointer stays in
 the screen while the view jumps, and it flickered across the screen. Where
 Picasso96API.library is there the screen opens without the mouse sprite
 (P96SA_NoSprite) -- the card's pointer ignored the blank pointer while
-playing -- and then pans in the menus too. The
+playing -- and then pans in the menus too. Its mode is the display
+database's BGRA32 mode of exactly that size (BestModeID found none of the
+big ones on VideoCore.card 1.5): 1280 x 720 about 57 fps, 1920 x 1080 about
+30 on a PiStorm CM4 (MAP01's start). The
 pan waits by spinning the CPU, and now and then it misses a blank: that
 frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
 measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).

@@ -205,6 +205,27 @@ void PanFlip_Close(void)
 /* The screen, the bitmap and the context drawing into it. 1: the context is
  * open (and current); 0: nothing is left open, the caller opens the
  * library's own screen instead. */
+/* the display database's BGRA32 mode of exactly w x h, as PanFlip_ListModes
+ * finds them: BestModeID gave $50021303 for 1280 x 720 and 1920 x 1080
+ * alike on VideoCore.card 1.5, so the modes the menu lists never opened
+ * ("not applicable", the user, 2026-11-14). INVALID_ID: none. */
+static ULONG FindMode(int w, int h)
+{
+	struct DimensionInfo dims;
+	ULONG id = INVALID_ID;
+
+	while ((id = NextDisplayInfo(id)) != INVALID_ID) {
+		if (!IsCyberModeID(id) || GetCyberIDAttr(CYBRIDATTR_PIXFMT, id) != PIXFMT_BGRA32)
+			continue;
+		if (GetDisplayInfoData(NULL, (UBYTE *) &dims, sizeof(dims), DTAG_DIMS, id) == 0)
+			continue;
+		if (dims.Nominal.MaxX - dims.Nominal.MinX + 1 == w &&
+		    dims.Nominal.MaxY - dims.Nominal.MinY + 1 == h)
+			return id;
+	}
+	return INVALID_ID;
+}
+
 int PanFlip_Open(int w, int h)
 {
 	struct Rectangle clip;
@@ -216,7 +237,9 @@ int PanFlip_Open(int w, int h)
 		I_Printf("[video] own present: no cybergraphics.library\n");
 		return 0;
 	}
-	id = BestModeID(BIDTAG_NominalWidth, w, BIDTAG_NominalHeight, h, BIDTAG_Depth, 24, TAG_DONE);
+	id = FindMode(w, h);
+	if (id == INVALID_ID)
+		id = BestModeID(BIDTAG_NominalWidth, w, BIDTAG_NominalHeight, h, BIDTAG_Depth, 24, TAG_DONE);
 	if (id == INVALID_ID || !IsCyberModeID(id) || GetCyberIDAttr(CYBRIDATTR_PIXFMT, id) != PIXFMT_BGRA32 ||
 	    GetCyberIDAttr(CYBRIDATTR_WIDTH, id) != (ULONG) w || GetCyberIDAttr(CYBRIDATTR_HEIGHT, id) != (ULONG) h) {
 		I_Printf("[video] own present: no %d x %d BGRA32 mode ($%08lx)\n", w, h, id);
