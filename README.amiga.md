@@ -71,7 +71,9 @@ display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
 ScrollVPort, VSync, Steady, ChangeScreenBuffer, each with its cost: the two
 three-buffer ways as GLQuake for R200 offers them, handed to RadeonGL as
 the variable RadeonGLFlip, `pan` or `csb`, set local to Doom 64; cvar
-`v_flip`). Every change counts at once.
+`v_flip`). Measured on the A4000D with RadeonGL 0.14 (the MAP01 tour, 640 x
+480): Off 53.5 fps, ScrollVPort 53.2 (no tearing: the best choice from 0.14
+on), VSync 49.4, ChangeScreenBuffer 27.6. Every change counts at once.
 A new mode, depth, three buffers or the window toggle open the screen anew
 after the frame: the GL context is deleted and a new one made
 (minigl.library stays open), the engine's textures are uploaded again as

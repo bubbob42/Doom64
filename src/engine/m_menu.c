@@ -2111,17 +2111,20 @@ void M_DrawVideo(void) {
 		 * VSync, Steady, ChangeScreenBuffer (M_AmigaSync), GLQuake for
 		 * R200's choices */
 		static const char* syncName[5] = { "Off", "VSync", "Steady", "ScrollVPort", "ChangeScrBuf" };
-		/* each way's cost, as GLQuake's page gives it (A4000D, RadeonGL
-		 * 0.12, -tour: off 47.2 fps, vsync 44.7, 3 buffers 41.9, steady
-		 * 28.8; PiStorm3D: Doom 64's own present, ~59 fps at 60 Hz) */
+		/* each way's cost, as GLQuake's page gives it. MEASURED on the
+		 * A4000D, RadeonGL 0.14, the MAP01 tour at 640 x 480 (2026-11-14):
+		 * off 53.5 fps, ScrollVPort 53.2 / 53.0, vsync 49.4 / 49.4,
+		 * ChangeScreenBuffer 27.6 (RadeonGL 0.12: off 47.2, vsync 44.7,
+		 * panned 41.9, steady 28.8). PiStorm3D: Doom 64's own present,
+		 * ~59 fps at 60 Hz, whatever is chosen. */
 		/* the big font has no comma (Draw_BigText repeats the glyph
 		 * before it) and skips line breaks: one line each */
 		static char* syncHint[5] = {
 			"drawn at once: fastest - tears",
-			"shown at the next refresh: no tearing",
-			"each frame waits until shown: steady",
-			"three buffers - the screen panned: no tearing",
-			"three buffers - intuition switches: slow"
+			"shown at the next refresh: no tearing - 8% slower",
+			"each frame waits until shown: steady - slow",
+			"three buffers panned: no tearing - as fast as off",
+			"three buffers - intuition switches: half the speed"
 		};
 		static char modeHint[96];
 		int rw, rh, rd;
