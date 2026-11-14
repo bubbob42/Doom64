@@ -347,6 +347,7 @@ void I_StartTic(void)
 		I_Printf("[input] events: %lu keys down, %lu mouse buttons, %lu mouse moves\n", in_keys,
 			 in_buttons, in_moves);
 		Amiga_ProfStop();
+		Amiga_DglReport(frames_shown);
 		Amiga_FlatsReport();
 		Amiga_SightReport();
 		Amiga_LeafReport();

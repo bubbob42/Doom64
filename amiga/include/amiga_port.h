@@ -113,6 +113,15 @@ void Amiga_Tour(void);
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);
 int Amiga_EnvInt(const char *name, int def);
+void Amiga_DglReport(unsigned long frames);
+void Amiga_LoadBegin(const char *title);
+void Amiga_LoadStep(const char *what);
+void Amiga_LoadProgress(int done, int total);
+void Amiga_LoadTick(void);
+void Amiga_LoadEnd(void);
+void Amiga_PNGInfo(int lump, int alpha, int *w, int *h, int *offset);
+int Amiga_RewrapOnBind(void);
+int Amiga_WorldWrapFixed(void);
 /* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */
 int Amiga_DglIndexCount(void);
 void Amiga_DglSetIndexCount(int n);

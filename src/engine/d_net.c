@@ -85,6 +85,18 @@ void D_Display(void);
 
 boolean renderinframe = false;
 
+#ifdef DOOM64_AMIGA
+/* the most tics single play builds ahead of the game, less one (NetUpdate) */
+static int Amiga_CatchupTics(void) {
+	static int n = -1;
+
+	if (n < 0) {
+		n = Amiga_Tune('c') ? 2 : 8;
+	}
+	return n;
+}
+#endif
+
 //
 // GetAdjustedTime
 // 30 fps clock adjusted by offsetms milliseconds
@@ -165,9 +177,25 @@ void NetUpdate(void) {
 			// If playing single player, do not allow tics to buffer
 			// up very far
 
+#ifdef DOOM64_AMIGA
+			/* Upstream lets single play build at most three tics ahead
+			 * and throws the rest of the elapsed time away: harmless at
+			 * 60 fps, but at 14 fps (MAP33, the intro, on the A4000D) the
+			 * game ran at 60-70% speed (MEASURED 2026-11-14: 300 tics in
+			 * 14-16 s). So it catches up as Doom always did -- up to nine
+			 * tics a frame, the limit upstream keeps for net play below
+			 * (300 ms; under about 3 fps time is dropped again, so a very
+			 * slow machine cannot fall ever further behind). The user, the
+			 * same day: "yes I want that".
+			 * Doom64Tune=c: upstream's three. */
+			if ((!netgame || demoplayback) && maketic - gameticdiv > Amiga_CatchupTics()) {
+				break;
+			}
+#else
 			if ((!netgame || demoplayback) && maketic - gameticdiv > 2) {
 				break;
 			}
+#endif
 
 			// Never go more than ~200ms ahead
 			if (maketic - gameticdiv > 8) {

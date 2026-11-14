@@ -67,6 +67,9 @@
 #include "gl_draw.h"
 #include "deh_main.h"
 #include "net_client.h"
+#ifdef DOOM64_AMIGA
+#include "doom64_version.h"
+#endif
 
 //
 // D_DoomLoop()
@@ -933,6 +936,12 @@ void D_DoomMain(void) {
 	I_Printf("I_Init: Setting up machine state.\n");
 	I_Init();
 
+#ifdef DOOM64_AMIGA
+	/* the screen is open: a loading screen until the first picture
+	 * (loadscreen_amiga.c) */
+	Amiga_LoadBegin("for AmigaOS " DOOM64_AMIGA_VERSION " -- starting");
+	Amiga_LoadStep("Reading DOOM64.WAD");
+#endif
 	I_Printf("D_Init: Init DOOM parameters\n");
 	D_Init();
 
@@ -947,9 +956,15 @@ void D_DoomMain(void) {
 	//  3. PWAD dehacked patches in DEHACKED lumps.
 	DEH_ParseCommandLine();
 
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Setting up the renderer");
+#endif
 	I_Printf("R_Init: Init DOOM refresh daemon.\n");
 	R_Init();
 
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Reading the maps' list and texts");
+#endif
 	I_Printf("P_Init: Init Playloop state.\n");
 	P_Init();
 
@@ -959,6 +974,9 @@ void D_DoomMain(void) {
 	I_Printf("NET_Init: Init network subsystem.\n");
 	NET_Init();
 
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Setting up the sound");
+#endif
 	I_Printf("S_Init: Setting up sound.\n");
 	S_Init();
 
@@ -968,11 +986,17 @@ void D_DoomMain(void) {
 	I_Printf("ST_Init: Init status bar.\n");
 	ST_Init();
 
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Starting the renderer");
+#endif
 	I_Printf("GL_Init: Init OpenGL\n");
 	GL_Init();
 
 	// garbage collection
 	Z_FreeAlloca();
+#ifdef DOOM64_AMIGA
+	Amiga_LoadEnd();
+#endif
 
 	if (!D_CheckDemo()) {
 		if (!autostart) {

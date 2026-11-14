@@ -5,10 +5,7 @@ Type:         game/shoot
 Version:      @VERSION@
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
-Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
-              minigl.library 29.1: driver/video/RadeonGL 0.11+ for a
-              Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+;
-              the game's files from your own DOOM 64 (2020 remaster).
+Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
 Doom 64 for AmigaOS  --  @VERSION@  --  @DATE@
@@ -104,6 +101,12 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.5  GOGExtract: the Installer takes the game's files straight from GOG's
+     installer; a loading screen while the game starts and while a level
+     loads; the start faster (2.3 s -> 1.3 s on a PiStorm); big scenes
+     such as the intro faster (12.1 -> 14.7 frames a second on the
+     A4000D); below 30 frames a second the game keeps its speed instead
+     of slowing down
 0.4  restarting a level: on a PiStorm no pause before the melt (16.9 s
      at 1920 x 1080, now 0.4 s) and no memory lost; the level's textures
      are kept; the melt without the dark band at the top, smoother on

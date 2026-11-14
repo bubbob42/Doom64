@@ -51,6 +51,9 @@
 #include "m_random.h"
 #include "z_zone.h"
 #include "sc_main.h"
+#ifdef DOOM64_AMIGA
+#include "g_demo.h"     /* iwadDemo: the intro (the loading screen's title) */
+#endif
 
 #ifdef DOOM64_AMIGA
 #define D64TRACE(s) Amiga_Trace("[trace] %s\n", s)
@@ -959,6 +962,25 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 	int i;
 
 	CON_DPrintf("--------P_SetupLevel--------\n");
+#ifdef DOOM64_AMIGA
+	/* the loading screen (loadscreen_amiga.c; shown only if it takes long) */
+	{
+		char title[48];
+		mapdef_t* mi = P_GetMapInfo(map);
+
+		if (iwadDemo) {
+			snprintf(title, sizeof(title), "the intro");   /* G_RunTitleMap's map */
+		}
+		else if (mi != NULL && mi->mapname[0]) {
+			snprintf(title, sizeof(title), "Level %d: %s", map, mi->mapname);
+		}
+		else {
+			snprintf(title, sizeof(title), "Level %d", map);
+		}
+		Amiga_LoadBegin(title);
+		Amiga_LoadStep("Building the level");
+	}
+#endif
 
 	// [kex] 12/26/11 - don't reset total stats when loading a savegame
 	if (gameaction != ga_loadgame) {
@@ -1059,6 +1081,7 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 	// preload graphics
 	D64TRACE("R_PrecacheLevel");
 #ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Loading the level's textures");
 	{
 		unsigned long t0 = Amiga_Ticks();
 		/* Doom64Tune=T: the PC profile (Doom64Profile) covers this upload
@@ -1083,6 +1106,9 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 	Z_CheckHeap();
 
 	CON_DPrintf("Used memory: %d kb\n", Z_FreeMemory() >> 10);
+#ifdef DOOM64_AMIGA
+	Amiga_LoadEnd();
+#endif
 }
 
 //

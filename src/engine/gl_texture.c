@@ -158,17 +158,51 @@ static void InitWorldTextures(void) {
 		palettetranslation[i] = 0;
 
 		// read PNG and setup global width and heights
+#ifdef DOOM64_AMIGA
+		Amiga_LoadProgress(i, numtextures);
+#endif
+#ifdef DOOM64_AMIGA
+		Amiga_PNGInfo(t_start + i, false, &w, &h, NULL);
+#else
 		png = I_PNGReadData(t_start + i, true, true, false, &w, &h, NULL, 0);
+#endif
 
 		textureptr[i][0] = 0;
 		texturewidth[i] = w;
 		textureheight[i] = h;
 
+#ifndef DOOM64_AMIGA
 		Z_Free(png);
+#endif
 	}
 
 	CON_DPrintf("%i world textures initialized\n", numtextures);
 }
+
+#ifdef DOOM64_AMIGA
+/* Upstream sets a cached texture's wrap mode again on every bind: two
+ * library calls a bind, Core_TexParameteri 1.0% of MAP33's time on the
+ * A4000D (MEASURED 2026-11-14). A sprite keeps the GL_CLAMP it was made
+ * with (nothing else touches sprite textures), so its calls go. A world
+ * texture is GL_REPEAT, but a wall draw sets mirrored repeat on it where
+ * the wall says so (DL_ProcessDrawList), and walls and flats share the
+ * textures -- so its calls go only where the library refuses mirroring
+ * (RadeonGL: amiga_mirror_wrap is GL_REPEAT, a world texture is never
+ * anything else), and there the wall draw's own two calls go too
+ * (Amiga_WorldWrapFixed). Doom64Tune=w: upstream's calls everywhere. */
+int Amiga_RewrapOnBind(void) {
+	static int rewrap = -1;
+
+	if (rewrap < 0) {
+		rewrap = Amiga_Tune('w');
+	}
+	return rewrap;
+}
+
+int Amiga_WorldWrapFixed(void) {
+	return !Amiga_RewrapOnBind() && amiga_mirror_wrap == GL_REPEAT;
+}
+#endif
 
 //
 // GL_BindWorldTexture
@@ -202,8 +236,13 @@ void GL_BindWorldTexture(int texnum, int* width, int* height) {
 	// if texture is already in video ram
 	if (textureptr[texnum][palettetranslation[texnum]]) {
 		dglBindTexture(GL_TEXTURE_2D, textureptr[texnum][palettetranslation[texnum]]);
+#ifdef DOOM64_AMIGA
+		if (!Amiga_WorldWrapFixed())
+#endif
+		{
 		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+		}
 		if (devparm) {
 			glBindCalls++;
 		}
@@ -297,7 +336,14 @@ static void InitGfxTextures(void) {
 		int w;
 		int h;
 
+#ifdef DOOM64_AMIGA
+		Amiga_LoadProgress(i, numgfx);
+#endif
+#ifdef DOOM64_AMIGA
+		Amiga_PNGInfo(g_start + i, false, &w, &h, NULL);
+#else
 		png = I_PNGReadData(g_start + i, true, true, false, &w, &h, NULL, 0);
+#endif
 
 		gfxptr[i] = 0;
 		gfxwidth[i] = w;
@@ -305,7 +351,9 @@ static void InitGfxTextures(void) {
 		gfxorigheight[i] = h;
 		gfxheight[i] = h;
 
+#ifndef DOOM64_AMIGA
 		Z_Free(png);
+#endif
 	}
 
 	CON_DPrintf("%i generic textures initialized\n", numgfx);
@@ -387,6 +435,9 @@ static void InitSpriteTextures(void) {
 
 	// gather # of sprites per texture pointer
 	for (i = 0; i < numsprtex; i++) {
+#ifdef DOOM64_AMIGA
+		Amiga_LoadProgress(i, numsprtex);
+#endif
 		spritecount[i]++;
 
 		for (j = 0; j < NUMSPRITES; j++) {
@@ -428,16 +479,27 @@ static void InitSpriteTextures(void) {
 		}
 
 		// read data and setup globals
+#ifdef DOOM64_AMIGA
+		Amiga_LoadProgress(i, numsprtex);
+		Amiga_PNGInfo(s_start + i, false, &w, &h, offset);
+#else
 		png = I_PNGReadData(s_start + i, true, true, false, &w, &h, offset, 0);
+#endif
 
 		spritewidth[i] = w;
 		spriteheight[i] = h;
 		spriteoffset[i] = (float)offset[0];
 		spritetopoffset[i] = (float)offset[1];
 
+#ifndef DOOM64_AMIGA
 		Z_Free(png);
+#endif
 	}
 }
+
+#ifdef DOOM64_AMIGA
+int amiga_sprite_log;   /* 1: log sprite decodes (set after a level's precache) */
+#endif
 
 //
 // GL_BindSpriteTexture
@@ -467,15 +529,34 @@ void GL_BindSpriteTexture(int spritenum, int pal) {
 	// if texture is already in video ram
 	if (spriteptr[spritenum][pal]) {
 		dglBindTexture(GL_TEXTURE_2D, spriteptr[spritenum][pal]);
+#ifdef DOOM64_AMIGA
+		if (Amiga_RewrapOnBind())
+#endif
+		{
 		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, DGL_CLAMP);
 		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, DGL_CLAMP);
+		}
 		if (devparm) {
 			glBindCalls++;
 		}
 		return;
 	}
 
+#ifdef DOOM64_AMIGA
+	{
+		unsigned long t0 = Amiga_Ticks();
+
+		png = I_PNGReadData(s_start + spritenum, false, true, true, &w, &h, NULL, pal);
+		/* Doom64SpriteLog=1: the sprites decoded in play (after the
+		 * level's precache), a test aid */
+		if (amiga_sprite_log > 0) {
+			I_Printf("[sprite] %.8s palette %d decoded in play: %lu ms\n",
+				lumpinfo[s_start + spritenum].name, pal, Amiga_Ticks() - t0);
+		}
+	}
+#else
 	png = I_PNGReadData(s_start + spritenum, false, true, true, &w, &h, NULL, pal);
+#endif
 
 	dglGenTextures(1, &spriteptr[spritenum][pal]);
 	dglBindTexture(GL_TEXTURE_2D, spriteptr[spritenum][pal]);
@@ -1173,9 +1254,18 @@ void GL_SetCombineOperandAlpha(int operand, int target) {
 void GL_InitTextures(void) {
 	CON_DPrintf("--------Initializing textures--------\n");
 
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Measuring the textures");
+	InitWorldTextures();
+	Amiga_LoadStep("Measuring the pictures");
+	InitGfxTextures();
+	Amiga_LoadStep("Counting the sprites");
+	InitSpriteTextures();
+#else
 	InitWorldTextures();
 	InitGfxTextures();
 	InitSpriteTextures();
+#endif
 
 	G_AddCommand("dumptextures", CMD_DumpTextures, 0);
 	G_AddCommand("resettextures", CMD_ResetTextures, 0);

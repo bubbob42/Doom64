@@ -1,0 +1,24 @@
+; LoadScreen -- the loading screen (amiga/loadscreen_amiga.c): Doom64 starts
+; MAP01 and quits after 120 tics; frame $dump (default 10: the start's
+; loading screen) is dumped for r200view. DEV:Test/load-dump, if present,
+; names another frame (a level's loading screen: the log's "[load]" lines
+; say how many frames each load showed). The log has the steps' times.
+; RadeonGL 0.11 null card. Needs: gmake, gmake gog-data.
+; LIMIT 600
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-ls#? DEV:Test/heartbeat.log
+Set dump 10
+If EXISTS DEV:Test/load-dump
+  Set dump `Type DEV:Test/load-dump`
+EndIf
+Echo "=== MAP01, 120 tics, frame $dump dumped ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunLevel ls 1 120 $dump -nosound
+Execute DEV:Test/WaitDone DEV:Test/lvl-ls.done
+Search DEV:Test/lvl-ls.log "[load]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-ls-lib.log "dumped" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lvl-ls-lib.log "checker errors" NONUM >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

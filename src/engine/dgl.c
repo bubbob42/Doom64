@@ -186,6 +186,12 @@ void Amiga_DglNewContext(void)
 }
 #endif
 
+#ifdef DOOM64_AMIGA
+extern unsigned long amiga_stat_draws, amiga_stat_indices;
+static int amiga_imm_max;      /* draws of up to this many indices: glBegin */
+static int amiga_imm_strips;   /* a quad's six indices as a strip or fan of four */
+#endif
+
 void dglDrawGeometry(int count, vtx_t* vtx) {
 #ifdef LOG_GLFUNC_CALLS
 	I_Printf("dglDrawGeometry(count=0x%x, vtx=0x%p)\n", count, vtx);
@@ -215,6 +221,8 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 					tune &= ~2;
 			}
 			amiga_dgl_tune = tune;
+			amiga_imm_max = Amiga_Tune('i') ? 0 : 6;
+			amiga_imm_strips = !Amiga_Tune('t');
 		}
 		if (tune & 1) {
 			dglTexCoordPointer(2, GL_FLOAT, sizeof(vtx_t), &vtx->tu);
@@ -242,6 +250,55 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 			dglColorPointer(4, GL_FLOAT, 0, amiga_fcolor);
 			dglDrawElements(GL_TRIANGLES, indicecnt, GL_UNSIGNED_SHORT, drawIndices);
 			dglColorPointer(4, GL_UNSIGNED_BYTE, sizeof(vtx_t), &dgl_prevptr->r);
+		} else if (amiga_imm_max > 0 && indicecnt <= amiga_imm_max) {
+			/* A quad or less (a sprite: 76 of MAP33's 103 draws a frame)
+			 * through glBegin/glEnd: RadeonGL's array draw costs some 120
+			 * us a draw on the A4000D whatever its size (the lock, the
+			 * upload cache, the validation; MEASURED 2026-11-14). The
+			 * same vertices, colours and texture coordinates.
+			 * Doom64Tune=i: arrays for every draw. */
+			const vtx_t* v;
+			const word* d = drawIndices;
+			int quad[4];
+			int mode = GL_TRIANGLES;
+
+			/* Two triangles sharing an edge as a strip or a fan of four
+			 * vertices: the same two triangles, their vertices in the same
+			 * order -- a sprite's (0,1,2)(3,2,1) is the strip 0,1,2,3, whose
+			 * second triangle GL forms as (2,1,3); (a,b,c)(a,c,d) is the
+			 * fan a,b,c,d. Doom64Tune=t: six vertices as triangles. */
+			if (indicecnt == 6 && amiga_imm_strips) {
+				if (d[3] == d[2] && d[4] == d[1]) {
+					mode = GL_TRIANGLE_STRIP;
+				}
+				else if (d[3] == d[0] && d[4] == d[2]) {
+					mode = GL_TRIANGLE_FAN;
+				}
+			}
+			if (mode != GL_TRIANGLES) {
+				quad[0] = d[0];
+				quad[1] = d[1];
+				quad[2] = d[2];
+				quad[3] = d[5];
+				dglBegin(mode);
+				for (i = 0; i < 4; i++) {
+					v = &vtx[quad[i]];
+					dglTexCoord2f(v->tu, v->tv);
+					dglColor4ub(v->r, v->g, v->b, v->a);
+					dglVertex3f(v->x, v->y, v->z);
+				}
+				dglEnd();
+			}
+			else {
+				dglBegin(GL_TRIANGLES);
+				for (i = 0; i < indicecnt; i++) {
+					v = &vtx[drawIndices[i]];
+					dglTexCoord2f(v->tu, v->tv);
+					dglColor4ub(v->r, v->g, v->b, v->a);
+					dglVertex3f(v->x, v->y, v->z);
+				}
+				dglEnd();
+			}
 		} else if (tune & 8) {
 			n = 0;
 			for (i = 0; i < indicecnt; i++)
@@ -261,9 +318,32 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 	if (devparm) {
 		statindice += indicecnt;
 	}
+#ifdef DOOM64_AMIGA
+	amiga_stat_draws++;
+	amiga_stat_indices += indicecnt;
+#endif
 
 	indicecnt = 0;
 }
+
+#ifdef DOOM64_AMIGA
+/* draws and indices over a run, printed at -quitafter (Amiga_DglReport) */
+unsigned long amiga_stat_draws, amiga_stat_indices;
+
+void Amiga_DglReport(unsigned long frames) {
+	if (frames > 0) {
+		extern unsigned long amiga_stat_tagdraws[4];
+
+		I_Printf("[amiga] draws: %lu a frame, %lu indices a frame (%lu a draw); "
+			"lists 0-3: %lu %lu %lu %lu a frame\n",
+			amiga_stat_draws / frames, amiga_stat_indices / frames,
+			amiga_stat_draws ? amiga_stat_indices / amiga_stat_draws : 0,
+			amiga_stat_tagdraws[0] / frames, amiga_stat_tagdraws[1] / frames,
+			amiga_stat_tagdraws[2] / frames, amiga_stat_tagdraws[3] / frames);
+
+	}
+}
+#endif
 
 //
 // dglViewFrustum

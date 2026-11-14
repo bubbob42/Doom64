@@ -1,0 +1,36 @@
+; LevelTitleK -- MAP33, the intro (see LevelTitle), with Doom64Tune=K: the
+; exact speed-ups run beside upstream's code and count differences (sight
+; checks, floor/ceiling tests, PNG decoding, light colours), printed at
+; -quitafter; all must be 0. Profiled as LevelTitle.
+; RadeonGL 0.14 null card (DEV:Libs/RadeonGL014). 640 x 480, no sound.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-title#? DEV:Test/heartbeat.log
+Echo "=== MAP33, 300 tics, profiled ===" >>DEV:Test/auto.log
+SetEnv Doom64Profile DEV:Test/lvl-title.prof
+SetEnv Doom64SpriteLog 1
+SetEnv Doom64Tune K
+SetEnv RadeonGLLog DEV:Test/lvl-title-lib.log
+SetEnv RadeonGLDump 200
+SetEnv RadeonGLDumpFile DEV:Test/lvl-title-f200.r2d
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Version LIBS:minigl.library FULL >>DEV:Test/auto.log
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 33 -skill 2 -quitafter 300 -nosound >DEV:Test/lvl-title.log
+Echo "Doom64 rc=$RC" >>DEV:Test/lvl-title.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+UnSetEnv Doom64Profile
+UnSetEnv Doom64SpriteLog
+UnSetEnv Doom64Tune
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+Type DEV:Test/lvl-title.log >>DEV:Test/auto.log
+Type DEV:Test/lvl-title-lib.log >>DEV:Test/auto.log
+List DEV:Test/lvl-title.prof >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

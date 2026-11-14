@@ -655,11 +655,100 @@ static void PixelsRef(byte *out, const byte *img, size_t stride, size_t rowsize,
 	}
 }
 
+/* A picture's size and offsets without decoding it, for GL_InitTextures,
+ * which wants only those of every texture, picture and sprite at the start
+ * and throws the decoded picture away: the width and height are IHDR's,
+ * the offsets grAb's, as I_PNGReadData returns them. The lump is read and
+ * kept cached as there (PngLumpDone), and the same checks stop on a bad
+ * header; only damaged pixel data is no longer found here (it is when the
+ * picture is drawn). MEASURED on the PiStorm, 2026-11-14 (the loading
+ * screen's steps): decoding all of them took 2.1 of the start's 2.3 s --
+ * textures 714 ms, sprites some 1.3 s. Doom64Tune=d: the full decode;
+ * Doom64Tune=K: both, differences counted (Amiga_PNGReport). */
+static unsigned long info_checked, info_bad;
+
+void Amiga_PNGInfo(int lump, int alpha, int *w, int *h, int *offset)
+{
+	static int decode = -1;
+	byte *png, *p, *end;
+	unsigned long width = 0, height = 0;
+	int ctype = -1, interlace = 0, ntrns = 0;
+	int off0 = 0, off1 = 0;
+
+	if (png_check < 0) {
+		png_check = Amiga_Tune('K');
+		png_old = Amiga_Tune('O');
+	}
+	if (decode < 0)
+		decode = Amiga_Tune('d');
+	if (decode) {
+		Z_Free(I_PNGReadData(lump, true, true, alpha, w, h, offset, 0));
+		return;
+	}
+
+	png = W_CacheLumpNum(lump, PU_STATIC);
+	p = png;
+	end = png + W_LumpLength(lump);
+	if (end - p < 8 || memcmp(p, "\x89PNG\r\n\x1a\n", 8) != 0)
+		I_Error("I_PNGReadData: %s is no PNG", lumpinfo[lump].name);
+	p += 8;
+	while (end - p >= 12) {
+		unsigned long len = BE32(p);
+		const byte *type = p + 4, *data = p + 8;
+
+		if (len > (unsigned long) (end - p - 12))
+			break;
+		if (!memcmp(type, "IHDR", 4) && len >= 13) {
+			width = BE32(data);
+			height = BE32(data + 4);
+			ctype = data[9];
+			interlace = data[12];
+		} else if (!memcmp(type, "tRNS", 4)) {
+			ntrns = (ctype == 3) ? (int) (len > 256 ? 256 : len) : 1;
+		} else if (!memcmp(type, "grAb", 4) && len >= 8) {
+			off0 = (int) BE32(data);
+			off1 = (int) BE32(data + 4);
+		} else if (!memcmp(type, "IEND", 4)) {
+			break;
+		}
+		p += 12 + len;
+	}
+	if (ctype < 0 || width == 0 || height == 0 || width > 8192 || height > 8192)
+		I_Error("I_PNGReadData: %s has no usable IHDR", lumpinfo[lump].name);
+	if (interlace)
+		I_Error("I_PNGReadData: %s is interlaced", lumpinfo[lump].name);
+	if (usingGL && !alpha && ntrns)
+		I_Error("I_PNGReadData: RGB8 PNG image (%s) has transparency", lumpinfo[lump].name);
+	if (ctype != 0 && ctype != 2 && ctype != 3 && ctype != 4 && ctype != 6)
+		I_Error("I_PNGReadData: %s has colour type %d", lumpinfo[lump].name, ctype);
+	if (w)
+		*w = (int) width;
+	if (h)
+		*h = (int) height;
+	if (offset) {
+		offset[0] = off0;
+		offset[1] = off1;
+	}
+	PngLumpDone(png, !png_old);
+
+	if (png_check) {
+		int w2, h2, o2[2];
+
+		Z_Free(I_PNGReadData(lump, true, true, alpha, &w2, &h2, o2, 0));
+		info_checked++;
+		if (w2 != (int) width || h2 != (int) height || (offset && (o2[0] != off0 || o2[1] != off1)))
+			info_bad++;
+	}
+}
+
 void Amiga_PNGReport(void)
 {
 	if (png_checked)
 		I_Printf("[png] Doom64Tune=K: %lu pictures against upstream's decode, %lu different\n",
 			 png_checked, png_bad);
+	if (info_checked)
+		I_Printf("[png] Doom64Tune=K: %lu sizes from the header against the decode, %lu different\n",
+			 info_checked, info_bad);
 }
 
 /* ------------------------------------------------------------------ */

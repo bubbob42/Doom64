@@ -508,7 +508,26 @@ int (Z_CheckTag)(void* ptr, const char* file, int line) {
 
 	block = (memblock_t*)((byte*)ptr - sizeof(memblock_t));
 
+#ifdef DOOM64_AMIGA
+	/* Upstream walks every block of the zone here (Z_CheckHeap), and
+	 * W_CacheLumpNum calls this for each lump it finds cached -- sprites in
+	 * play: 3.8% of MAP33's time on the A4000D (MEASURED 2026-11-14, the
+	 * intro the user found "very slow"). The walk only stops the program on
+	 * a corrupt zone; this block's own id is still checked below.
+	 * Doom64Tune=J: upstream's walk. */
+	{
+		static int walk = -1;
+
+		if (walk < 0) {
+			walk = Amiga_Tune('J');
+		}
+		if (walk) {
+			(Z_CheckHeap)(file, line);
+		}
+	}
+#else
 	(Z_CheckHeap)(file, line);
+#endif
 
 	if (block->id != ZONEID) {
 		I_Error("Z_CheckTag: block doesn't have ZONEID (%s:%d)", file, line);

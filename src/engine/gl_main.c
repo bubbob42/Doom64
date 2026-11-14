@@ -463,6 +463,13 @@ void GL_SetupAndDraw2DQuad(float x, float y, int width, int height,
 //
 
 static int glstate_flag = 0;
+#ifdef DOOM64_AMIGA
+int amiga_gl_ready;     /* GL_Init has run for this context (loadscreen_amiga.c) */
+
+int Amiga_GLStateBits(void) {
+    return glstate_flag;
+}
+#endif
 
 void GL_SetState(int bit, boolean enable) {
 #define TOGGLEGLBIT(flag, bit)                          \
@@ -685,6 +692,7 @@ void GL_Init(void) {
     usingGL = true;
 
 #ifdef DOOM64_AMIGA
+    amiga_gl_ready = 1;     /* loadscreen_amiga.c: the engine's state caches hold */
     if(amiga_gl_inits++ > 0) {
         return;     /* the command once */
     }

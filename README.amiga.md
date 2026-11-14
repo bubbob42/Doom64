@@ -158,6 +158,15 @@ pan waits by spinning the CPU, and now and then it misses a blank: that
 frame shows twice. `test/amiga/vblank.c`, `flipprobe.c` and `panprobe.c`
 measure what a machine offers (WaitTOF, ChangeScreenBuffer, ScrollVPort).
 
+Loading screen (`amiga/loadscreen_amiga.c`): from the moment the screen
+opens until the first picture, and for every level load longer than 0.3 s,
+the step being done, a bar (the share done where it is known) and the time,
+drawn with GL and the ROM's topaz 8; the steps' times go to the log as
+`[load]` lines. `Doom64Tune=o` turns it off. At the start the sizes of all
+textures, pictures and sprites come from their PNG headers instead of
+decoding every picture (`Doom64Tune=d` decodes, as upstream): the start on
+the PiStorm 2.3 s -> 1.3 s.
+
 Test aids: `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
 `Doom64Shot=N[,M...]` writes those frames as PPM files (read back by the
@@ -241,6 +250,10 @@ with `DPROF=1` does all of it on a real Amiga.
     gmake autotest T=WipeDump    FS-UAE: Restart Level, a frame of the melt
                                  dumped (two passes: the first finds it)
     gmake autotest T=RestartMenu FS-UAE: Restart Level, then the menu
+    gmake autotest T=LoadScreen  FS-UAE: the loading screen, a frame dumped
+    gmake autotest T=LevelTitle  FS-UAE: MAP33 (the intro), profiled
+    gmake autotest T=LevelTitleK FS-UAE: MAP33 with every exact speed-up
+                                 compared with upstream's code (all 0)
     gmake autotest T=InstallRun  FS-UAE: the Installer at NOVICE and AVERAGE,
                                  then the installed game and its guide
     gmake autotest T=GOGExtractRun  FS-UAE: GOGExtract on GOG's installer

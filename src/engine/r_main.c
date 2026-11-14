@@ -260,10 +260,18 @@ void R_Init(void) {
 	//
 	// [d64] build finesine table
 	//
+#ifdef DOOM64_AMIGA
+	Amiga_LoadStep("Building the sine table");
+#endif
 	for (i = 0; i < (5 * FINEANGLES / 4); i++) {
 		an = a * M_PI / (double)FINEANGLES;
 		finesine[i] = (fixed_t)(sin(an) * (double)FRACUNIT);
 		a += 2;
+#ifdef DOOM64_AMIGA
+		if ((i & 255) == 0) {
+			Amiga_LoadProgress(i, 5 * FINEANGLES / 4);
+		}
+#endif
 	}
 
 	GL_InitTextures();
@@ -323,6 +331,37 @@ void R_SetupLevel(void) {
 
 	bRenderSky = true;
 }
+
+#ifdef DOOM64_AMIGA
+static int amiga_pc_total, amiga_pc_done;   /* R_PrecacheLevel's loading screen count */
+
+/* R_PrecacheLevel: palettes 1-7 a sprite needs besides 0 (bit p) */
+static byte amiga_sprite_pals[NUMSPRITES];
+
+/* the sprites of a state chain (a projectile's flight, its explosion) */
+static void Amiga_MarkStates(int st, char* present) {
+	int n;
+
+	for (n = 0; st != S_NULL && n < 64; n++) {
+		present[states[st].sprite] = 1;
+		st = states[st].nextstate;
+	}
+}
+
+/* a sprite lump in the palettes of `pals' (bits 1-7); returns how many */
+static int Amiga_BindSpritePals(int lump, int pals) {
+	int p;
+	int n = 0;
+
+	for (p = 1; p < 8; p++) {
+		if (pals & (1 << p)) {
+			GL_BindSpriteTexture(lump, p);
+			n++;
+		}
+	}
+	return n;
+}
+#endif
 
 //
 // R_PrecacheLevel
@@ -385,9 +424,27 @@ void R_PrecacheLevel(void) {
 	}
 
 	num = 0;
+#ifdef DOOM64_AMIGA
+	/* the loading screen's "N of M": the textures and sprites to bind */
+	{
+		int k;
+
+		amiga_pc_total = 0;
+		amiga_pc_done = 0;
+		for (k = 0; k < numtextures; k++) {
+			amiga_pc_total += texturepresent[k] ? 1 : 0;
+		}
+		for (k = 0; k < NUMSPRITES; k++) {
+			amiga_pc_total += spritepresent[k] ? 1 : 0;
+		}
+	}
+#endif
 
 	for (i = 0; i < numtextures; i++) {
 		if (texturepresent[i]) {
+#ifdef DOOM64_AMIGA
+			Amiga_LoadProgress(++amiga_pc_done, amiga_pc_total);
+#endif
 			GL_BindWorldTexture(i, 0, 0);
 			num++;
 
@@ -417,6 +474,41 @@ void R_PrecacheLevel(void) {
 		spritepresent[mo->sprite] = 1;
 	}
 
+#ifdef DOOM64_AMIGA
+	/* More of what play draws, decoded here instead of in the middle of it
+	 * (MEASURED 2026-11-14, MAP33 -- the intro the user found "very slow"
+	 * on the A4000D -- first 300 tics: 112 sprite textures decoded in play,
+	 * about a second on the A4000D): the palettes of the things present
+	 * (upstream's TODO below; the intro's marines are palettes 1 and 2),
+	 * every projectile with its explosion (they exist only once fired),
+	 * puffs and blood. The same textures, only sooner. Doom64Tune=p: only
+	 * upstream's (palette 0 of the things present). */
+	{
+		static int upstream = -1;
+
+		if (upstream < 0) {
+			upstream = Amiga_Tune('p');
+		}
+		dmemset(amiga_sprite_pals, 0, sizeof(amiga_sprite_pals));
+		if (!upstream) {
+			for (mo = mobjhead.next; mo != &mobjhead; mo = mo->next) {
+				if (mo->info->palette > 0 && mo->info->palette < 8) {
+					amiga_sprite_pals[mo->sprite] |= (byte)(1 << mo->info->palette);
+				}
+			}
+			for (i = 0; i < NUMMOBJTYPES; i++) {
+				if (mobjinfo[i].flags & MF_MISSILE) {
+					Amiga_MarkStates(mobjinfo[i].spawnstate, spritepresent);
+					Amiga_MarkStates(mobjinfo[i].deathstate, spritepresent);
+				}
+			}
+			spritepresent[SPR_PUFF] = 1;
+			spritepresent[SPR_PUF2] = 1;
+			spritepresent[SPR_BLUD] = 1;
+		}
+	}
+#endif
+
 	num = 0;
 
 	//
@@ -426,6 +518,10 @@ void R_PrecacheLevel(void) {
 		if (spritepresent[i]) {
 			spritedef_t* sprdef;
 			int k;
+
+#ifdef DOOM64_AMIGA
+			Amiga_LoadProgress(++amiga_pc_done, amiga_pc_total);
+#endif
 
 			sprdef = &spriteinfo[i];
 
@@ -438,17 +534,34 @@ void R_PrecacheLevel(void) {
 					for (p = 0; p < 8; p++) {
 						GL_BindSpriteTexture(sprframe->lump[p], 0);
 						num++;
+#ifdef DOOM64_AMIGA
+						num += Amiga_BindSpritePals(sprframe->lump[p], amiga_sprite_pals[i]);
+#endif
 					}
 				}
 				else {
 					GL_BindSpriteTexture(sprframe->lump[0], 0);
 					num++;
+#ifdef DOOM64_AMIGA
+					num += Amiga_BindSpritePals(sprframe->lump[0], amiga_sprite_pals[i]);
+#endif
 				}
 			}
 		}
 	}
 
 	CON_DPrintf("%i sprites cached\n", num);
+#ifdef DOOM64_AMIGA
+	{
+		extern int amiga_sprite_log;
+		static int want = -1;
+
+		if (want < 0) {
+			want = Amiga_EnvInt("Doom64SpriteLog", 0);
+		}
+		amiga_sprite_log = want;
+	}
+#endif
 
 	if (has_GL_ARB_multitexture) {
 		GL_SetTextureUnit(1, true);

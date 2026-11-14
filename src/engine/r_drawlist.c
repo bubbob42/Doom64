@@ -199,6 +199,10 @@ static boolean Amiga_SortDrawList(drawlist_t* dl) {
 // DL_ProcessDrawList
 //
 
+#ifdef DOOM64_AMIGA
+unsigned long amiga_stat_tagdraws[4];   /* draws by list, Amiga_DglReport */
+#endif
+
 void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
 	drawlist_t* dl;
 	int i;
@@ -290,7 +294,13 @@ void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
 			}
 
 			// non sprite textures must repeat or mirrored-repeat
+#ifdef DOOM64_AMIGA
+			/* without mirroring in the library a world texture is always
+			 * GL_REPEAT already (Amiga_WorldWrapFixed, gl_texture.c) */
+			if (tag == DLT_WALL && !Amiga_WorldWrapFixed()) {
+#else
 			if (tag == DLT_WALL) {
+#endif
 #ifdef DOOM64_AMIGA
 				/* GL_REPEAT where the library refuses mirroring (RadeonGL 0.11) */
 				dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
@@ -318,6 +328,11 @@ void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
             }
 
             dglDrawGeometry(drawcount, drawVertex);
+#ifdef DOOM64_AMIGA
+			if (tag >= 0 && tag < 4) {
+				amiga_stat_tagdraws[tag]++;
+			}
+#endif
 
 			// count vertex size
 			if (devparm) {

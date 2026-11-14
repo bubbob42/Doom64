@@ -2,6 +2,6 @@
  * hand, as GLTron's). */
 #ifndef DOOM64_VERSION_H
 #define DOOM64_VERSION_H
-#define DOOM64_AMIGA_VERSION "0.4"
+#define DOOM64_AMIGA_VERSION "0.5"
 #define DOOM64_AMIGA_DATE    "14.11.2026"
 #endif
