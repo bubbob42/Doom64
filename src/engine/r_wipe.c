@@ -201,11 +201,16 @@ static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
 	 * keeps the blend an average: w_i / (w_0 + ... + w_i) */
 	bin = 0;
 	wsum = dsum = 0.0f;
+	/* the last bin gathers the whole tail into its one copy: with the
+	 * total already at 1.0 the test below held for every half pixel of
+	 * the long tail, and a frame drew some 640 full-screen quads (9
+	 * million pixels; RadeonGL's frame dump, 2026-11-14) -- the 95 ms
+	 * frames of the A4000D */
 	for (d = 0; d <= maxd; d++) {
 		w = amiga_melt_p[d];
 		wsum += w;
 		dsum += w * (float)d;
-		if ((total + wsum >= cut[bin] - 1e-6f && wsum > 0.0f) || d == maxd) {
+		if ((bin < AMIGA_MELT_BINS - 1 && total + wsum >= cut[bin] - 1e-6f && wsum > 0.0f) || d == maxd) {
 			float shift;
 			float alpha;
 
@@ -262,6 +267,7 @@ static void Amiga_MeltScreen(void) {
 	allowmenu = false;
 
 	tc = Amiga_Ticks();
+	I_Printf("[wipe] starts at frame %lu\n", Amiga_VideoFrames());
 	wipeMeltTexture = GL_ScreenToTexture();
 
 	padw = GL_PadTextureDims(video_width);

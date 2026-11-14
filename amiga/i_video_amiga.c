@@ -165,6 +165,13 @@ int Amiga_VideoOpen(void)
 	return ctx_open;
 }
 
+/* frames presented since the start (mglSwitchDisplay calls: RadeonGL's
+ * frame count for RadeonGLDump) */
+unsigned long Amiga_VideoFrames(void)
+{
+	return swaps;
+}
+
 struct Window *Amiga_VideoWindow(void)
 {
 	return ctx_open ? in_win : NULL;

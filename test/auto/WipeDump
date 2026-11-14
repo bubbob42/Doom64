@@ -1,0 +1,52 @@
+; WipeDump -- one frame of the level-restart wipe dumped for MiniGL's
+; decoder (RadeonGL's null card, RadeonGL 0.14 from DEV:Libs/RadeonGL014):
+; MAP01, then Esc, Down, Down, Return, Up, Return (Restart Level, Yes). The
+; trace file (Doom64Trace=DEV:Test/wd.trace: a Run redirection loses the
+; output) says "[wipe] starts at frame N"; DEV:Test/wipe-dump holds the frame
+; to dump (a first pass with 999999 finds N; then N + 15).
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014 (0.14),
+; DEV:Test/InputPoke.
+; LIMIT 300
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/wd#? DEV:Test/heartbeat.log
+Set dump 999999
+If EXISTS DEV:Test/wipe-dump
+  Set dump `Type DEV:Test/wipe-dump`
+EndIf
+Echo "dump frame $dump" >>DEV:Test/auto.log
+SetEnv RadeonGLLog DEV:Test/wd-lib.log
+SetEnv RadeonGLDump $dump
+SetEnv RadeonGLDumpFile DEV:Test/wd-frame.r2d
+SetEnv Doom64Trace DEV:Test/wd.trace
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Version LIBS:minigl.library FULL >>DEV:Test/auto.log
+CD DEV:Doom64
+Run >NIL: DEV:Doom64/Doom64 -warp 1 -skill 3 -nosound -quitafter 2400
+Wait 45
+DEV:Test/InputPoke KEY=69
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 2
+DEV:Test/InputPoke KEY=76
+Wait 2
+DEV:Test/InputPoke KEY=68
+Echo "keys: Restart Level, Yes" >>DEV:Test/auto.log
+Wait 70
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+UnSetEnv Doom64Trace
+Search DEV:Test/wd.trace "[wipe]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/wd.trace "quitting" NONUM >>DEV:Test/auto.log
+Search DEV:Test/wd-lib.log "dumped" NONUM >>DEV:Test/auto.log
+Search DEV:Test/wd-lib.log "checker errors" NONUM >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
