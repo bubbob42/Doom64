@@ -2,7 +2,7 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      0.2
+Version:      0.3
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
@@ -11,7 +11,7 @@ Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
               the game's files from your own DOOM 64 (2020 remaster).
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  0.2  --  13.11.2026
+Doom 64 for AmigaOS  --  0.3  --  14.11.2026
 
 
 WHAT IT IS
@@ -94,6 +94,10 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.3  Sound Output (Paula or AHI) switched in the game; Display Sync
+     ScrollVPort (the default, as fast as no sync with RadeonGL 0.14) and
+     ChangeScreenBuffer; on a PiStorm no mouse pointer and the large
+     screen modes; the restart's melt drawn with far less work
 0.2  restarting a level: the melt takes seconds, not minutes, and the
      menu after it is intact
 0.1  Doom 64 EX+ on minigl.library 29.1: the Installer, Mason's icons and
