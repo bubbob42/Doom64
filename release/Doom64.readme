@@ -2,13 +2,13 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      0.5
+Version:      0.6
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  0.5  --  14.11.2026
+Doom 64 for AmigaOS  --  0.6  --  14.11.2026
 
 
 WHAT IT IS
@@ -101,6 +101,8 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.6  the start much faster: the pictures read from DOOM64.WAD in a few
+     large reads (A4000D 12.8 s -> 4.7 s, PiStorm 1.0 s)
 0.5  GOGExtract: the Installer takes the game's files straight from GOG's
      installer; a loading screen while the game starts and while a level
      loads; the start faster (2.3 s -> 1.3 s on a PiStorm); big scenes
