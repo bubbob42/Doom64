@@ -71,8 +71,42 @@ DOOM 64 (GOG, Steam or Epic, on a PC or Mac):
     DOOMSND.DLS    the music's instruments (the music is not played yet)
     Doom64.kpf     the remaster's package (the menus' texts)
 
-Copy them to the Amiga, into the Doom64 drawer beside the program. The
-Installer can do it for you when you have copied them to the Amiga first.
+They go into the Doom64 drawer beside the program, in one of two ways.
+
+@{b}From GOG's offline installer@{ub}, without a PC. GOG offers DOOM 64
+in your library as an offline backup installer too: one file,
+setup_doom_64_....exe, about 196 MB. Copy it to the Amiga; the
+Installer's first choice for the game's files unpacks the three files
+from it with @{b}GOGExtract@{ub}, which is installed beside the game.
+GOGExtract reads the installer's own format, checks every file against
+the checksums the installer carries, and writes each under a temporary
+name first: a stop or a damaged download leaves nothing half done. It
+needs about 46 MB free in the Doom64 drawer and little memory. It reads
+40 MB of the installer and writes 46 MB: on a 68060 at 50 MHz that
+should take one to two minutes, on a 68040 at 25 MHz about four times as
+long (estimates; its window shows the time left as it goes).
+
+From a Shell (it has no icon):
+
+    GOGExtract                    its window: choose the installer and
+                                  the drawer, then Extract
+    GOGExtract SETUP "Work:setup_doom_64_20220523_(56385).exe" TO Work:Doom64
+                                  the window with both filled in
+    GOGExtract SETUP Work:Downloads TO Work:Doom64 GO
+                                  a drawer: the setup_doom_64_*.exe in
+                                  it; GO starts at once and closes the
+                                  window after a success
+    GOGExtract ... QUIET          no window: the progress in the Shell
+
+The window needs ReAction (AmigaOS 3.5 or later); on AmigaOS 3.1 it
+shows its progress in a console window instead (SETUP and TO needed).
+It returns 0 when the files are there, 5 when stopped, 10 when the file
+is no usable installer, 20 on a failure (memory, disk).
+
+@{b}From a drawer@{ub}: copy the three files from the remaster's
+installation (GOG, Steam or Epic, on a PC or Mac) to the Amiga. The
+Installer's second choice copies them into the Doom64 drawer from a
+drawer you choose.
 
 Doom 64 looks for them in its own drawer first, then in the drawer the
 variable @{b}Doom64Data@{ub} names (SetEnv SAVE Doom64Data Work:Games/D64,
@@ -90,10 +124,13 @@ Double-click @{b}Install@{ub} in the Doom64 drawer of the archive. The
 Installer asks where Doom 64 should go (Work: if there is one) and makes a
 drawer named Doom64 there, unless one is there already (an older
 installation: its settings and the game's files are kept). It copies the
-program and this guide into it and gives the drawer its icon when it has
-none of its own. It checks the processor, offers to copy the game's files
-from a drawer you choose, and tells you at the end whether a
-minigl.library is installed and what is still missing.
+program, GOGExtract and this guide into it and gives the drawer its icon
+when it has none of its own. It checks the processor and asks where the
+game's files come from: unpacked from GOG's offline installer (choose
+setup_doom_64_....exe, or the drawer that holds it; see
+@{"The game's files" link GameData}), copied from a drawer you choose, or
+not now. At the end it tells you whether a minigl.library is installed
+and what is still missing.
 
 To install by hand, copy the contents of the @{b}Files@{ub} drawer, the
 guide and its icon into a drawer of your choice, and the game's files
@@ -277,10 +314,15 @@ icon pack, by his permission.
 
 @{b}Sean Barrett@{ub}: stb_image, used for inflate.
 
+@{b}Igor Pavlov@{ub}: the LZMA SDK's decoder (public domain), which
+GOGExtract uses for the installer's headers. GOGExtract reads the Inno
+Setup format as Daniel Scharrer's innoextract describes it.
+
 Doom 64 EX+ and this port are under the @{b}GNU General Public License@{ub},
 version 2 or later (COPYING); the complete source is in the archive's
-Source drawer. stb_image is public domain or MIT. The game's data is not
-part of this package and not covered by its licence.
+Source drawer. stb_image is public domain or MIT, the LZMA SDK public
+domain. The game's data is not part of this package and not covered by
+its licence.
 
 @{b}Made with AI@{ub}: this port was made with the help of AI. Claude, an
 AI model by Anthropic, wrote the Amiga layer, the changes, the tests and

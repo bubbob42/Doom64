@@ -26,7 +26,9 @@ once.
 
 THE GAME IS NOT IN THIS ARCHIVE. Doom 64 plays the files of your own copy
 of the 2020 remaster of DOOM 64 (GOG, Steam or Epic): DOOM64.WAD,
-DOOMSND.DLS and Doom64.kpf from its installation drawer.
+DOOMSND.DLS and Doom64.kpf from its installation drawer -- or, without a
+PC, straight from GOG's offline installer (setup_doom_64_*.exe): the
+included GOGExtract unpacks the three files from it on the Amiga.
 
 
 REQUIREMENTS
@@ -37,17 +39,22 @@ REQUIREMENTS
   (driver/video/RadeonGL) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
   PiStorm3D 30.0 on a PiStorm
 - about 30 MB of fast memory (a PiStorm uses about 56 MB)
-- the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf
+- the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf, or GOG's
+  offline installer of it (GOGExtract's window needs ReAction, AmigaOS
+  3.5+; on 3.1 it works from the Shell; about 46 MB free on the disk)
 - sound: Paula (the default) or AHI
 
 
 INSTALLATION
 
-Copy the remaster's three files to the Amiga, then double-click Install in
-the Doom64 drawer. The Installer asks where Doom 64 goes (a drawer of its
-own), copies the program and the manual, offers to copy the game's files
-from a drawer you choose, and says at the end whether a minigl.library is
-installed and what is still missing. Doom64.guide is the manual.
+Copy the remaster's three files -- or GOG's offline installer,
+setup_doom_64_*.exe -- to the Amiga, then double-click Install in the
+Doom64 drawer. The Installer asks where Doom 64 goes (a drawer of its
+own), copies the program and the manual, offers to unpack the game's
+files from GOG's installer (GOGExtract, checked against the installer's
+checksums) or to copy them from a drawer you choose, and says at the end
+whether a minigl.library is installed and what is still missing.
+Doom64.guide is the manual.
 
 
 SPEED
@@ -76,14 +83,17 @@ Amiga port of Quake (its interrupt with changes by Matt Hey). Martin
 "Mason" Merz: the Doom 64 program and drawer icons, drawn for this port.
 The Install and AmigaGuide icons are AmigaOS 3.2's own (his artwork too),
 the text icon's GlowIcon from his AmigaOS 3.2 icon pack, by his
-permission. Sean Barrett: stb_image (inflate).
+permission. Sean Barrett: stb_image (inflate). Igor Pavlov: the LZMA
+SDK's decoder (public domain) in GOGExtract, which reads the Inno Setup
+format as Daniel Scharrer's innoextract describes it.
 
 
 LICENCE
 
 GNU General Public License version 2 or later, as Doom 64 EX+ (COPYING);
-the complete source is in the archive's Source drawer. The game's data is
-not part of this archive and not covered by its licence.
+the complete source is in the archive's Source drawer. The LZMA SDK is
+public domain. The game's data is not part of this archive and not
+covered by its licence.
 
 
 MADE WITH AI

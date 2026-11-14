@@ -33,6 +33,43 @@ From the GOG installer on a Mac: `gmake gog-data` (needs `innoextract`,
 installer, the default is the newest one in `~/Downloads`). It also copies
 the four demo lumps out as files for tests. None of this is ever committed.
 
+On the Amiga, without a PC: **GOGExtract** (`amiga/gogextract/`, installed
+beside the game; the Installer offers it) unpacks the three files from
+GOG's offline installer itself:
+
+    GOGExtract [SETUP <setup_doom_64_...exe or its drawer>] [TO <drawer>] [GO] [QUIET]
+
+A ReAction window (the installer and the drawer with ASL pickers,
+Extract, a fuel gauge with the file and the time left, Cancel/Stop); `GO`
+starts at once and closes the window after a success (the Installer's
+way), `QUIET` works in the Shell; without ReAction (3.1) it reports in a
+console window. Return codes 0 done, 5 stopped, 10 not a usable
+installer, 20 a failure (memory, disk). Each file is written as
+`<name>.part` and renamed only when all three are complete and checked.
+
+The format, as GOG's DOOM 64 installer has it
+(`setup_doom_64_20220523_(56385).exe`, 196,355,368 bytes): Inno Setup
+data version 5.6.2 (Unicode); the offset table in the PE resource
+RCDATA 11111; the headers in two LZMA1 blocks (2 MB dictionary) at
+195,765,661; a GOG Galaxy installer, so the files are parts named by
+their MD5 under `{tmp}`, the real name, the whole file's MD5 and the part
+count in the first part's `before_install(...)`, each part's sizes in its
+`after_install(...)`; every part zlib-deflated by GOG and stored by Inno
+Setup without further compression, one chunk per part, not solid
+(DOOM64.WAD one part, 9,734,220 -> 15,103,212 bytes; DOOMSND.DLS one;
+Doom64.kpf three of up to 8 MB). GOGExtract reads the headers (LZMA SDK),
+inflates the parts with its own streaming zlib decoder, checks each
+part's Adler-32 and the whole file's MD5 (a part's SHA-1 where there is
+no MD5), and also unpacks LZMA1/LZMA2 chunks, solid ones from their start.
+Data versions 5.5.0 to 6.1.0, Unicode builds only. Memory: the headers'
+2 MB dictionary while reading them, then about 100 KB.
+
+`gmake gogextract-check` builds the same sources for the host
+(`amiga/gogextract/host_main.c`) and compares its three files with
+innoextract's, byte for byte; `test/auto/GOGExtractRun` runs the Amiga
+program in FS-UAE (a copy of the installer in `dist/GOG/`, never
+committed).
+
 ## Requirements
 
 - AmigaOS 3.1 or newer, a **68040 or 68060 with FPU** (the build is 68060
@@ -188,8 +225,11 @@ with `DPROF=1` does all of it on a real Amiga.
 
 ## Building
 
-    gmake              dist/Doom64/Doom64
+    gmake              dist/Doom64/Doom64 (and GOGExtract, the test aids)
     gmake gog-data     the player's game files into dist/Doom64
+    gmake gogextract   dist/Doom64/GOGExtract
+    gmake gogextract-check  GOGExtract's unpacker on the host against
+                       innoextract, byte for byte (GOG=<installer>)
     gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
     gmake autotest T=LevelProf   FS-UAE: the same, profiled
     gmake autotest T=LevelFlats  FS-UAE: the faster flats against upstream's,
@@ -203,6 +243,11 @@ with `DPROF=1` does all of it on a real Amiga.
     gmake autotest T=RestartMenu FS-UAE: Restart Level, then the menu
     gmake autotest T=InstallRun  FS-UAE: the Installer at NOVICE and AVERAGE,
                                  then the installed game and its guide
+    gmake autotest T=GOGExtractRun  FS-UAE: GOGExtract on GOG's installer
+                                 (a copy in dist/GOG/): Shell, window, stop,
+                                 errors
+    gmake autotest T=InstallGOG  FS-UAE: the Installer's GOG choice (a copy
+                                 of the installer in dist/Release/)
     gmake release-drawer         the package drawer as DEV:Release/Doom64
     gmake release-archive        release/Doom64.lha and its Aminet readme
                                  (commit first: the Source drawer is HEAD)
@@ -265,11 +310,14 @@ Engine fixes, all marked:
 - **Martin "Mason" Merz**: the program and drawer icons (`amiga/icons/`),
   drawn for this port.
 - Sean Barrett: stb_image (`amiga/thirdparty/`), used for inflate.
+- Igor Pavlov: the LZMA SDK 26.06 decoder (`amiga/gogextract/lzma/`,
+  unchanged but for line ends), public domain; GOGExtract reads the Inno
+  Setup format as Daniel Scharrer's innoextract (zlib licence) reads it.
 
 ## Licence
 
 GNU General Public License version 2 or later (`COPYING`). stb_image is
-public domain or MIT.
+public domain or MIT; the LZMA SDK is public domain.
 
 ## Made with AI
 
