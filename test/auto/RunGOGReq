@@ -1,0 +1,9 @@
+; RunGOGReq -- GOGExtractRun's step R: the error requester grabbed
+; (gx-r1.ppm) and answered with Left-Amiga V (raw 52, qualifier 64), the
+; window after it grabbed (gx-r2.ppm), then Esc (raw 69) leaves it.
+Wait 6
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-r1.ppm
+DEV:Test/InputPoke KEY=52 QUAL=64
+Wait 2
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-r2.ppm
+DEV:Test/InputPoke WIN="GOGExtract" KEY=69

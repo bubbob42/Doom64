@@ -1,0 +1,94 @@
+; GOGExtractRun -- GOGExtract (DEV:Doom64/GOGExtract) on GOG's offline
+; installer of DOOM 64, a local copy in DEV:GOG/ (dist/GOG, git-ignored,
+; put there by hand: cp -c <setup_doom_64_...exe> dist/GOG/), on a 4 KB
+; stack each time (the program swaps to its own):
+;   Q: QUIET into DEV:Test/gx-q -- RC 0; the host compares the three files
+;      with innoextract's (cmp dist/Test/gx-q/<file> build/gog/<file>)
+;   N: the window, nothing given: grabbed (gx-n.ppm), Esc -- RC 5
+;   W: the window with GO and the DRAWER DEV:GOG as SETUP (GOGExtract finds
+;      the installer in it), into DEV:Test/gx-w: grabbed while it works
+;      (gx-w-*.ppm); it closes itself after the success -- RC 0
+;   S: the same into RAM:gx-s, Ctrl-C after 4 s -- RC 5, no file left
+;   S2: QUIET into RAM:gx-s2, Ctrl-C after 4 s -- RC 5, no file left
+;   E: QUIET on a file that is no installer (GOGExtract itself) -- RC 10
+;   F: QUIET into a drawer that is not there -- RC 10
+;   R: the window with GO on that file: the error requester (gx-r1.ppm),
+;      answered, the window after it (gx-r2.ppm), Esc -- RC 10
+; Times from Date (whole seconds); the 68040 here is FS-UAE's, not a real
+; one.
+; LIMIT 1500
+FailAt 1000
+Wait 5
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Version DEV:Doom64/GOGExtract FULL >>DEV:Test/auto.log
+List DEV:GOG LFORMAT "  installer %n %l" >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/gx-#? ALL QUIET
+Delete >NIL: RAM:gx-#? ALL QUIET
+Stack 4096
+
+Echo "=== Q: QUIET ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-q
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract SETUP "DEV:GOG/setup_doom_64_20220523_(56385).exe" TO DEV:Test/gx-q QUIET >DEV:Test/gx-q.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-q.log >>DEV:Test/auto.log
+List DEV:Test/gx-q LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== N: the window, nothing given; Esc ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunGOGKey
+DEV:Doom64/GOGExtract
+Echo "  rc=$RC" >>DEV:Test/auto.log
+
+Echo "=== W: the window, GO, SETUP a drawer ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-w
+Run >NIL: Execute DEV:Test/RunGOGGrab RAM:gx-done w
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract SETUP DEV:GOG TO DEV:Test/gx-w GO
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Echo >RAM:gx-done done
+List DEV:Test/gx-w LFORMAT "  %n %l" >>DEV:Test/auto.log
+Wait 4
+
+Echo "=== S: GO, Ctrl-C after 4 s ===" >>DEV:Test/auto.log
+MakeDir RAM:gx-s
+Echo "  this CLI: [$process]" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunGOGBreak $process DEV:Test/gx-s.log
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract SETUP DEV:GOG TO RAM:gx-s GO
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-s.log >>DEV:Test/auto.log
+Echo "  left in RAM:gx-s (nothing):" >>DEV:Test/auto.log
+List RAM:gx-s LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== S2: QUIET, Ctrl-C after 4 s ===" >>DEV:Test/auto.log
+MakeDir RAM:gx-s2
+Run >NIL: Execute DEV:Test/RunGOGBreak $process DEV:Test/gx-s2b.log
+DEV:Doom64/GOGExtract SETUP DEV:GOG TO RAM:gx-s2 QUIET >DEV:Test/gx-s2.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Type DEV:Test/gx-s2b.log >>DEV:Test/auto.log
+Type DEV:Test/gx-s2.log >>DEV:Test/auto.log
+Echo "  left in RAM:gx-s2 (nothing):" >>DEV:Test/auto.log
+List RAM:gx-s2 LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== E: no installer ===" >>DEV:Test/auto.log
+MakeDir RAM:gx-e
+DEV:Doom64/GOGExtract SETUP DEV:Doom64/GOGExtract TO RAM:gx-e QUIET >>DEV:Test/auto.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+
+Echo "=== F: no drawer ===" >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract SETUP DEV:GOG TO RAM:no-such-drawer QUIET >>DEV:Test/auto.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+
+Echo "=== R: the window, GO, no installer: the requester ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunGOGReq
+DEV:Doom64/GOGExtract SETUP DEV:Doom64/GOGExtract TO RAM:gx-e GO
+Echo "  rc=$RC" >>DEV:Test/auto.log
+
+Delete >NIL: RAM:gx-#? ALL QUIET
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

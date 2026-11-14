@@ -1,0 +1,14 @@
+.KEY CLI/A,LOG/A
+.BRA {
+.KET }
+; RunGOGBreak -- GOGExtractRun's steps S and S2: Ctrl-C after 4 s to the
+; CLI that runs GOGExtract in its foreground (GOGExtractRun's own, passed
+; as $process; Status COMMAND found no GOGExtract here). Into a log of its
+; own: two writers appending to one file on DEV: lost its start.
+;
+;   Run >NIL: Execute DEV:Test/RunGOGBreak $process DEV:Test/gx-s.log
+FailAt 1000
+Wait 4
+Echo "  RunGOGBreak: Ctrl-C to CLI {CLI}" >{LOG}
+Break {CLI} C
+Date >>{LOG}

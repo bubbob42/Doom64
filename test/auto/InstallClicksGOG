@@ -1,0 +1,81 @@
+.KEY DONE/A,TAG/A
+.BRA {
+.KET }
+; InstallClicksGOG -- the clicks for InstallGOG, at AVERAGE with Doom64Data
+; unset, counted from the Installer window's bottom-left corner ("/Install"
+; in its title; GLTron's and InstallClicksAverage's geometry, the same OS
+; 3.2 Installer):
+;
+;   welcome page      Proceed            (126, -33)
+;   options page      Proceed            (126, -33)
+;   askdir page       Proceed            (85, -51)
+;   askchoice page    Proceed            (126, -33)  (its default: GOG's
+;                                        installer)
+;   askfile page      Proceed            (126, -33) (MEASURED: (85, -51) is
+;                                        its "selected file" field there)
+;   GOGExtract's own window, while it unpacks: no click (UNLESS) -- waited
+;                     for until it is gone (InputPoke WIN answers 5 then),
+;                     at most 30 x 5 s
+;   closing pages     the one button     (248, -15)
+;
+; Every step grabs the screen first (inst-<TAG>-<step>.ppm).
+;
+;   Run >NIL: Execute DEV:Test/InstallClicksGOG RAM:InstDoneG g
+FailAt 1000
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-01.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-02.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-03.ppm
+DEV:Test/InputPoke WIN="/Install" X=85 Y=-51 CLICKS=1
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-04.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 6
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1 UNLESS="GOGExtract"
+Wait 8
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-06.ppm
+; GOGExtract's window: wait until it has gone
+Set n 0
+Lab gxwait
+DEV:Test/InputPoke WIN="GOGExtract" >NIL:
+If WARN
+  Skip gxgone
+EndIf
+Set n `Eval $n + 1`
+If $n GT 30 VAL
+  Echo "  InstallClicksGOG: GOGExtract's window still open" >>DEV:Test/auto.log
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-gx.ppm
+  Skip gxgone
+EndIf
+If $n EQ 3 VAL
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-07.ppm
+EndIf
+Wait 5
+Skip gxwait BACK
+Lab gxgone
+Echo "  InstallClicksGOG: GOGExtract's window gone after about $n x 5 s" >>DEV:Test/auto.log
+Wait 4
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-08.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1 UNLESS="GOGExtract"
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-09.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1 UNLESS="GOGExtract"
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-10.ppm
+  DEV:Test/InputPoke WIN="/Install" X=248 Y=-15 CLICKS=1 UNLESS="GOGExtract"
+  Wait 4
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-stuck.ppm
+EndIf
+UnSet n

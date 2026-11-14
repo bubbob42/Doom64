@@ -1,0 +1,31 @@
+.KEY DONE/A,TAG/A
+.BRA {
+.KET }
+; RunGOGGrab -- GOGExtractRun's grabs of GOGExtract's window while it works:
+; at 4 s, then every 10 s, at most six, until DONE exists.
+;
+;   Run >NIL: Execute DEV:Test/RunGOGGrab RAM:gx-done w
+Wait 4
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-1.ppm
+  Wait 10
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-2.ppm
+  Wait 10
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-3.ppm
+  Wait 10
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-4.ppm
+  Wait 10
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-5.ppm
+  Wait 10
+EndIf
+If NOT EXISTS {DONE}
+  DEV:Test/Grab 0 0 640 480 DEV:Test/gx-{TAG}-6.ppm
+EndIf

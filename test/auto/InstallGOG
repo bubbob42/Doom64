@@ -1,0 +1,71 @@
+; InstallGOG -- the Installer's GOG branch, unattended: the package drawer
+; staged as DEV:Release/Doom64 (tools/make_release.sh --stage) and GOG's
+; offline installer beside it as DEV:Release/setup_doom_64_*.exe (a local
+; copy, git-ignored dist/; cp -c it there by hand). From nothing at
+; AVERAGE, Doom64Data UNSET (DEV:Test/InstallClicksGOG):
+;   the askdir page offers Work:, the askchoice page's default is "Unpack
+;   them from GOG's installer", the askfile page's default is the drawer
+;   that holds the package's drawer (DEV:Release) -- GOGExtract, started
+;   with GO, takes the setup_doom_64_*.exe in it, unpacks the three files
+;   into the new Doom64 drawer in its window and closes it; the closing
+;   page. The three files are copied to DEV:Test/inst-gog for the host to
+;   compare with innoextract's (cmp dist/Test/inst-gog/<file>
+;   build/gog/<file>).
+; The machine is a 68040 with FPU.
+; WARNING: writes Work:Doom64 (or SYS:Doom64) INSIDE THE AUTOTEST HDF,
+; with 44 MB of game files; deleted at the end.
+; LIMIT 900
+FailAt 1000
+Wait 8
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Set inst SYS:System/Installer
+If NOT EXISTS $inst
+  Set inst SYS:Utilities/Installer
+EndIf
+Version $inst >>DEV:Test/auto.log
+Assign >NIL: Work: EXISTS
+If WARN
+  Set dest SYS:Doom64
+Else
+  Set dest Work:Doom64
+EndIf
+Echo "expected drawer: $dest" >>DEV:Test/auto.log
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+UnSetEnv Doom64Data
+List DEV:Release PAT=setup_doom_64#? LFORMAT "  beside the package: %n %l" >>DEV:Test/auto.log
+Delete >NIL: RAM:InstDone#? DEV:Test/inst-g-#?.ppm QUIET
+Delete >NIL: DEV:Test/inst-gog ALL QUIET
+Stack 20000
+
+Echo "=== G: from nothing (AVERAGE), the game's files from GOG's installer ===" >>DEV:Test/auto.log
+CD DEV:Release/Doom64
+Run >NIL: Execute DEV:Test/InstallClicksGOG RAM:InstDoneG g
+Date >>DEV:Test/auto.log
+FailAt 100
+$inst SCRIPT DEV:Release/Doom64/Install APPNAME "Doom64" MINUSER NOVICE DEFUSER AVERAGE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Date >>DEV:Test/auto.log
+Echo >RAM:InstDoneG done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+MakeDir DEV:Test/inst-gog
+Copy $dest/DOOM64.WAD $dest/DOOMSND.DLS $dest/Doom64.kpf DEV:Test/inst-gog QUIET
+List DEV:Test/inst-gog LFORMAT "  copied for the host: %n %l" >>DEV:Test/auto.log
+
+CD RAM:
+Wait 4
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

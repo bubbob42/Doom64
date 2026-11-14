@@ -1,0 +1,5 @@
+; RunGOGKey -- GOGExtractRun's step N: GOGExtract's window as it opens
+; (nothing given) grabbed, then Esc (raw key 69), which leaves it.
+Wait 5
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-n.ppm
+DEV:Test/InputPoke WIN="GOGExtract" KEY=69
