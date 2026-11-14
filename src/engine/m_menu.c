@@ -1882,7 +1882,7 @@ menudefault_t VideoDefault[] = {
 	{ &v_accessibility, 0 },
 #ifdef DOOM64_AMIGA
 	{ &v_depth, 16 },
-	{ &v_buffers, 2 },
+	{ &v_buffers, 3 },
 #endif
 	{ NULL, -1 }
 };

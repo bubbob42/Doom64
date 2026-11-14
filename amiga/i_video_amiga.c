@@ -73,10 +73,12 @@ float mouse_y = 0.0f;
  * path on both libraries); 640 x 480 as upstream.
  *
  * No tearing by default (the user, 2026-11-13: "a big issue"): vertical
- * sync on (v_vsync) and two buffers asked for before the screen opens
- * (v_buffers; GLQuake asks for three). MEASURED on the A4000D, RadeonGL
- * 0.12, -tour from a fresh boot: sync off 47.2 fps, sync with 2 buffers
- * 44.7, 3 buffers (panned) 41.9, v_vsync 2 28.8.
+ * sync on (v_vsync) and, since 2026-11-14, three buffers panned
+ * (v_buffers 3, v_flip pan: ScrollVPort, GLQuake for R200's default; the
+ * user: "yes"). MEASURED on the A4000D, RadeonGL 0.14, the MAP01 tour:
+ * off 53.5 fps, ScrollVPort 53.2, vsync with 2 buffers 49.4,
+ * ChangeScreenBuffer 27.6 (RadeonGL 0.12: off 47.2, 2 buffers 44.7,
+ * panned 41.9, v_vsync 2 28.8 -- panning is fast from 0.14 on).
  *   PiStorm3D 30: two or three buffers flip with ChangeScreenBuffer, which
  *     waits for a blank (needs VideoCore.card 2.0 or newer, else it stays
  *     single-buffered: drawn straight into the screen on display, no sync);
@@ -101,7 +103,7 @@ CVAR(v_width, 640);
 CVAR(v_height, 480);
 CVAR(v_windowed, 0);
 CVAR(v_windowborderless, 0);
-CVAR(v_buffers, 2);
+CVAR(v_buffers, 3);
 /* Three buffers on RadeonGL: how the library switches them -- "pan" (the
  * screen three times as tall, ScrollVPort; fast and tear-free from RadeonGL
  * 0.14) or "csb" (ChangeScreenBuffer) -- handed over as the variable

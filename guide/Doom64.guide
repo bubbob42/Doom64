@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.2 (13.11.2026)
+@$VER: Doom64.guide 0.3 (14.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.2@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 0.3@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -168,16 +168,21 @@ Options > Video has the Amiga's settings, laid out as in GLQuake:
   @{b}Display Sync@{ub} -- how a finished picture is shown:
 
     Off          at once: the fastest, but a turn may show a tear line
-    VSync        once the beam has left the picture: no tearing (the
+    ScrollVPort  three pictures in turn, the screen panned in the blank:
+                 no tearing and as fast as Off with RadeonGL 0.14 (the
                  default)
+    VSync        once the beam has left the picture: no tearing, about
+                 one frame in twelve slower
     Steady       each frame waits until it is on the screen: whole
                  refreshes, steady but slower
-    3 Buffers    three pictures in turn, switched in the blank
+    ChangeScrBuf three pictures switched by Intuition: half the speed
 
-  On a Radeon, VSync costs about one frame in twenty and is the best
-  choice. On a PiStorm, Doom 64 shows its frames by itself, by panning a
-  screen of its own at the blank: 58 to 59 frames a second on a 60 Hz
-  display, without tearing.
+  On the A4000D with RadeonGL 0.14 (MAP01): Off 53.5 frames a second,
+  ScrollVPort 53.2, VSync 49.4, ChangeScrBuf 27.6. With RadeonGL 0.13
+  the panning is slower; choose VSync there. On a PiStorm, Doom 64 shows
+  its frames by itself, by panning a screen of its own at the blank: 58
+  to 59 frames a second on a 60 Hz display, without tearing, whatever is
+  chosen.
 
 Every change counts at once: the screen opens again after the frame, and
 in a level its textures load again (half a second on a PiStorm, about
@@ -212,8 +217,9 @@ Its messages go to the Shell; add >RAM:Doom64.log to keep them.
 
 MAP01 at 640 x 480, a camera tour through the level:
 
-    A4000D, 68060/50, Radeon 9200, RadeonGL 0.12
-      vertical sync           about 50 frames a second
+    A4000D, 68060/50, Radeon 9200, RadeonGL 0.14
+      ScrollVPort (default)   about 53 frames a second
+      vertical sync           about 49
     A1200, PiStorm CM4 (Emu68), PiStorm3D 30.0
       own present, 60 Hz      58 to 59 (the display's limit)
       without sync            about 110
@@ -288,6 +294,10 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.3 (14.11.2026)  Sound Output (Paula or AHI) in the game; Display
+                  Sync ScrollVPort, now the default, and
+                  ChangeScreenBuffer; on a PiStorm no mouse pointer and
+                  the large screen modes; the restart's melt faster
 0.2 (13.11.2026)  restarting a level: the melt takes seconds, not
                   minutes, and the menu after it is intact
 0.1 (13.11.2026)  Doom 64 EX+ on minigl.library 29.1: the Installer,

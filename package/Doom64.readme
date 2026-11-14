@@ -94,6 +94,10 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.3  Sound Output (Paula or AHI) switched in the game; Display Sync
+     ScrollVPort (the default, as fast as no sync with RadeonGL 0.14) and
+     ChangeScreenBuffer; on a PiStorm no mouse pointer and the large
+     screen modes; the restart's melt drawn with far less work
 0.2  restarting a level: the melt takes seconds, not minutes, and the
      menu after it is intact
 0.1  Doom 64 EX+ on minigl.library 29.1: the Installer, Mason's icons and
