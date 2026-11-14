@@ -76,8 +76,8 @@ EXE      := $(OUT)/$(PROJECT_NAME)
 ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
 ICON_DRAWER := dist/$(PROJECT_NAME).info
 
-.PHONY: all clean gog-data
-all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
+.PHONY: all clean gog-data gogextract gogextract-host gogextract-check
+all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
 	@mkdir -p $(OUT)
@@ -143,10 +143,55 @@ dist/Test/PanProbe: test/amiga/panprobe.c
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -Os -Wall -Wno-pointer-sign -I$(RGL_DIR)/sdk/cgx/include -o $@ $<
 
-clean:
-	rm -rf build $(EXE) $(ICON_EXE) $(ICON_DRAWER) dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
+# --- GOGExtract: the game's files out of GOG's installer, on the Amiga ----------
+# amiga/gogextract/ (its own program, not part of the game): the Inno Setup
+# reader, a zlib decoder, MD5 and SHA-1 (written for it), Igor Pavlov's LZMA
+# SDK decoder (public domain, lzma/) and a ReAction window. 68020 code with
+# flags of its own: none of the game's amiga_port.h, no FPU. Into the Doom64
+# drawer beside the game; the Installer starts it (package/Install).
+#   gmake gogextract         dist/Doom64/GOGExtract
+#   gmake gogextract-check   the same sources on the host (host_main.c),
+#                            the three files unpacked from $(GOG) and
+#                            compared with innoextract's, byte for byte
+GX_DIR    := amiga/gogextract
+GX_CORE   := gx_inno.c gx_unpack.c gx_inflate.c gx_md5.c gx_sha1.c lzma/LzmaDec.c lzma/Lzma2Dec.c
+GX_AMIGA  := gogextract.c gx_dos.c gx_gui.c
+GX_OBJS   := $(addprefix build/gogextract/,$(GX_CORE:.c=.o) $(GX_AMIGA:.c=.o))
+GX_CFLAGS := -std=gnu99 -noixemul -m68020-60 -O2 -fno-peephole2 -Wall -Wno-pointer-sign \
+             -Werror=implicit-function-declaration -Werror=return-type
+GX_HOST   := build/gogextract-host/gogextract
+HOSTCC    ?= cc
 
--include $(DEPS)
+gogextract: $(OUT)/GOGExtract
+
+$(OUT)/GOGExtract: $(GX_OBJS)
+	@mkdir -p $(OUT)
+	$(CC) -noixemul -m68020-60 -s -o $@ $(GX_OBJS) -lamiga
+
+build/gogextract/%.o: $(GX_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(GX_CFLAGS) -MMD -MP -c -o $@ $<
+
+gogextract-host: $(GX_HOST)
+
+$(GX_HOST): $(addprefix $(GX_DIR)/,$(GX_CORE) host_main.c) $(wildcard $(GX_DIR)/*.h $(GX_DIR)/lzma/*.h)
+	@mkdir -p $(dir $@)
+	$(HOSTCC) -std=gnu99 -O2 -Wall -DGX_TEST_NAMES -o $@ $(addprefix $(GX_DIR)/,$(GX_CORE) host_main.c)
+
+gogextract-check: $(GX_HOST)
+	@test -n "$(GOG)" -a -f "$(GOG)" || { echo "no GOG installer: gmake gogextract-check GOG=<setup_doom_64_...exe>"; exit 2; }
+	@if [ ! -f build/gog/DOOM64.WAD ]; then mkdir -p build/gog && \
+	    innoextract -q -e -d build/gog $(addprefix -I ,$(GOG_FILES)) "$(GOG)"; fi
+	rm -rf build/gogextract-host/out
+	mkdir -p build/gogextract-host/out
+	$(GX_HOST) "$(GOG)" build/gogextract-host/out
+	@for f in $(GOG_FILES); do cmp build/gogextract-host/out/$$f build/gog/$$f || exit 1; \
+	    echo "$$f: identical to innoextract's"; done
+
+clean:
+	rm -rf build $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
+
+-include $(DEPS) $(GX_OBJS:.o=.d)
 
 # --- the player's game files ---------------------------------------------------
 # From the GOG installer (Windows, Inno Setup), unpacked with innoextract
@@ -195,8 +240,10 @@ autotest: all $(AUTOTEST_CONFIG)
 	cp -X $(AUTOTEST_SCRIPTS) dist/Test/
 	@# RadeonGL's screen grab and input injection (the Installer and menu tests)
 	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp -X ../RadeonGL/dist/Test/$$t dist/Test/; done
-	@# InstallRun installs from the staged package drawer, DEV:Release/Doom64
-	@if [ "$(T)" = InstallRun ]; then tools/make_release.sh --stage; fi
+	@# InstallRun and InstallGOG install from the staged package drawer,
+	@# DEV:Release/Doom64 (InstallGOG and GOGExtractRun also need a copy of
+	@# GOG's installer: dist/Release/ and dist/GOG/, cp -c by hand)
+	@if [ "$(T)" = InstallRun ] || [ "$(T)" = InstallGOG ]; then tools/make_release.sh --stage; fi
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
 
 # --- the release (tools/make_release.sh; Reflector's target names) -----------

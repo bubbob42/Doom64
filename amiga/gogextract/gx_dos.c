@@ -1,0 +1,442 @@
+/*
+ * gx_dos.c -- GOGExtract on AmigaDOS: gx_sys.h on dos.library, and the
+ * whole job for the window and the Shell (see gx_dos.h).
+ *
+ * The installer is read with plain Read() in pieces of 4 to 64 KB, a Seek()
+ * only where the position changes: the headers sit at the installer's end,
+ * the files' data in its middle, read front to back.
+ *
+ * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
+ * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
+ */
+
+#include <exec/types.h>
+#include <exec/memory.h>
+#include <dos/dos.h>
+#include <dos/dosextens.h>
+#include <proto/exec.h>
+#include <proto/dos.h>
+
+#include <string.h>
+
+#include "gx_dos.h"
+
+static BPTR in_fh;
+static ULONG in_pos;			/* where in_fh stands */
+static char dest_dir[512];
+static char out_path[600];
+static LONG fail_ioerr;			/* the DOS error of the first failure */
+static char fail_name[64];		/* ...and the file it hit */
+static gx_progress_hook cur_hook;
+
+static void Failed(const char *name)
+{
+	if (fail_ioerr == 0) {
+		fail_ioerr = IoErr();
+		strncpy(fail_name, name != NULL ? name : "", sizeof(fail_name) - 1);
+		fail_name[sizeof(fail_name) - 1] = '\0';
+	}
+}
+
+/* ---- gx_sys.h ----------------------------------------------------------------- */
+
+long gx_in_read(void *buf, long len)
+{
+	LONG n = Read(in_fh, buf, len);
+
+	if (n < 0) {
+		Failed(NULL);
+		return -1;
+	}
+	in_pos += (ULONG) n;
+	return n;
+}
+
+int gx_in_seek(gx_u32 pos)
+{
+	if (pos == in_pos)
+		return 0;
+	if (Seek(in_fh, (LONG) pos, OFFSET_BEGINNING) < 0) {
+		Failed(NULL);
+		return 1;
+	}
+	in_pos = pos;
+	return 0;
+}
+
+static const char *OutPath(const char *name)
+{
+	strcpy(out_path, dest_dir);
+	if (!AddPart(out_path, (STRPTR) name, sizeof(out_path)))
+		out_path[0] = '\0';
+	return out_path;
+}
+
+/* the file handle and its name, for the error message */
+struct outfile {
+	BPTR fh;
+	char name[64];
+};
+
+void *gx_out_open(const char *name)
+{
+	struct outfile *f = AllocVec(sizeof(struct outfile), MEMF_ANY | MEMF_CLEAR);
+
+	if (f == NULL)
+		return NULL;
+	strncpy(f->name, name, sizeof(f->name) - 1);
+	f->fh = Open((STRPTR) OutPath(name), MODE_NEWFILE);
+	if (f->fh == 0) {
+		Failed(name);
+		FreeVec(f);
+		return NULL;
+	}
+	return f;
+}
+
+int gx_out_write(void *file, const void *buf, long len)
+{
+	struct outfile *f = file;
+
+	if (Write(f->fh, (APTR) buf, len) != len) {
+		Failed(f->name);
+		return 1;
+	}
+	return 0;
+}
+
+int gx_out_close(void *file)
+{
+	struct outfile *f = file;
+	int bad = 0;
+
+	if (!Close(f->fh)) {
+		Failed(f->name);
+		bad = 1;
+	}
+	FreeVec(f);
+	return bad;
+}
+
+void gx_out_delete(const char *name)
+{
+	DeleteFile((STRPTR) OutPath(name));
+}
+
+int gx_out_rename(const char *from, const char *to)
+{
+	static char from_path[600];
+
+	strcpy(from_path, OutPath(from));
+	/* a file of the new name goes first: Rename() does not replace */
+	if (!DeleteFile((STRPTR) OutPath(to)) && IoErr() != ERROR_OBJECT_NOT_FOUND) {
+		Failed(to);
+		return 1;
+	}
+	if (!Rename((STRPTR) from_path, (STRPTR) OutPath(to))) {
+		Failed(to);
+		return 1;
+	}
+	return 0;
+}
+
+void *gx_alloc(gx_u32 size)
+{
+	return AllocVec(size, MEMF_ANY);
+}
+
+void gx_free(void *mem)
+{
+	FreeVec(mem);
+}
+
+int gx_report(const struct gx_progress *p)
+{
+	return cur_hook != NULL ? cur_hook(p) : 0;
+}
+
+/* ---- messages ------------------------------------------------------------------ */
+
+void gx_cat(char *buf, ULONG size, const char *s)
+{
+	ULONG n = strlen(buf);
+
+	while (*s != '\0' && n + 1 < size)
+		buf[n++] = *s++;
+	buf[n] = '\0';
+}
+
+void gx_catnum(char *buf, ULONG size, ULONG n)
+{
+	char tmp[12];
+	int i = (int) sizeof(tmp) - 1;
+
+	tmp[i] = '\0';
+	do {
+		tmp[--i] = (char) ('0' + n % 10);
+		n /= 10;
+	} while (n > 0 && i > 0);
+	gx_cat(buf, size, tmp + i);
+}
+
+void gx_megabytes(char *buf, ULONG bytes)
+{
+	ULONG tenths = (bytes / 1024 * 10 + 512) / 1024;
+	char tmp[16];
+	int i = 0;
+
+	tmp[i++] = (char) ('0' + tenths % 10);
+	tmp[i++] = '.';
+	tenths /= 10;
+	do {
+		tmp[i++] = (char) ('0' + tenths % 10);
+		tenths /= 10;
+	} while (tenths > 0);
+	while (i > 0)
+		*buf++ = tmp[--i];
+	strcpy(buf, " MB");
+}
+
+/* the DOS error of the failure, in words */
+static void CatFault(char *msg, ULONG size)
+{
+	char text[100];
+
+	if (fail_ioerr != 0 && Fault(fail_ioerr, NULL, text, sizeof(text)) > 0) {
+		gx_cat(msg, size, " (");
+		gx_cat(msg, size, text);
+		gx_cat(msg, size, ")");
+	}
+}
+
+LONG gx_rc(int err)
+{
+	switch (err) {
+	case GX_OK:
+		return RETURN_OK;
+	case GX_E_CANCEL:
+		return RETURN_WARN;
+	case GX_E_READ:
+	case GX_E_MEMORY:
+	case GX_E_WRITE:
+	case GX_E_NOSPACE:
+	case GX_E_NONAME:
+		return RETURN_FAIL;
+	}
+	return RETURN_ERROR;
+}
+
+static void Message(int err, CONST_STRPTR setup, CONST_STRPTR dest, const struct gx_info *info, ULONG free_kb,
+		    char *msg, ULONG size)
+{
+	char mb[24];
+
+	msg[0] = '\0';
+	switch (err) {
+	case GX_OK:
+		gx_megabytes(mb, info->bytes);
+		gx_cat(msg, size, "DOOM64.WAD, DOOMSND.DLS and Doom64.kpf (");
+		gx_cat(msg, size, mb);
+		gx_cat(msg, size, ") are in ");
+		gx_cat(msg, size, dest);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_NONAME:
+		gx_cat(msg, size, "Choose GOG's installer of DOOM 64 and the drawer for the files.");
+		break;
+	case GX_E_NOSETUP:
+		gx_cat(msg, size, setup);
+		gx_cat(msg, size, " could not be opened");
+		CatFault(msg, size);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_NODEST:
+		gx_cat(msg, size, "There is no drawer ");
+		gx_cat(msg, size, dest);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_NOSETUPIN:
+		gx_cat(msg, size, "There is no setup_doom_64_*.exe in ");
+		gx_cat(msg, size, setup);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_NOSPACE:
+		gx_megabytes(mb, free_kb * 1024);
+		gx_cat(msg, size, dest);
+		gx_cat(msg, size, " has ");
+		gx_cat(msg, size, mb);
+		gx_cat(msg, size, " free; the three files need ");
+		gx_megabytes(mb, info->bytes + 65536);
+		gx_cat(msg, size, mb);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_WRITE:
+		gx_cat(msg, size, fail_name[0] != '\0' ? fail_name : "A file");
+		gx_cat(msg, size, " could not be written in ");
+		gx_cat(msg, size, dest);
+		CatFault(msg, size);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_READ:
+		gx_cat(msg, size, "The installer could not be read");
+		CatFault(msg, size);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_E_VERSION:
+		gx_cat(msg, size, gx_error(err));
+		gx_cat(msg, size, " (\"");
+		gx_cat(msg, size, info->version);
+		gx_cat(msg, size, "\")");
+		break;
+	default:
+		gx_cat(msg, size, gx_error(err));
+		break;
+	}
+}
+
+/* ---- the job --------------------------------------------------------------------- */
+
+/* the drawer's free space in KB; ~0 when the volume does not say (RAM:
+ * reports itself always full) */
+static ULONG FreeKB(BPTR lock)
+{
+	struct InfoData *id = AllocVec(sizeof(struct InfoData), MEMF_ANY | MEMF_CLEAR);
+	ULONG kb = 0xffffffffUL, blocks, bpb;
+
+	if (id == NULL)
+		return kb;
+	if (Info(lock, id) && id->id_NumBlocks > id->id_NumBlocksUsed) {
+		blocks = (ULONG) (id->id_NumBlocks - id->id_NumBlocksUsed);
+		bpb = (ULONG) id->id_BytesPerBlock;
+		if (bpb >= 1024)
+			kb = blocks * (bpb / 1024);
+		else if (bpb > 0)
+			kb = blocks / (1024 / bpb);
+	}
+	FreeVec(id);
+	return kb;
+}
+
+/* a drawer, not a file */
+static BOOL IsDrawer(BPTR lock)
+{
+	struct FileInfoBlock *fib = AllocDosObject(DOS_FIB, NULL);
+	BOOL dir = FALSE;
+
+	if (fib == NULL)
+		return TRUE;		/* the open of the files will tell */
+	if (Examine(lock, fib))
+		dir = fib->fib_DirEntryType > 0;
+	FreeDosObject(DOS_FIB, fib);
+	return dir;
+}
+
+/* a after b by name, letters in any case (utility.library's Stricmp is
+ * not opened here) */
+static int After(const char *a, const char *b)
+{
+	int ca, cb;
+
+	for (;; a++, b++) {
+		ca = (unsigned char) *a;
+		cb = (unsigned char) *b;
+		if (ca >= 'A' && ca <= 'Z')
+			ca += 'a' - 'A';
+		if (cb >= 'A' && cb <= 'Z')
+			cb += 'a' - 'A';
+		if (ca != cb || ca == 0)
+			return ca > cb;
+	}
+}
+
+/* a drawer named as the installer: the GOG installer in it,
+ * setup_doom_64*.exe (the last by name, the newest of GOG's dated names),
+ * into path; FALSE when the drawer holds none (path unchanged) */
+static BOOL FindSetup(BPTR dir, char *path, ULONG size)
+{
+	static char pattern[64], best[108];
+	struct FileInfoBlock *fib = AllocDosObject(DOS_FIB, NULL);
+
+	best[0] = '\0';
+	if (fib == NULL)
+		return FALSE;
+	if (ParsePatternNoCase("setup_doom_64#?.exe", pattern, sizeof(pattern)) >= 0 && Examine(dir, fib)) {
+		while (ExNext(dir, fib)) {
+			if (fib->fib_DirEntryType < 0 && MatchPatternNoCase(pattern, fib->fib_FileName) &&
+			    After(fib->fib_FileName, best))
+				strcpy(best, fib->fib_FileName);
+		}
+	}
+	FreeDosObject(DOS_FIB, fib);
+	if (best[0] == '\0')
+		return FALSE;
+	return AddPart(path, best, size) != 0;
+}
+
+static struct gx_info info;
+
+ULONG gx_last_bytes(void)
+{
+	return info.bytes;
+}
+
+int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *msg, ULONG msg_size)
+{
+	static char setup_file[600];
+	BPTR lock;
+	ULONG free_kb = 0xffffffffUL;
+	int err;
+
+	memset(&info, 0, sizeof(info));
+	fail_ioerr = 0;
+	fail_name[0] = '\0';
+	if (setup == NULL || dest == NULL || setup[0] == '\0' || dest[0] == '\0') {
+		Message(GX_E_NONAME, setup, dest, &info, 0, msg, msg_size);
+		return GX_E_NONAME;
+	}
+	/* the installer, or the drawer that holds it */
+	strncpy(setup_file, setup, sizeof(setup_file) - 1);
+	setup_file[sizeof(setup_file) - 1] = '\0';
+	lock = Lock((STRPTR) setup, ACCESS_READ);
+	if (lock != 0) {
+		if (IsDrawer(lock) && !FindSetup(lock, setup_file, sizeof(setup_file))) {
+			UnLock(lock);
+			Message(GX_E_NOSETUPIN, setup, dest, &info, 0, msg, msg_size);
+			return GX_E_NOSETUPIN;
+		}
+		UnLock(lock);
+	}
+	setup = setup_file;
+	lock = Lock((STRPTR) dest, ACCESS_READ);
+	if (lock == 0 || !IsDrawer(lock)) {
+		if (lock != 0)
+			UnLock(lock);
+		Message(GX_E_NODEST, setup, dest, &info, 0, msg, msg_size);
+		return GX_E_NODEST;
+	}
+	free_kb = FreeKB(lock);
+	strncpy(dest_dir, dest, sizeof(dest_dir) - 1);
+	dest_dir[sizeof(dest_dir) - 1] = '\0';
+
+	in_fh = Open((STRPTR) setup, MODE_OLDFILE);
+	if (in_fh == 0) {
+		Failed(NULL);
+		UnLock(lock);
+		Message(GX_E_NOSETUP, setup, dest, &info, 0, msg, msg_size);
+		return GX_E_NOSETUP;
+	}
+	in_pos = 0;
+	err = gx_scan(&info);
+	if (err == GX_OK && free_kb != 0xffffffffUL && free_kb < (info.bytes + 65536) / 1024 + 1)
+		err = GX_E_NOSPACE;
+	if (err == GX_OK) {
+		cur_hook = hook;
+		err = gx_extract(&info);
+		cur_hook = NULL;
+	}
+	Close(in_fh);
+	in_fh = 0;
+	UnLock(lock);
+	Message(err, setup, dest, &info, free_kb, msg, msg_size);
+	return err;
+}
