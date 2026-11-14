@@ -655,6 +655,84 @@ static void PixelsRef(byte *out, const byte *img, size_t stride, size_t rowsize,
 	}
 }
 
+/* Lumps first..last read from the WAD in a few large reads instead of one
+ * fseek and fread each, into the zone's cache (PU_CACHE, owned by the
+ * lump: the same bytes W_ReadLump would read; a purged one is read again
+ * as before), for GL_InitTextures, which reads every texture, picture and
+ * sprite at the start. MEASURED on the A4000D, 2026-11-14 (0.5's loading
+ * screen): sprites 7.7 s and textures 3.7 s of the start's 12.8 s, the
+ * pictures no longer decoded -- 1471 seeks and reads on its disk. Stops
+ * where PngLumpDone stops keeping lumps (32 MB of fast memory free); the
+ * rest is read lump by lump as before. Doom64Tune=r: lump by lump. */
+#define PREFETCH_WINDOW (512UL * 1024UL)
+static unsigned long prefetch_checked, prefetch_bad;
+
+void Amiga_WadPrefetch(int first, int last)
+{
+	static int upstream = -1;
+	byte *win = NULL;
+	unsigned long win_size = 0, win_pos = 0, win_len = 0;
+	wad_file_t *win_file = NULL;
+	unsigned long t0, bytes = 0, reads = 0, cached = 0;
+	int i;
+
+	if (upstream < 0)
+		upstream = Amiga_Tune('r');
+	if (png_check < 0) {
+		png_check = Amiga_Tune('K');
+		png_old = Amiga_Tune('O');
+	}
+	if (upstream || first < 0 || last < first)
+		return;
+	t0 = Amiga_Ticks();
+	for (i = first; i <= last && i < numlumps; i++) {
+		lumpinfo_t *l = &lumpinfo[i];
+		unsigned long pos = (unsigned long) l->position, size = (unsigned long) l->size;
+
+		if (l->cache != NULL || l->size <= 0)
+			continue;
+		if (AvailMem(MEMF_FAST) < 32UL * 1024UL * 1024UL + size + PREFETCH_WINDOW)
+			break;
+		if (win_file != l->wadfile || pos < win_pos || pos + size > win_pos + win_len) {
+			unsigned long want = size > PREFETCH_WINDOW ? size : PREFETCH_WINDOW;
+
+			if (want > win_size) {
+				free(win);
+				win = malloc(want);
+				win_size = win ? want : 0;
+				if (win == NULL)
+					break;
+			}
+			win_len = W_Read(l->wadfile, (unsigned int) pos, win, (unsigned int) want);
+			win_pos = pos;
+			win_file = l->wadfile;
+			reads++;
+			bytes += win_len;
+			if (win_len < size)
+				break;          /* the lump by itself later, with W_ReadLump's error */
+			Amiga_LoadProgress(i - first, last - first + 1);
+		}
+		Z_Malloc(l->size, PU_CACHE, &l->cache);
+		memcpy(l->cache, win + (pos - win_pos), size);
+		cached++;
+		if (png_check > 0) {
+			/* Doom64Tune=K: the lump read by itself, as upstream, compared */
+			byte *one = malloc(size);
+
+			if (one != NULL) {
+				W_ReadLump(i, one);
+				prefetch_checked++;
+				if (memcmp(one, l->cache, size) != 0)
+					prefetch_bad++;
+				free(one);
+			}
+		}
+	}
+	free(win);
+	I_Printf("[wad] lumps %d-%d: %lu cached from %lu reads (%lu KB) in %lu ms\n", first, last,
+		 cached, reads, bytes >> 10, Amiga_Ticks() - t0);
+}
+
 /* A picture's size and offsets without decoding it, for GL_InitTextures,
  * which wants only those of every texture, picture and sprite at the start
  * and throws the decoded picture away: the width and height are IHDR's,
@@ -749,6 +827,9 @@ void Amiga_PNGReport(void)
 	if (info_checked)
 		I_Printf("[png] Doom64Tune=K: %lu sizes from the header against the decode, %lu different\n",
 			 info_checked, info_bad);
+	if (prefetch_checked)
+		I_Printf("[wad] Doom64Tune=K: %lu lumps from the large reads against W_ReadLump, %lu different\n",
+			 prefetch_checked, prefetch_bad);
 }
 
 /* ------------------------------------------------------------------ */

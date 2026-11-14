@@ -133,6 +133,9 @@ static void InitWorldTextures(void) {
 
 	t_start = W_GetNumForName("T_START") + 1;
 	t_end = W_GetNumForName("T_END") - 1;
+#ifdef DOOM64_AMIGA
+	Amiga_WadPrefetch(t_start, t_end);
+#endif
 	swx_start = -1;
 	numtextures = (t_end - t_start) + 1;
 	textureptr = (dtexture**)Z_Calloc(sizeof(dtexture*) * numtextures, PU_STATIC, NULL);
@@ -324,6 +327,9 @@ static void InitGfxTextures(void) {
 
 	g_start = W_GetNumForName("SYMBOLS");
 	g_end = W_GetNumForName("MOUNTC");
+#ifdef DOOM64_AMIGA
+	Amiga_WadPrefetch(g_start, g_end);
+#endif
 	numgfx = (g_end - g_start) + 1;
 	gfxptr = Z_Calloc(numgfx * sizeof(dtexture), PU_STATIC, NULL);
 	gfxwidth = Z_Calloc(numgfx * sizeof(int16_t), PU_STATIC, NULL);
@@ -425,6 +431,9 @@ static void InitSpriteTextures(void) {
 
 	s_start = W_GetNumForName("S_START") + 1;
 	s_end = W_GetNumForName("S_END") - 1;
+#ifdef DOOM64_AMIGA
+	Amiga_WadPrefetch(s_start, s_end);
+#endif
 	numsprtex = (s_end - s_start) + 1;
 	spritewidth = (word*)Z_Malloc(numsprtex * sizeof(word), PU_STATIC, 0);
 	spriteoffset = (float*)Z_Malloc(numsprtex * sizeof(float), PU_STATIC, 0);

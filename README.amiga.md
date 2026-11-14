@@ -164,8 +164,11 @@ the step being done, a bar (the share done where it is known) and the time,
 drawn with GL and the ROM's topaz 8; the steps' times go to the log as
 `[load]` lines. `Doom64Tune=o` turns it off. At the start the sizes of all
 textures, pictures and sprites come from their PNG headers instead of
-decoding every picture (`Doom64Tune=d` decodes, as upstream): the start on
-the PiStorm 2.3 s -> 1.3 s.
+decoding every picture (`Doom64Tune=d` decodes, as upstream), and their
+1471 lumps (4.5 MB) are read from the WAD in nine large reads instead of
+one seek and read each, into the zone's cache as before (`Doom64Tune=r`:
+lump by lump; `Doom64Tune=K` compares them): the start on the A4000D
+12.8 s -> 4.7 s, on the PiStorm 2.3 s -> 1.0 s.
 
 Test aids: `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;

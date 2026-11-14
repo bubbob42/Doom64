@@ -101,6 +101,8 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.6  the start much faster: the pictures read from DOOM64.WAD in a few
+     large reads (A4000D 12.8 s -> 4.7 s, PiStorm 1.0 s)
 0.5  GOGExtract: the Installer takes the game's files straight from GOG's
      installer; a loading screen while the game starts and while a level
      loads; the start faster (2.3 s -> 1.3 s on a PiStorm); big scenes

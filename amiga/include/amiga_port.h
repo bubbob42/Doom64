@@ -120,6 +120,7 @@ void Amiga_LoadProgress(int done, int total);
 void Amiga_LoadTick(void);
 void Amiga_LoadEnd(void);
 void Amiga_PNGInfo(int lump, int alpha, int *w, int *h, int *offset);
+void Amiga_WadPrefetch(int first, int last);
 int Amiga_RewrapOnBind(void);
 int Amiga_WorldWrapFixed(void);
 /* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */
