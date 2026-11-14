@@ -83,6 +83,8 @@ int PanFlip_Wanted(void);
 int PanFlip_Open(int w, int h);
 void PanFlip_Close(void);
 int PanFlip_Active(void);
+int PanFlip_ReadFrame(unsigned char *rgba, int w, int h, int stride);
+int Amiga_PiStorm3D(void);
 struct Window *PanFlip_Window(void);
 void PanFlip_Present(int sync);
 void PanFlip_Pointer(int hide);
@@ -110,6 +112,7 @@ void Amiga_Tour(void);
 
 /* the variable Doom64Tune: letters for measuring and test aids, read once */
 int Amiga_Tune(int letter);
+int Amiga_EnvInt(const char *name, int def);
 /* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */
 int Amiga_DglIndexCount(void);
 void Amiga_DglSetIndexCount(int n);

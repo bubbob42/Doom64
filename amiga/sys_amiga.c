@@ -96,6 +96,17 @@ int Amiga_Tune(int letter)
 	return strchr(tune, letter) != NULL;
 }
 
+/* a number from the variable `name' (test aids), else def */
+int Amiga_EnvInt(const char *name, int def)
+{
+	char buf[16];
+
+	if (GetVar((CONST_STRPTR) name, (STRPTR) buf, sizeof(buf), 0) <= 0)
+		return def;
+	printf("[amiga] %s=%s\n", name, buf);
+	return atoi(buf);
+}
+
 /* memory in use since the program started (AvailMem of all types), for the
  * log: at the start, after a level's textures, after a live screen change,
  * at -quitafter. The first call is the baseline. */

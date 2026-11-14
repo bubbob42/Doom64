@@ -131,7 +131,7 @@ void WIPE_FadeScreen(int fadetics) {
 	}
 
 	GL_SetState(GLSTATE_BLEND, 0);
-	GL_UnloadTexture(&wipeMeltTexture);
+	GL_UnloadScreenTexture(&wipeMeltTexture);
 #ifdef DOOM64_AMIGA
 	/* The wipe binds its own texture past GL_BindGfxTexture's cache: curgfx
 	 * still named the big font from before, so a menu opened at once (an
@@ -159,13 +159,14 @@ void WIPE_FadeScreen(int fadetics) {
 // steps the picture is therefore the first one summed over shifts, the
 // shift D being the sum of the steps taken (each with probability a =
 // 16/255): its distribution follows exactly from step to step (half-pixel
-// units, up to 79 x 80 / 2). Drawn as AMIGA_MELT_BINS copies of the one
-// captured picture, each at the mean shift of a sixth of that
-// distribution, averaged by blending, and the red that the steps add,
-// uniform, on top; the fade after it scales the same picture down instead
-// of capturing it again. One read-back instead of 82. Second-order
-// differences: the rows above a shifted copy (upstream's moving quad leaves
-// them unblended) and the 16-bit frame's rounding between steps. Checked on
+// units, up to 79 x 80 / 2). Drawn as copies of the one captured picture
+// (6 to 24, see AMIGA_MELT_BINS), each at the mean shift of an equal share
+// of that distribution, averaged by blending over the picture unshifted
+// (the rows above a shifted copy keep it, as upstream's), and the red that
+// the steps add, uniform, on top; the fade after it scales the same
+// picture down instead of capturing it again. One read-back instead of 82.
+// Second-order differences: the copies are discrete where upstream's
+// feedback smears, and the frame's rounding between steps. Checked on
 // the host against upstream's feedback, one column with sharp bars
 // (scratch melt_check.py, 2026-11-13): mean difference 0.6% of full scale
 // after 20 steps, 2% after 40, 5% after 80 (6 copies; 12 copies 4.3% at 80:
@@ -174,7 +175,19 @@ void WIPE_FadeScreen(int fadetics) {
 //
 
 #define AMIGA_MELT_STEPS 80
+/* The copies: as many as fit the drawing of AMIGA_MELT_BINS full-screen
+ * copies at the renderer's reference size, from 6 up to 24 (the user,
+ * 2026-11-14: "by pixel budget"). More copies, fewer ghost images (host
+ * sheet melt_sheet.py: 6 copies show the picture stacked where upstream's
+ * feedback smears it; 24 come close); each costs a full-screen blended
+ * quad: MEASURED at 1920 x 1080 on the PiStorm 2.25 ms (6 copies 29 fps,
+ * 24 copies 13 fps), on the A4000D about 14 ms at 640 x 480. So PiStorm3D
+ * draws 6 at 1920 x 1080, 13 at 1280 x 720, 24 at 640 x 480; RadeonGL 6
+ * at 640 x 480. Doom64MeltCopies=n (1-32) sets the count (a test aid). */
 #define AMIGA_MELT_BINS 6
+#define AMIGA_MELT_BINS_BUDGET_MAX 24
+#define AMIGA_MELT_BINS_MAX 32
+static int amiga_melt_bins;
 #define AMIGA_MELT_MAXD ((AMIGA_MELT_STEPS - 1) * AMIGA_MELT_STEPS / 2)
 
 static float amiga_melt_p[AMIGA_MELT_MAXD + 1];
@@ -183,7 +196,7 @@ static float amiga_melt_p[AMIGA_MELT_MAXD + 1];
  * amiga_melt_p, maxd its last half-pixel), at brightness b */
 static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
 	static vtx_t q[4];
-	float cut[AMIGA_MELT_BINS];
+	float cut[AMIGA_MELT_BINS_MAX];
 	float w, wsum, dsum, total;
 	float red;
 	int bin, d, j;
@@ -193,9 +206,21 @@ static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
 
 	bb = (byte)(b * 255.0f + 0.5f);
 	total = 0.0f;
-	for (j = 0; j < AMIGA_MELT_BINS; j++) {
-		cut[j] = (float)(j + 1) / (float)AMIGA_MELT_BINS;
+	for (j = 0; j < amiga_melt_bins; j++) {
+		cut[j] = (float)(j + 1) / (float)amiga_melt_bins;
 	}
+
+	/* the picture unshifted underneath: upstream's moved quad leaves the
+	 * rows above it as they were, so they keep the picture; without it
+	 * those rows stayed black under the copies, a dark band at the top that
+	 * grew from step 60 on (host sheet melt_sheet.py, 2026-11-14) */
+	for (j = 0; j < 4; j++) {
+		q[j] = base[j];
+	}
+	dglSetVertexColor(q, D_RGBA(bb, bb, bb, 0xff), 4);
+	dglDisable(GL_BLEND);   /* opaque: no read of the frame */
+	GL_Draw2DQuad(q, 1);
+	dglEnable(GL_BLEND);
 
 	/* the copies, from the smallest shift up; copy i at the alpha that
 	 * keeps the blend an average: w_i / (w_0 + ... + w_i) */
@@ -210,7 +235,7 @@ static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
 		w = amiga_melt_p[d];
 		wsum += w;
 		dsum += w * (float)d;
-		if ((bin < AMIGA_MELT_BINS - 1 && total + wsum >= cut[bin] - 1e-6f && wsum > 0.0f) || d == maxd) {
+		if ((bin < amiga_melt_bins - 1 && total + wsum >= cut[bin] - 1e-6f && wsum > 0.0f) || d == maxd) {
 			float shift;
 			float alpha;
 
@@ -227,7 +252,7 @@ static void Amiga_MeltDraw(const vtx_t* base, int maxd, int steps, float b) {
 			dglSetVertexColor(q, D_RGBA(bb, bb, bb, (byte)(alpha * 255.0f + 0.5f)), 4);
 			GL_Draw2DQuad(q, 1);
 			wsum = dsum = 0.0f;
-			while (bin < AMIGA_MELT_BINS - 1 && total >= cut[bin] - 1e-6f) {
+			while (bin < amiga_melt_bins - 1 && total >= cut[bin] - 1e-6f) {
 				bin++;
 			}
 		}
@@ -266,8 +291,30 @@ static void Amiga_MeltScreen(void) {
 	M_ClearMenus();
 	allowmenu = false;
 
+	{
+		static int env_copies = -1;
+		long budget;
+
+		if (env_copies < 0) {
+			env_copies = Amiga_EnvInt("Doom64MeltCopies", 0);
+		}
+		if (env_copies >= 1 && env_copies <= AMIGA_MELT_BINS_MAX) {
+			amiga_melt_bins = env_copies;
+		}
+		else {
+			budget = (Amiga_PiStorm3D() ? 1920L * 1080L : 640L * 480L) * AMIGA_MELT_BINS;
+			amiga_melt_bins = (int)(budget / ((long)video_width * (long)video_height));
+			if (amiga_melt_bins < AMIGA_MELT_BINS) {
+				amiga_melt_bins = AMIGA_MELT_BINS;
+			}
+			if (amiga_melt_bins > AMIGA_MELT_BINS_BUDGET_MAX) {
+				amiga_melt_bins = AMIGA_MELT_BINS_BUDGET_MAX;
+			}
+		}
+		I_Printf("[wipe] %d copies at %d x %d\n", amiga_melt_bins, video_width, video_height);
+	}
 	tc = Amiga_Ticks();
-	I_Printf("[wipe] starts at frame %lu\n", Amiga_VideoFrames());
+	I_Printf("[wipe] starts at frame %lu, %lu ms\n", Amiga_VideoFrames(), tc);
 	wipeMeltTexture = GL_ScreenToTexture();
 
 	padw = GL_PadTextureDims(video_width);
@@ -372,7 +419,7 @@ static void Amiga_MeltScreen(void) {
 	}
 	GL_SetDefaultCombiner();
 	GL_SetState(GLSTATE_BLEND, 0);
-	GL_UnloadTexture(&wipeMeltTexture);
+	GL_UnloadScreenTexture(&wipeMeltTexture);
 	GL_ResetTextures();     /* see WIPE_FadeScreen */
 	allowmenu = true;
 }
@@ -483,7 +530,7 @@ void WIPE_MeltScreen(void) {
 	GL_SetTextureMode(GL_MODULATE);
 	GL_SetDefaultCombiner();
 	GL_SetState(GLSTATE_BLEND, 0);
-	GL_UnloadTexture(&wipeMeltTexture);
+	GL_UnloadScreenTexture(&wipeMeltTexture);
 
 	//
 	// fade screen out

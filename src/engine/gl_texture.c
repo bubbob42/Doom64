@@ -494,6 +494,128 @@ void GL_BindSpriteTexture(int spritenum, int pal) {
 	}
 }
 
+#ifdef DOOM64_AMIGA
+/* The wipes' capture on RadeonGL into the bound texture (width x height,
+ * the padded size; the wipes draw only video_width x video_height of it).
+ * RadeonGL reads the frame back over PCI and uploads what it read: 1.1 s
+ * for upstream's 1024 x 512 on the A4000D at 640 x 480 (MEASURED
+ * 2026-11-13), so only the picture is copied. 1: done, 0: upstream's
+ * padded copy (Doom64Tune=Q). */
+static int Amiga_ScreenToTexture(int width, int height) {
+	static int upstream_copy = -1;
+	unsigned long t0 = Amiga_Ticks();
+
+	if (upstream_copy < 0) {
+		upstream_copy = Amiga_Tune('Q');
+	}
+	if (upstream_copy) {
+		return 0;
+	}
+	dglTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, 0);
+	dglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, video_width, video_height);
+	I_Printf("[wipe] the frame copied by the library: %lu ms\n", Amiga_Ticks() - t0);
+	return 1;
+}
+
+/* The wipes' capture on PiStorm3D 30, which has two traps:
+ *
+ * It takes glTexImage2D's NULL ("no data yet") for an address and reads
+ * the texture's bytes from address 0 on. MEASURED 2026-11-14 at 1920 x
+ * 1080 (the user: "a long pause before the melt, almost a minute"): the
+ * empty 2048 x 2048 GL_RGB texture took 16.5 s -- 12 MB, exactly
+ * $000000-$BFFFFF, chip RAM and the CIAs over the Amiga's bus at 1.3 us a
+ * byte -- and as GL_RGBA (16 MB, up to the custom chips at $DFF000) the
+ * PiStorm froze and rebooted. So it never gets NULL.
+ *
+ * It keeps a deleted texture's memory: 16.4 MB more in use after each
+ * restart at 1920 x 1080, three restarts in a row (MEASURED the same day).
+ * So the capture texture is kept for the next wipe (GL_UnloadScreenTexture
+ * leaves it) and only the picture replaced; a screen change deletes it
+ * with its context (GL_ReleaseTextures).
+ *
+ * With the own present the frame comes from the bitmap the context draws
+ * into (PanFlip_ReadFrame, 13 ms); the first capture uploads it with the
+ * padding zeroed in one go (2048 x 2048: 357 ms), later ones only the
+ * picture (1920 x 1080: 173 ms). In a window the library copies it. */
+static dtexture amiga_capture;
+static int amiga_capture_w, amiga_capture_h;
+
+static dtexture Amiga_PiStormCapture(void) {
+	int width = GL_PadTextureDims(video_width);
+	int height = GL_PadTextureDims(video_height);
+	unsigned long t0 = Amiga_Ticks();
+	unsigned long t1;
+	byte* buf;
+	int y, fresh, own;
+
+	dglEnable(GL_TEXTURE_2D);
+	if (amiga_capture != 0 && (amiga_capture_w != width || amiga_capture_h != height)) {
+		GL_UnloadTexture(&amiga_capture);
+	}
+	fresh = (amiga_capture == 0);
+	if (fresh) {
+		dglGenTextures(1, &amiga_capture);
+		dglBindTexture(GL_TEXTURE_2D, amiga_capture);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, DGL_CLAMP);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, DGL_CLAMP);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		dglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		amiga_capture_w = width;
+		amiga_capture_h = height;
+	}
+	else {
+		dglBindTexture(GL_TEXTURE_2D, amiga_capture);
+	}
+
+	own = 0;
+	if (fresh) {
+		/* the whole padded texture, zeroed, the frame (if any) in its rows */
+		buf = (byte*)Z_Calloc(width * height * 4, PU_STATIC, 0);
+		own = PanFlip_Active() && PanFlip_ReadFrame(buf, video_width, video_height, width * 4);
+		t1 = Amiga_Ticks();
+		dglTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+		Z_Free(buf);
+	}
+	else {
+		buf = NULL;
+		if (PanFlip_Active()) {
+			buf = (byte*)Z_Malloc(video_width * video_height * 4, PU_STATIC, 0);
+			own = PanFlip_ReadFrame(buf, video_width, video_height, video_width * 4);
+		}
+		t1 = Amiga_Ticks();
+		if (own) {
+			dglTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, video_width, video_height, GL_RGBA,
+				GL_UNSIGNED_BYTE, buf);
+		}
+		if (buf != NULL) {
+			Z_Free(buf);
+		}
+	}
+	if (!own) {
+		dglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, video_width, video_height);
+	}
+	I_Printf("[wipe] the frame %s into the %s texture: read %lu ms, upload %lu ms\n",
+		own ? "from the own present's bitmap" : "copied by the library",
+		fresh ? "new" : "kept", t1 - t0, Amiga_Ticks() - t1);
+	return amiga_capture;
+}
+#endif
+
+//
+// GL_UnloadScreenTexture
+// A wipe's GL_ScreenToTexture texture, done with
+//
+
+void GL_UnloadScreenTexture(dtexture* texture) {
+#ifdef DOOM64_AMIGA
+	if (*texture != 0 && *texture == amiga_capture) {
+		*texture = 0;   /* kept for the next wipe (PiStorm3D) */
+		return;
+	}
+#endif
+	GL_UnloadTexture(texture);
+}
+
 //
 // GL_ScreenToTexture
 //
@@ -502,6 +624,12 @@ dtexture GL_ScreenToTexture(void) {
 	dtexture id;
 	int width;
 	int height;
+
+#ifdef DOOM64_AMIGA
+	if (Amiga_PiStorm3D()) {
+		return Amiga_PiStormCapture();
+	}
+#endif
 
 	dglEnable(GL_TEXTURE_2D);
 
@@ -515,6 +643,12 @@ dtexture GL_ScreenToTexture(void) {
 
 	width = GL_PadTextureDims(video_width);
 	height = GL_PadTextureDims(video_height);
+
+#ifdef DOOM64_AMIGA
+	if (Amiga_ScreenToTexture(width, height)) {
+		return id;
+	}
+#endif
 
 	dglTexImage2D(
 		GL_TEXTURE_2D,
@@ -1127,6 +1261,7 @@ void GL_ReleaseTextures(void) {
 	int i;
 
 	GL_DumpTextures();
+	GL_UnloadTexture(&amiga_capture);
 	GL_UnloadTexture(&dummytexture);
 	GL_UnloadTexture(&envtexture);
 	for (i = 0; i < amiga_env_n; i++) {

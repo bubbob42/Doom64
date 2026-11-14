@@ -339,7 +339,32 @@ void R_PrecacheLevel(void) {
 	mobj_t* mo;
 
 	CON_DPrintf("--------R_PrecacheLevel--------\n");
+#ifdef DOOM64_AMIGA
+	/* A restart of the same map (Restart Level, or Use after dying: upstream
+	 * reloads the level from scratch) needs exactly the textures that are
+	 * loaded: they are kept instead of being thrown away and decoded and
+	 * uploaded again (5.4 s on the A4000D, MEASURED 2026-11-13). Nothing
+	 * rewrites a world texture in play; the fire sky's is rewritten whole
+	 * on its next draw (R_DrawFire), as after a fresh upload. Another map
+	 * dumps them as upstream does, and so does Doom64Tune=A (every load). */
+	{
+		static int precached_map = -1;
+		static int dump_always = -1;
+
+		if (dump_always < 0) {
+			dump_always = Amiga_Tune('A');
+		}
+		if (dump_always || gamemap != precached_map) {
+			GL_DumpTextures();
+		}
+		else {
+			I_Printf("[amiga] the same map again: its textures kept\n");
+		}
+		precached_map = gamemap;
+	}
+#else
 	GL_DumpTextures();
+#endif
 
 	texturepresent = (char*)Z_Alloca(numtextures);
 	spritepresent = (char*)Z_Alloca(NUMSPRITES);

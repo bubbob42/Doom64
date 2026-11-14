@@ -61,6 +61,7 @@ extern word* spriteheight;
 
 void        GL_InitTextures(void);
 void        GL_UnloadTexture(dtexture* texture);
+void        GL_UnloadScreenTexture(dtexture* texture);
 void        GL_SetTextureUnit(int unit, int enable);
 void        GL_SetTextureMode(int mode);
 void        GL_SetCombineState(int combine);

@@ -108,6 +108,17 @@ static unsigned long UsSince(const struct timeval *a, const struct timeval *b)
 }
 
 /* PiStorm3D without a synced flip of its own? */
+/* minigl.library is PiStorm3D (its id string) */
+int Amiga_PiStorm3D(void)
+{
+	const char *id;
+
+	if (MiniGLBase == NULL)
+		return 0;
+	id = (const char *) MiniGLBase->lib_IdString;
+	return id != NULL && strstr(id, "PiStorm3D") != NULL;
+}
+
 int PanFlip_Wanted(void)
 {
 	struct Library *card;
@@ -327,6 +338,30 @@ struct Window *PanFlip_Window(void)
 int PanFlip_Active(void)
 {
 	return pf_scr != NULL;
+}
+
+/* The frame last drawn, from the bitmap the context draws into (pf_off,
+ * ours, in the Pi's memory), as RGBA bytes with the rows from the bottom
+ * as a texture's go (glCopyTexSubImage2D's order): w x h into rgba, stride
+ * bytes a row (a padded texture's width x 4: no second copy). The wipes' capture: PiStorm3D 30's glCopyTexSubImage2D took
+ * 16.9 s for the 2048 x 2048 texture of a 1920 x 1080 screen (MEASURED
+ * 2026-11-14, the user: "a long pause before the melt, almost a minute").
+ * Called after the frame's present (its render is done). 1: read. */
+int PanFlip_ReadFrame(unsigned char *rgba, int w, int h, int stride)
+{
+	struct RastPort rp;
+	int y;
+
+	if (pf_off == NULL || CyberGfxBase == NULL || w > pf_w || h > pf_h || w <= 0 || h <= 0)
+		return 0;
+	InitRastPort(&rp);
+	rp.BitMap = pf_off;
+	for (y = 0; y < h; y++) {
+		if (ReadPixelArray(rgba + (ULONG) y * (ULONG) stride, 0, 0, (UWORD) stride, &rp,
+				0, (UWORD) (h - 1 - y), (UWORD) w, 1, RECTFMT_RGBA) == 0 && y == 0)
+			return 0;
+	}
+	return 1;
 }
 
 /* after mglSwitchDisplay (which waits for the frame's render): the frame

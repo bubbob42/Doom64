@@ -548,6 +548,9 @@ void M_ConfirmRestart(int choice) {
 
 void M_RestartLevel(int choice) {
 	if (!netgame) {
+#ifdef DOOM64_AMIGA
+		I_Printf("[restart] Restart Level chosen at %lu ms\n", Amiga_Ticks());
+#endif
 		gameaction = ga_loadlevel;
 		nextmap = gamemap;
 		players[consoleplayer].playerstate = PST_REBORN;

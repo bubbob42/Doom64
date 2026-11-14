@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.3 (14.11.2026)
+@$VER: Doom64.guide 0.4 (14.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.3@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 0.4@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -117,6 +117,7 @@ of their own, which stays open after the game until you close it.
 
 The first moments of a level load its textures (about half a second on a
 PiStorm, five on an A4000D with a 68060); the level then fades in.
+Restarting the same level (Restart Level, or Use after dying) keeps them.
 
 Ctrl-C, Quit Game in the menu, or the window's close gadget (in a window)
 end it cleanly; the settings are saved.
@@ -294,6 +295,10 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.4 (14.11.2026)  restarting a level: on a PiStorm no pause before the
+                  melt (16.9 s at 1920 x 1080, now 0.4 s) and no memory
+                  lost; the level's textures are kept; the melt without
+                  the dark band at the top, smoother on smaller screens
 0.3 (14.11.2026)  Sound Output (Paula or AHI) in the game; Display
                   Sync ScrollVPort, now the default, and
                   ChangeScreenBuffer; on a PiStorm no mouse pointer and

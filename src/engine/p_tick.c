@@ -332,7 +332,17 @@ void P_Stop(void) {
 	}
 
 	// free level tags
+#ifdef DOOM64_AMIGA
+	{
+		unsigned long t0 = Amiga_Ticks();
+
+		Z_FreeTags(PU_LEVEL, PU_PURGELEVEL - 1);
+		I_Printf("[restart] P_Stop at %lu ms: the level's memory freed in %lu ms\n",
+			t0, Amiga_Ticks() - t0);
+	}
+#else
 	Z_FreeTags(PU_LEVEL, PU_PURGELEVEL - 1);
+#endif
 
 	if (automapactive) {
 		AM_Stop();

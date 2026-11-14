@@ -149,8 +149,18 @@ a level's textures load in 0.45 s instead of 1.85 s on the PiStorm, 5.4 s
 instead of 7.0 s on the A4000D; decoded PNG lumps stay cached while more
 than 32 MB of fast RAM is free). `U` the level-restart melt as upstream draws it (it
 reads the whole screen back after each of its 80 steps: melt and fade
-101 s on the A4000D; the port computes the smear from one capture, six
-copies a frame, stepped by the clock: 5.7 s there). `T` makes
+101 s on the A4000D; the port computes the smear from one capture, drawn
+as copies over the picture unshifted, stepped by the clock: 5.7 s there;
+`Doom64MeltCopies=n` sets the number of copies, otherwise as many as fit
+the drawing of six full screens at 1920 x 1080 on PiStorm3D or 640 x 480
+elsewhere, 6 to 24). `A` throws a level's textures away and loads them
+again when the same map restarts (Restart Level, or Use after dying;
+5.4 s on the A4000D, 0.45 s on the PiStorm; the port keeps them). `Q`
+copies the wipes' capture at the padded texture size, as upstream (the
+port copies only the picture; on PiStorm3D it reads the frame from its
+own bitmap and keeps the capture texture: PiStorm3D reads a NULL
+`glTexImage2D` from address 0 -- 16.9 s before a melt at 1920 x 1080 --
+and does not free a deleted texture's memory). `T` makes
 `Doom64Profile` cover a level's texture upload instead of its frames. `K`
 runs upstream's sight check, floor/ceiling tests, PNG decoding and light
 colour conversion beside the new ones and prints how often they differ at
@@ -188,6 +198,9 @@ with `DPROF=1` does all of it on a real Amiga.
                                  starts it; the settings saved at the quit
     gmake autotest T=MenuBindings  FS-UAE: the Bindings page (render the
                                  frame with RadeonGL's r200view)
+    gmake autotest T=WipeDump    FS-UAE: Restart Level, a frame of the melt
+                                 dumped (two passes: the first finds it)
+    gmake autotest T=RestartMenu FS-UAE: Restart Level, then the menu
     gmake autotest T=InstallRun  FS-UAE: the Installer at NOVICE and AVERAGE,
                                  then the installed game and its guide
     gmake release-drawer         the package drawer as DEV:Release/Doom64
