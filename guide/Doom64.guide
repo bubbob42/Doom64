@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.8 (15.11.2026)
+@$VER: Doom64.guide 0.9 (15.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.8@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 0.9@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -340,6 +340,10 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.9 (15.11.2026)  the monsters' other palettes load with the level again
+                  (no decoding in play; the intro's load 1.5 s longer),
+                  the game logic faster with the same results (the intro
+                  on the A4000D 15.5 -> 17.4 fps)
 0.8 (15.11.2026)  sprites drawn in batches where the picture stays the
                   same (the intro on the A4000D 3% faster)
 0.7 (15.11.2026)  levels load faster: zlib inflates the pictures, the

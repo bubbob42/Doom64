@@ -188,11 +188,70 @@ angle_t R_PointToAngle(fixed_t x, fixed_t y) {
 // Returns side 0 (front) or 1 (back).
 //
 
+#ifdef DOOM64_AMIGA
+/* R_PointOnSide's two products have a whole number on one side (the
+ * node's F2INT'ed dx and dy): Amiga_FixedMulInt gives Amiga_FixedMul's
+ * result with two 32-bit products instead of four 16-bit ones and the
+ * sign corrections (fixed_amiga.h; test/host/fixed_test.c checks every
+ * whole number). R_PointInSubsector -- every thing's move, P_TryMove's
+ * checks and P_SetThingPosition: 15% of the game logic in MAP33 on the
+ * A4000D (MEASURED 2026-11-15, R_PointOnSide 62 and R_PointInSubsector
+ * 22 of 567 samples under P_Ticker) -- walks the nodes with the test
+ * inlined. The same side for every point and node, so the same subsector
+ * and the same BSP walk. Doom64Tune=n: upstream's FixedMul and calls. */
+static int amiga_pos_upstream = -1;
+
+static inline __attribute__((always_inline)) int Amiga_PointOnSide(fixed_t x, fixed_t y,
+	const node_t* node) {
+	fixed_t    dx;
+	fixed_t    dy;
+
+	if (!node->dx) {
+		if (x <= node->x) {
+			return node->dy > 0;
+		}
+
+		return node->dy < 0;
+	}
+	if (!node->dy) {
+		if (y <= node->y) {
+			return node->dx < 0;
+		}
+
+		return node->dx > 0;
+	}
+
+	dx = (x - node->x);
+	dy = (y - node->y);
+
+	// Try to quickly decide by looking at sign bits.
+	if ((node->dy ^ node->dx ^ dx ^ dy) & 0x80000000) {
+		if ((node->dy ^ dx) & 0x80000000) {
+			// (left is negative)
+			return 1;
+		}
+		return 0;
+	}
+
+	// FixedMul(F2INT(node->dy), dx) < FixedMul(dy, F2INT(node->dx))
+	return Amiga_FixedMulInt(F2INT(node->dx), dy) >= Amiga_FixedMulInt(F2INT(node->dy), dx);
+}
+#endif
+
 int R_PointOnSide(fixed_t x, fixed_t y, node_t* node) {
 	fixed_t    dx;
 	fixed_t    dy;
 	fixed_t    left;
 	fixed_t    right;
+
+#ifdef DOOM64_AMIGA
+	if (amiga_pos_upstream < 0) {
+		amiga_pos_upstream = Amiga_Tune('n');
+	}
+	if (!amiga_pos_upstream) {
+		return Amiga_PointOnSide(x, y, node);
+	}
+#endif
 
 	if (!node->dx) {
 		if (x <= node->x) {
@@ -293,6 +352,19 @@ subsector_t* R_PointInSubsector(fixed_t x, fixed_t y) {
 	}
 
 	nodenum = numnodes - 1;
+
+#ifdef DOOM64_AMIGA
+	if (amiga_pos_upstream < 0) {
+		amiga_pos_upstream = Amiga_Tune('n');
+	}
+	if (!amiga_pos_upstream) {
+		while (!(nodenum & NF_SUBSECTOR)) {
+			node = &nodes[nodenum];
+			nodenum = node->children[Amiga_PointOnSide(x, y, node)];
+		}
+		return &subsectors[nodenum & ~NF_SUBSECTOR];
+	}
+#endif
 
 	while (!(nodenum & NF_SUBSECTOR)) {
 		node = &nodes[nodenum];
@@ -479,11 +551,12 @@ void R_PrecacheLevel(void) {
 	 * on the A4000D -- first 300 tics: 112 sprite textures decoded in play,
 	 * about a second on the A4000D): every projectile with its explosion
 	 * (they exist only once fired), puffs and blood. The same textures,
-	 * only sooner. The other palettes of the things present (upstream's
-	 * TODO below) only with Doom64Tune=x: the intro's marines alone
-	 * (palettes 1 and 2 of the player's sprite) cost 1.5 s of its 7.5 s
-	 * load on the A4000D (MEASURED 2026-11-14; the projectiles 0.9 s,
-	 * puffs and blood 0.2 s), and play needs few of those frames early on.
+	 * only sooner. And the other palettes of the things present (upstream's
+	 * TODO below): the intro's marines (palettes 1 and 2 of the player's
+	 * sprite) cost 1.5 s more load on the A4000D, but the intro's first
+	 * 10 s then run at 15.0 instead of 13.2 fps, no frame decoded in play
+	 * (MEASURED 2026-11-14/15; the projectiles 0.9 s, puffs and blood
+	 * 0.2 s). Doom64Tune=x: palette 0 only, the others decoded when drawn.
 	 * Doom64Tune=p: only upstream's (palette 0 of the things present). */
 	{
 		static int upstream = -1;
@@ -493,7 +566,7 @@ void R_PrecacheLevel(void) {
 		}
 		dmemset(amiga_sprite_pals, 0, sizeof(amiga_sprite_pals));
 		if (!upstream) {
-			for (mo = mobjhead.next; mo != &mobjhead && Amiga_Tune('x'); mo = mo->next) {
+			for (mo = mobjhead.next; mo != &mobjhead && !Amiga_Tune('x'); mo = mo->next) {
 				if (mo->info->palette > 0 && mo->info->palette < 8) {
 					amiga_sprite_pals[mo->sprite] |= (byte)(1 << mo->info->palette);
 				}

@@ -18,6 +18,8 @@ untouched for some game tics (-quitafter), then quit.
              keeps more of the stack per sample
   DTRACE=1   the serial trace (Doom64Trace)
   DTUNE=xy   test switches for the run (Doom64Tune, see amiga/sys_amiga.c users)
+  DENV=a=1,b=2  further variables for the run (e.g. Doom64Phases=1,
+             Doom64WorldHash=50), set before and unset after it
   DRESTART=f,w,h[,f,w,h...]  open the screen anew in w x h at frame f
              (Doom64Restart: Options > Video's live mode change)
   DLIMIT=s   how long to wait for the end (default 600)
@@ -235,6 +237,9 @@ def main():
         lines.append('SetEnv Doom64Tune %s' % os.environ['DTUNE'])
     if os.environ.get('DRESTART'):
         lines.append('SetEnv Doom64Restart %s' % os.environ['DRESTART'])
+    extra = [kv.split('=', 1) for kv in os.environ.get('DENV', '').split(',') if '=' in kv]
+    for k, v in extra:
+        lines.append('SetEnv %s %s' % (k, v))
     lines += ['%s/Doom64 -warp %s -skill 3 -quitafter %s %s%s >>%s/%s.out' %
               (DEST, os.environ.get('DMAP', '1'), os.environ.get('DTICS', '600'), sound, args,
                LOG, tag),
@@ -242,7 +247,7 @@ def main():
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',
               'UnSetEnv RadeonGLLog', 'UnSetEnv Doom64Profile', 'UnSetEnv Doom64ProfileLongs',
               'UnSetEnv Doom64Tune', 'UnSetEnv Doom64Restart', 'UnSetEnv Doom64ShotMenu',
-              ] + (['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH'] if libs_q is not None else []) + [
+              ] + ['UnSetEnv %s' % k for k, v in extra] + (['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH'] if libs_q is not None else []) + [
               'Copy %s/#? TO %s QUIET' % (LOG, DEST),
               'Delete >NIL: %s ALL QUIET FORCE' % LOG,
               'Echo >%s/done done' % DEST]

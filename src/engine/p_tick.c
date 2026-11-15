@@ -412,6 +412,129 @@ void P_Drawer(void) {
 
 }
 
+#ifdef DOOM64_AMIGA
+/* Doom64WorldHash=N: a hash of the world after every tic -- every
+ * thing's place, momentum, state, health and target, the sectors'
+ * heights, lights and offsets, the sides' textures, the players and the
+ * random indices -- chained from tic to tic and printed every N tics. The
+ * game logic gives the same world tic for tic, so a change meant to keep
+ * it exact must keep these lines the same; chained, a difference that
+ * comes and goes between two lines still shows (MEASURED 2026-11-15: a
+ * map unit more in P_AproxDistance changed tic 150's world and not 200's).
+ * The test of the game logic's speed-ups; a test aid. */
+extern int rndindex, prndindex;
+
+static unsigned long amiga_wh;
+
+static void Amiga_HashInt(int v) {
+	amiga_wh = (amiga_wh ^ (unsigned long)v) * 16777619UL;
+}
+
+static void Amiga_WorldHash(void) {
+	static int every = -1;
+	mobj_t* mo;
+	int i;
+	int k;
+	int n = 0;
+
+	if (every < 0) {
+		every = Amiga_EnvInt("Doom64WorldHash", 0);
+	}
+	if (every <= 0) {
+		return;
+	}
+	if (leveltime <= 1) {
+		amiga_wh = 2166136261UL;
+	}
+	for (mo = mobjhead.next; mo != &mobjhead; mo = mo->next) {
+		Amiga_HashInt(mo->x);
+		Amiga_HashInt(mo->y);
+		Amiga_HashInt(mo->z);
+		Amiga_HashInt(mo->tid);
+		Amiga_HashInt((int)mo->angle);
+		Amiga_HashInt((int)mo->pitch);
+		Amiga_HashInt(mo->sprite);
+		Amiga_HashInt(mo->frame);
+		Amiga_HashInt(mo->floorz);
+		Amiga_HashInt(mo->ceilingz);
+		Amiga_HashInt(mo->radius);
+		Amiga_HashInt(mo->height);
+		Amiga_HashInt(mo->momx);
+		Amiga_HashInt(mo->momy);
+		Amiga_HashInt(mo->momz);
+		Amiga_HashInt(mo->type);
+		Amiga_HashInt(mo->tics);
+		Amiga_HashInt(mo->state ? (int)(mo->state - states) : -1);
+		Amiga_HashInt(mo->flags);
+		Amiga_HashInt(mo->health);
+		Amiga_HashInt(mo->alpha);
+		Amiga_HashInt(mo->blockflag);
+		Amiga_HashInt(mo->movedir);
+		Amiga_HashInt(mo->movecount);
+		Amiga_HashInt(mo->reactiontime);
+		Amiga_HashInt(mo->threshold);
+		Amiga_HashInt(mo->target ? mo->target->type : -1);
+		Amiga_HashInt(mo->target ? mo->target->x : 0);
+		Amiga_HashInt(mo->tracer ? mo->tracer->x : 0);
+		Amiga_HashInt(mo->subsector ? (int)(mo->subsector - subsectors) : -1);
+		n++;
+	}
+	for (i = 0; i < numsectors; i++) {
+		sector_t* sec = &sectors[i];
+
+		Amiga_HashInt(sec->floorheight);
+		Amiga_HashInt(sec->ceilingheight);
+		Amiga_HashInt(sec->floorpic);
+		Amiga_HashInt(sec->ceilingpic);
+		Amiga_HashInt(sec->lightlevel);
+		Amiga_HashInt(sec->special);
+		Amiga_HashInt(sec->tag);
+		for (k = 0; k < 5; k++) {
+			Amiga_HashInt(sec->colors[k]);
+		}
+		Amiga_HashInt(sec->flags);
+		Amiga_HashInt(sec->xoffset);
+		Amiga_HashInt(sec->yoffset);
+		Amiga_HashInt(sec->soundtraversed);
+	}
+	for (i = 0; i < numsides; i++) {
+		Amiga_HashInt(sides[i].textureoffset);
+		Amiga_HashInt(sides[i].rowoffset);
+		Amiga_HashInt(sides[i].toptexture);
+		Amiga_HashInt(sides[i].bottomtexture);
+		Amiga_HashInt(sides[i].midtexture);
+	}
+	for (i = 0; i < MAXPLAYERS; i++) {
+		player_t* pl = &players[i];
+
+		if (!playeringame[i]) {
+			continue;
+		}
+		Amiga_HashInt(pl->viewz);
+		Amiga_HashInt(pl->viewheight);
+		Amiga_HashInt(pl->deltaviewheight);
+		Amiga_HashInt(pl->bob);
+		Amiga_HashInt(pl->health);
+		Amiga_HashInt(pl->armorpoints);
+		Amiga_HashInt(pl->readyweapon);
+		Amiga_HashInt(pl->pendingweapon);
+		Amiga_HashInt(pl->killcount);
+		Amiga_HashInt(pl->damagecount);
+		Amiga_HashInt(pl->bonuscount);
+		for (k = 0; k < NUMAMMO; k++) {
+			Amiga_HashInt(pl->ammo[k]);
+		}
+	}
+	Amiga_HashInt(rndindex);
+	Amiga_HashInt(prndindex);
+	if (leveltime % every) {
+		return;
+	}
+	I_Printf("[world] tic %d: %08lx, %d things, random %d/%d\n",
+		leveltime, amiga_wh, n, rndindex, prndindex);
+}
+#endif
+
 //
 // P_Ticker
 //
@@ -477,6 +600,10 @@ int P_Ticker(void) {
 
 	// for par times
 	leveltime++;
+
+#ifdef DOOM64_AMIGA
+	Amiga_WorldHash();
+#endif
 
 	return gameaction;
 }

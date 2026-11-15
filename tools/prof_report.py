@@ -19,6 +19,10 @@ tools/hw/doom64_run.py DPROF=1 fetches it to build/hw/<tag>.prof).
               without a list -- library samples are shown as 1 KB pages
               relative to the glTexCoord2f hook ("lib?+0x1400").
 
+--under F keeps only the samples with program function F at the PC or on
+the stack (_P_Ticker: the game logic alone -- D_MiniLoop calls it, not
+G_Ticker).
+
 Four tables: the split (program / library / outside / waiting), the hot
 functions, the program functions whose calls the library time belongs to
 (the first return address into the program on the stack after the PC: the
@@ -125,6 +129,8 @@ def main():
                     help='code size of the library (with --libfuncs; default 0.11)')
     ap.add_argument('--slot', type=int, help='the PC slot, when the guess is wrong')
     ap.add_argument('--top', type=int, default=40)
+    ap.add_argument('--under', help='only the samples with this program function '
+                    'at the PC or on the stack (e.g. _G_Ticker: the game logic alone)')
     a = ap.parse_args()
 
     data = open(a.samples, 'rb').read()
@@ -196,6 +202,20 @@ def main():
         if best is None:
             raise SystemExit('no slot holds code addresses in 60% of the samples: try --slot')
         slot = best[0]
+
+    if a.under:
+        def under(s):
+            w = where(s[slot])
+            if w and w[0] == 'prog' and w[1] == a.under:
+                return True
+            return any(is_return(v) and pnames.name(v - pbase) == a.under
+                       for v in stack_words(s, slot))
+        kept = [s for s in running if under(s)]
+        print('--under %s: %d of %d running samples (%.1f%%)'
+              % (a.under, len(kept), len(running), 100.0 * len(kept) / len(running)))
+        running = kept
+        if not running:
+            raise SystemExit('no sample under %s' % a.under)
 
     flat = collections.Counter()
     side = collections.Counter()

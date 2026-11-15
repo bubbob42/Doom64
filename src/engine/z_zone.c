@@ -128,6 +128,130 @@ void Z_Init(void) {
 #endif
 }
 
+#ifdef DOOM64_AMIGA
+/* Small blocks kept for the next Z_Malloc of the same size. Every block
+ * is a libnix malloc, and libnix's malloc tries exec's Allocate on each
+ * of its memory headers in turn (a semaphore around it) while free looks
+ * for the header that holds the block: with a level's ~38 MB in blocks,
+ * the things spawned and removed in play (missiles, puffs, blood, smoke:
+ * a mobj each) cost 12% of the game logic in MAP33, the intro, on the
+ * A4000D (MEASURED 2026-11-15: malloc, free and exec under them, 69 of
+ * 567 samples under P_Ticker). A freed block of a size seen before goes
+ * onto that size's list instead, and a Z_Malloc of the size takes it back
+ * -- the same memory a malloc would give, only found sooner: the game
+ * logic does not see which block it gets (the world hash, Doom64WorldHash,
+ * stays the same). Up to AMIGA_ZC_SIZES sizes of at most AMIGA_ZC_MAX
+ * bytes, AMIGA_ZC_KEEP blocks each; a size gets its list from a block of
+ * play (PU_LEVEL, PU_LEVSPEC, the frame's PU_AUTO -- Z_FreeAlloca's
+ * blocks are kept too), not from the start's strings, which took all
+ * eight lists before the first mobj was freed (MEASURED 2026-11-15:
+ * 174 of 5810 Z_Mallocs). A failed malloc frees them all.
+ * Doom64Tune=Z: every block malloc'd and freed, as upstream. */
+#define AMIGA_ZC_SIZES  8
+#define AMIGA_ZC_MAX    512
+#define AMIGA_ZC_KEEP   256
+
+typedef struct {
+	int         size;       /* the user's size, 0: a free slot */
+	int         count;
+	memblock_t* head;       /* through ->next */
+} amiga_zc_t;
+
+static amiga_zc_t amiga_zc[AMIGA_ZC_SIZES];
+static int amiga_zc_on = -1;
+static unsigned long amiga_zc_mallocs, amiga_zc_hits, amiga_zc_puts;
+
+static amiga_zc_t* Amiga_ZCacheFind(int size, boolean claim) {
+	int i;
+
+	if (amiga_zc_on < 0) {
+		amiga_zc_on = !Amiga_Tune('Z');
+	}
+	if (!amiga_zc_on || size > AMIGA_ZC_MAX) {
+		return NULL;
+	}
+	for (i = 0; i < AMIGA_ZC_SIZES; i++) {
+		if (amiga_zc[i].size == size) {
+			return &amiga_zc[i];
+		}
+	}
+	if (claim) {
+		for (i = 0; i < AMIGA_ZC_SIZES; i++) {
+			if (amiga_zc[i].size == 0) {
+				amiga_zc[i].size = size;
+				return &amiga_zc[i];
+			}
+		}
+	}
+	return NULL;
+}
+
+/* a block already out of its tag's list: kept (true) or not */
+static boolean Amiga_ZCachePut(memblock_t* block) {
+	amiga_zc_t* zc = Amiga_ZCacheFind(block->size, block->tag == PU_LEVEL
+		|| block->tag == PU_LEVSPEC || block->tag == PU_AUTO);
+
+	if (zc == NULL || zc->count >= AMIGA_ZC_KEEP) {
+		return false;
+	}
+	block->id = 0;          /* a second Z_Free of it fails as upstream's */
+	block->next = zc->head;
+	zc->head = block;
+	zc->count++;
+	amiga_zc_puts++;
+	return true;
+}
+
+static memblock_t* Amiga_ZCacheGet(int size) {
+	amiga_zc_t* zc = Amiga_ZCacheFind(size, false);
+	memblock_t* block;
+
+	amiga_zc_mallocs++;
+	if (zc == NULL || zc->head == NULL) {
+		return NULL;
+	}
+	block = zc->head;
+	zc->head = block->next;
+	zc->count--;
+	amiga_zc_hits++;
+	return block;
+}
+
+/* every kept block back to libnix (a malloc failed) */
+static boolean Amiga_ZCacheFlush(void) {
+	boolean any = false;
+	int i;
+
+	for (i = 0; i < AMIGA_ZC_SIZES; i++) {
+		while (amiga_zc[i].head != NULL) {
+			memblock_t* block = amiga_zc[i].head;
+
+			amiga_zc[i].head = block->next;
+			free(block);
+			any = true;
+		}
+		amiga_zc[i].count = 0;
+	}
+	return any;
+}
+
+/* with Doom64Phases: how often a Z_Malloc found its block kept */
+void Amiga_ZoneReport(void) {
+	int i;
+
+	if (amiga_phases <= 0 || amiga_zc_mallocs == 0) {
+		return;
+	}
+	I_Printf("[zone] %lu Z_Mallocs, %lu from the kept blocks, %lu blocks kept on Z_Free\n",
+		amiga_zc_mallocs, amiga_zc_hits, amiga_zc_puts);
+	for (i = 0; i < AMIGA_ZC_SIZES; i++) {
+		if (amiga_zc[i].size) {
+			I_Printf("[zone]   %4d bytes: %d kept now\n", amiga_zc[i].size, amiga_zc[i].count);
+		}
+	}
+}
+#endif
+
 //
 // Z_Free
 //
@@ -148,6 +272,9 @@ void (Z_Free)(void* ptr, const char* file, int line) {
 
 	Z_RemoveBlock(block);
 
+#ifdef DOOM64_AMIGA
+	if (!Amiga_ZCachePut(block))
+#endif
 	// Free back to system
 	free(block);
 
@@ -238,6 +365,15 @@ void* (Z_Malloc)(int size, int tag, void* user, const char* file, int line) {
 
 	newblock = NULL;
 
+#ifdef DOOM64_AMIGA
+	newblock = Amiga_ZCacheGet(size);
+	if (newblock == NULL && !(newblock = (memblock_t*)malloc(sizeof(memblock_t) + size))) {
+		if (Amiga_ZCacheFlush()) {
+			newblock = (memblock_t*)malloc(sizeof(memblock_t) + size);
+		}
+	}
+	if (newblock == NULL)
+#endif
 	if (!(newblock = (memblock_t*)malloc(sizeof(memblock_t) + size))) {
 		if (Z_ClearCache(sizeof(memblock_t) + size)) {
 			newblock = (memblock_t*)malloc(sizeof(memblock_t) + size);
@@ -374,6 +510,9 @@ void (Z_FreeTags)(int lowtag, int hightag, const char* file, int line) {
 				*block->user = NULL;
 			}
 
+#ifdef DOOM64_AMIGA
+			if (i != PU_AUTO || !Amiga_ZCachePut(block))
+#endif
 			free(block);
 
 			// Jump to the next in the chain

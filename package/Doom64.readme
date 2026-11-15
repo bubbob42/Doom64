@@ -102,6 +102,9 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.9  the monsters' other palettes load with the level again (no decoding
+     in play; the intro's load 1.5 s longer), the game logic faster with
+     the same results (the intro on the A4000D 15.5 -> 17.4 fps)
 0.8  sprites drawn in batches where the picture stays the same (the intro
      on the A4000D 3% faster)
 0.7  levels load faster: zlib inflates the pictures, the reader keeps its

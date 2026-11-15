@@ -128,6 +128,8 @@ extern int amiga_phases;
 void Amiga_PhaseMark_(int phase);
 #define Amiga_PhaseMark(p) do { if (amiga_phases) Amiga_PhaseMark_(p); } while (0)
 void Amiga_PhaseReport(void);
+/* z_zone.c: the kept small blocks' use (with Doom64Phases), at -quitafter */
+void Amiga_ZoneReport(void);
 int Amiga_RewrapOnBind(void);
 int Amiga_WorldWrapFixed(void);
 /* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */

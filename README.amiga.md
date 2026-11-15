@@ -177,9 +177,9 @@ picture and inflates into one of the known size (`Doom64Tune=m`: a buffer
 of each per picture), and copies a
 palette picture with alpha a longword a pixel; the loading screen counts
 the textures and the sprites as two steps. The precache adds projectiles,
-puffs and blood; the other palettes of the things present only with
-`Doom64Tune=x` (1.5 s of the intro's load, for frames play needs few of
-early on).
+puffs and blood, and the other palettes of the things present (the
+intro's load on the A4000D 1.5 s longer, its first 10 s at 15.0 instead of
+13.2 fps; `Doom64Tune=x`: palette 0 only, the others decoded in play).
 
 Sprites in batches (`src/engine/r_drawlist.c`): a sprite joins the last
 draw of the same texture, palette, light and state when its screen rectangle
@@ -188,12 +188,45 @@ depth writes, sprites that do not meet give the same picture in either
 order (MAP33: 75 sprite draws a frame -> 43; A4000D +3%). `Doom64Tune=s`: a
 draw a sprite, as upstream.
 
+The game logic (MAP33 on the A4000D, the samples under `P_Ticker`: 17% of
+the frame, about 10 ms; the sight walk is now 30% of it) keeps upstream's
+results tic for tic; two speed-ups took it from 12.6 to 10.0 ms a frame
+(16.5 -> 17.4 fps; same binary, ABBA, 2026-11-15):
+
+- Kept small blocks (`src/engine/z_zone.c`): libnix's malloc tries exec's
+  `Allocate()` on each of its memory headers in turn and free looks for
+  the header that holds the block -- with a level's ~38 MB in blocks, the
+  things spawned and removed in play cost 12% of the game logic. A freed
+  block of play (a mobj, a thinker, a frame's `Z_Alloca`) goes onto its
+  size's list, and a Z_Malloc of that size takes it back (1,140 of the
+  1,180 allocations in 20 s of the intro). `Doom64Tune=Z`: every block
+  malloc'd and freed.
+- `R_PointOnSide` (`src/engine/r_main.c`): one factor of each product is
+  a whole number, so `Amiga_FixedMulInt` gives `FixedMul`'s result from two
+  32-bit products instead of four 16-bit ones and the sign corrections
+  (`test/host/fixed_test.c` checks every whole number against upstream's
+  64-bit formula); `R_PointInSubsector` walks the nodes with the test
+  inlined. Also in the renderer's BSP walk. `Doom64Tune=n`: upstream's.
+
+Both were checked with the world hash below (the same 12 hashes in 600
+tics of the intro as before), the side test also with a frozen frame (the
+same picture), and a deliberately changed build (a map unit more in
+`P_AproxDistance`) changed the hashes.
+
 Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
 game between frames, the view's setup, the BSP walk, walls, flats, the
 sprites' setup and drawing, the rest, the swap) and prints their means at
 `-quitafter`. `Doom64FreezeAt=N` stops the world at game tic N while the
-frames go on, so frame dumps of two builds or switches compare byte for
-byte. `-quitafter N` quits after N game tics; the variable
+frames go on, so a frame of two builds or switches shows the same scene:
+the pictures r200view renders from their RadeonGL dumps compare pixel for
+pixel (the dump files themselves do not: they hold heap addresses that
+differ from run to run). `Doom64WorldHash=N` hashes the world after every tic -- every
+thing's place, momentum, state, health and target, the sectors' heights,
+lights and offsets, the sides' textures, the players, the random indices
+-- chained from tic to tic, and prints it every N tics: a game-logic
+change meant to keep upstream's behaviour must print the same lines
+(`test/auto/LevelHash`: the intro, 600 tics; the hash costs about 1.5 ms
+a tic on the A4000D, so time without it). `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
 `Doom64Shot=N[,M...]` writes those frames as PPM files (read back by the
 library), `Doom64ShotMenu=1` a frame 15 frames after each time a menu opens

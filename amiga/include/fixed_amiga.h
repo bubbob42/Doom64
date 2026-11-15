@@ -44,6 +44,18 @@ static inline int32_t Amiga_FixedMul(int32_t a, int32_t b)
 	return (int32_t) ((phi << 16) | (plo >> 16));
 }
 
+/* FixedMul(i, d) for a whole number i in -32768..32767 (an F2INT, as
+ * R_PointOnSide multiplies by): with d = dh * 65536 + dl (dl 0..65535),
+ * i * d >> 16 = i * dh + (i * dl >> 16) -- the first term a multiple of
+ * 65536 before the shift, so the floor splits exactly; |i * dl| < 2^31
+ * and |i * dh| <= 2^30, and the true result fits 32 bits (|i * d| <
+ * 2^46). Two 32-bit products instead of four 16-bit ones and the sign
+ * corrections, bit for bit Amiga_FixedMul's (test/host/fixed_test.c). */
+static inline int32_t Amiga_FixedMulInt(int32_t i, int32_t d)
+{
+	return i * (d >> 16) + ((i * (int32_t) (d & 0xffff)) >> 16);
+}
+
 static inline int32_t Amiga_FixedDiv2(int32_t a, int32_t b)
 {
 	uint32_t n, d, q, r;

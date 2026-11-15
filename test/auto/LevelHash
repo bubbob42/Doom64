@@ -1,0 +1,27 @@
+; LevelHash -- the game logic's exactness test: the intro (MAP33, -warp 33,
+; untouched) for 600 tics with Doom64WorldHash=50 -- a hash of the world
+; (things, sectors, sides, players, the random indices) every 50 tics to
+; the log -- and Doom64Phases=1. The world is the same tic for tic, so a
+; game-logic change meant to keep the original behaviour must give the
+; same [world] lines as the build before it (and as Doom64Tune with its
+; letter: upstream's code). RadeonGL 0.14's null card, 640 x 480, no sound.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/lvl-hash#? DEV:Test/heartbeat.log
+Echo "=== MAP33, 600 tics, world hash ===" >>DEV:Test/auto.log
+SetEnv Doom64WorldHash 50
+SetEnv Doom64Phases 1
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 33 -skill 2 -quitafter 600 -nosound >DEV:Test/lvl-hash.log
+Echo "Doom64 rc=$RC" >>DEV:Test/lvl-hash.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+UnSetEnv Doom64WorldHash
+UnSetEnv Doom64Phases
+Type DEV:Test/lvl-hash.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

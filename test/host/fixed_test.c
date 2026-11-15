@@ -80,5 +80,28 @@ int main(void)
 		}
 	}
 	printf("FixedMul: %ld cases, %ld wrong; FixedDiv2: %ld cases, %ld wrong\n", n, badm, dchecked, badd);
+
+	/* Amiga_FixedMulInt: every whole number i of -32768..32767 against
+	 * 2000 values d each (edges, small, shifted, random) */
+	{
+		long badi = 0, ichecked = 0;
+		int32_t wi;
+		int k;
+
+		for (wi = -32768; wi <= 32767; wi++) {
+			for (k = 0; k < 2000; k++) {
+				int32_t d = Pick();
+
+				ichecked++;
+				if (Amiga_FixedMulInt(wi, d) != RefMul(wi, d)) {
+					if (badi++ < 10)
+						printf("MULINT i=%d d=%08x got %08x want %08x\n", (int) wi, (unsigned) d,
+						       (unsigned) Amiga_FixedMulInt(wi, d), (unsigned) RefMul(wi, d));
+				}
+			}
+		}
+		printf("FixedMulInt: %ld cases, %ld wrong\n", ichecked, badi);
+		badm += badi;
+	}
 	return (badm || badd) ? 1 : 0;
 }
