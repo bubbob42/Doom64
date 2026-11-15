@@ -170,6 +170,17 @@ one seek and read each, into the zone's cache as before (`Doom64Tune=r`:
 lump by lump; `Doom64Tune=K` compares them): the start on the A4000D
 12.8 s -> 4.7 s, on the PiStorm 2.3 s -> 1.0 s.
 
+A level's load (the intro, MAP33, on the A4000D: 9.3 s -> 6.0 s): the PNG
+reader inflates with zlib 1.3.1 instead of stb_image (`Doom64Tune=z`: stb;
+a stream zlib refuses goes to stb), keeps its buffers from picture to
+picture and inflates into one of the known size (`Doom64Tune=m`: a buffer
+of each per picture), and copies a
+palette picture with alpha a longword a pixel; the loading screen counts
+the textures and the sprites as two steps. The precache adds projectiles,
+puffs and blood; the other palettes of the things present only with
+`Doom64Tune=x` (1.5 s of the intro's load, for frames play needs few of
+early on).
+
 Test aids: `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
 `Doom64Shot=N[,M...]` writes those frames as PPM files (read back by the
@@ -287,7 +298,7 @@ engine compile as it is. Changes inside the engine are marked
 | `amiga/i_input_amiga.c` | `i_sdlinput.c` | keyboard (the user's keymap for the main block), mouse (deltas while playing), wheel, Ctrl-C |
 | `amiga/i_joy_amiga.c` | `i_xinput.c` | joystick: not yet |
 | `amiga/i_audio_amiga.c` | `i_audio.c`, `i_fmod_sfx.c` | the remaster's WAV effects mixed in a process of its own, to Paula or AHI; music not yet |
-| `amiga/i_png_amiga.c` | `i_png.c` | PNG lumps without libpng (stb_image's inflate), byte-order safe |
+| `amiga/i_png_amiga.c` | `i_png.c` | PNG lumps without libpng (zlib's inflate, stb_image's as a fallback), byte-order safe |
 | `amiga/gl_proc_amiga.c` | | extension entry points from minigl.library |
 | `amiga/sys_amiga.c`, `amiga/libgcc64.c` | | clock, sleep; the 64-bit helpers `-m68060` needs |
 | `amiga/include/fixed_amiga.h` | | exact 16.16 multiply/divide without 64-bit instructions (`test/host/fixed_test.c`) |
@@ -325,15 +336,20 @@ Engine fixes, all marked:
   Amiga port of Quake; the interrupt with changes by Matt Hey.
 - **Martin "Mason" Merz**: the program and drawer icons (`amiga/icons/`),
   drawn for this port.
-- Sean Barrett: stb_image (`amiga/thirdparty/`), used for inflate.
+- Jean-loup Gailly and Mark Adler: zlib 1.3.1's inflate
+  (`amiga/thirdparty/zlib/`, unchanged, zlib licence), the PNG reader's
+  decoder.
+- Sean Barrett: stb_image (`amiga/thirdparty/`), the inflate zlib falls back
+  to.
 - Igor Pavlov: the LZMA SDK 26.06 decoder (`amiga/gogextract/lzma/`,
   unchanged but for line ends), public domain; GOGExtract reads the Inno
   Setup format as Daniel Scharrer's innoextract (zlib licence) reads it.
 
 ## Licence
 
-GNU General Public License version 2 or later (`COPYING`). stb_image is
-public domain or MIT; the LZMA SDK is public domain.
+GNU General Public License version 2 or later (`COPYING`). zlib is under
+the zlib licence; stb_image is public domain or MIT; the LZMA SDK is public
+domain.
 
 ## Made with AI
 

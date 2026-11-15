@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.6 (14.11.2026)
+@$VER: Doom64.guide 0.7 (15.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.6@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 0.7@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -314,7 +314,8 @@ for this port. The Install and AmigaGuide icons are AmigaOS 3.2's own
 (his artwork too), and the text icon's GlowIcon is from his AmigaOS 3.2
 icon pack, by his permission.
 
-@{b}Sean Barrett@{ub}: stb_image, used for inflate.
+@{b}Jean-loup Gailly and Mark Adler@{ub}: zlib 1.3.1, which inflates the
+pictures; @{b}Sean Barrett@{ub}: stb_image, the inflate it falls back to.
 
 @{b}Igor Pavlov@{ub}: the LZMA SDK's decoder (public domain), which
 GOGExtract uses for the installer's headers. GOGExtract reads the Inno
@@ -322,8 +323,8 @@ Setup format as Daniel Scharrer's innoextract describes it.
 
 Doom 64 EX+ and this port are under the @{b}GNU General Public License@{ub},
 version 2 or later (COPYING); the complete source is in the archive's
-Source drawer. stb_image is public domain or MIT, the LZMA SDK public
-domain. The game's data is not part of this package and not covered by
+Source drawer. zlib is under the zlib licence, stb_image public domain or
+MIT, the LZMA SDK public domain. The game's data is not part of this package and not covered by
 its licence.
 
 @{b}Made with AI@{ub}: this port was made with the help of AI. Claude, an
@@ -339,6 +340,11 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.7 (15.11.2026)  levels load faster: zlib inflates the pictures, the
+                  reader keeps its buffers, the other palettes of the
+                  monsters load when first seen (the intro on the A4000D
+                  9.3 s -> 4.8 s); the loading screen counts the
+                  textures and the sprites as two steps
 0.6 (14.11.2026)  the start much faster: the pictures read from
                   DOOM64.WAD in a few large reads (A4000D 12.8 s ->
                   4.7 s, PiStorm 1.0 s)

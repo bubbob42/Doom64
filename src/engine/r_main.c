@@ -425,7 +425,9 @@ void R_PrecacheLevel(void) {
 
 	num = 0;
 #ifdef DOOM64_AMIGA
-	/* the loading screen's "N of M": the textures and sprites to bind */
+	/* the loading screen's "N of M": the textures to bind (the sprites
+	 * get a step of their own below, once spritepresent is known -- at
+	 * this point it is not filled yet: the user saw "50-odd of 21") */
 	{
 		int k;
 
@@ -433,9 +435,6 @@ void R_PrecacheLevel(void) {
 		amiga_pc_done = 0;
 		for (k = 0; k < numtextures; k++) {
 			amiga_pc_total += texturepresent[k] ? 1 : 0;
-		}
-		for (k = 0; k < NUMSPRITES; k++) {
-			amiga_pc_total += spritepresent[k] ? 1 : 0;
 		}
 	}
 #endif
@@ -478,11 +477,14 @@ void R_PrecacheLevel(void) {
 	/* More of what play draws, decoded here instead of in the middle of it
 	 * (MEASURED 2026-11-14, MAP33 -- the intro the user found "very slow"
 	 * on the A4000D -- first 300 tics: 112 sprite textures decoded in play,
-	 * about a second on the A4000D): the palettes of the things present
-	 * (upstream's TODO below; the intro's marines are palettes 1 and 2),
-	 * every projectile with its explosion (they exist only once fired),
-	 * puffs and blood. The same textures, only sooner. Doom64Tune=p: only
-	 * upstream's (palette 0 of the things present). */
+	 * about a second on the A4000D): every projectile with its explosion
+	 * (they exist only once fired), puffs and blood. The same textures,
+	 * only sooner. The other palettes of the things present (upstream's
+	 * TODO below) only with Doom64Tune=x: the intro's marines alone
+	 * (palettes 1 and 2 of the player's sprite) cost 1.5 s of its 7.5 s
+	 * load on the A4000D (MEASURED 2026-11-14; the projectiles 0.9 s,
+	 * puffs and blood 0.2 s), and play needs few of those frames early on.
+	 * Doom64Tune=p: only upstream's (palette 0 of the things present). */
 	{
 		static int upstream = -1;
 
@@ -491,7 +493,7 @@ void R_PrecacheLevel(void) {
 		}
 		dmemset(amiga_sprite_pals, 0, sizeof(amiga_sprite_pals));
 		if (!upstream) {
-			for (mo = mobjhead.next; mo != &mobjhead; mo = mo->next) {
+			for (mo = mobjhead.next; mo != &mobjhead && Amiga_Tune('x'); mo = mo->next) {
 				if (mo->info->palette > 0 && mo->info->palette < 8) {
 					amiga_sprite_pals[mo->sprite] |= (byte)(1 << mo->info->palette);
 				}
@@ -505,6 +507,16 @@ void R_PrecacheLevel(void) {
 			spritepresent[SPR_PUFF] = 1;
 			spritepresent[SPR_PUF2] = 1;
 			spritepresent[SPR_BLUD] = 1;
+		}
+	}
+	Amiga_LoadStep("Loading the level's sprites");
+	{
+		int k;
+
+		amiga_pc_total = 0;
+		amiga_pc_done = 0;
+		for (k = 0; k < NUMSPRITES; k++) {
+			amiga_pc_total += spritepresent[k] ? 1 : 0;
 		}
 	}
 #endif

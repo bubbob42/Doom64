@@ -1,0 +1,9 @@
+zlib 1.3.1 -- the inflate part only, as Doom 64 for AmigaOS uses it
+
+From https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
+(SHA-256 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23,
+the release's published sum): inflate.c, inffast.c, inftrees.c, adler32.c,
+zutil.c and their headers, unchanged. Built with NO_GZIP and Z_SOLO (zlib
+streams only, no gz file layer, the reader's own allocator:
+the PNG pictures' IDAT data, amiga/i_png_amiga.c). zlib is (C) 1995-2024
+Jean-loup Gailly and Mark Adler, under the zlib licence (LICENSE).

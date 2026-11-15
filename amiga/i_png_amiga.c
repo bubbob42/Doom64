@@ -57,6 +57,8 @@
 #define STBI_NO_THREAD_LOCALS
 #define STBI_ASSERT(x) ((void) 0)
 #include "thirdparty/stb_image.h"
+#define Z_SOLO          /* as amiga/thirdparty/zlib is built (the Makefile) */
+#include "thirdparty/zlib/zlib.h"
 
 CVAR_CMD(i_gamma, 0) {
 	GL_DumpTextures();
@@ -290,6 +292,63 @@ static int Sample(const byte *row, int i, int bits)
 	return 0;
 }
 
+/* Scratch buffers kept from picture to picture: the IDAT data, the
+ * inflated rows (their size is known: height x (row + 1), so stb inflates
+ * into a buffer of that size instead of growing one by realloc) and the
+ * unfiltered picture. MEASURED on the A4000D, 2026-11-14 (the intro's
+ * texture load, 9.3 s): malloc and free 9.4% of it. Doom64Tune=m: a
+ * buffer of each per picture, as before. */
+static byte *sc_idat, *sc_raw, *sc_img;
+static size_t sc_idat_cap, sc_raw_cap, sc_img_cap;
+static int png_alloc = -1;      /* Doom64Tune=m */
+
+/* The inflating: zlib 1.3.1 (amiga/thirdparty/zlib) instead of stb's
+ * decoder -- inflating was 38% of the intro's texture load on the A4000D
+ * after the buffers (MEASURED 2026-11-14). One stream, reset for each
+ * picture, into the buffer of the known size; a stream zlib refuses, or one
+ * of another size, goes to stb as before. Doom64Tune=z: stb only;
+ * Doom64Tune=K: both, compared (Amiga_PNGReport). */
+static z_stream png_zs;
+static int png_zs_ready = -1;   /* -1 not tried, 0 off (Doom64Tune=z or no memory), 1 ready */
+static unsigned long zlib_checked, zlib_bad;
+
+static voidpf ZAlloc(voidpf opaque, uInt items, uInt size)
+{
+	return calloc(items, size);
+}
+
+static void ZFree(voidpf opaque, voidpf address)
+{
+	free(address);
+}
+
+static int ZlibInflate(const byte *in, size_t inlen, byte *out, size_t outlen)
+{
+	if (png_zs_ready < 0) {
+		memset(&png_zs, 0, sizeof(png_zs));
+		png_zs.zalloc = ZAlloc;
+		png_zs.zfree = ZFree;
+		png_zs_ready = (!Amiga_Tune('z') && inflateInit(&png_zs) == Z_OK) ? 1 : 0;
+	}
+	if (!png_zs_ready || inflateReset(&png_zs) != Z_OK)
+		return 0;
+	png_zs.next_in = (Bytef *) in;
+	png_zs.avail_in = (uInt) inlen;
+	png_zs.next_out = out;
+	png_zs.avail_out = (uInt) outlen;
+	return inflate(&png_zs, Z_FINISH) == Z_STREAM_END && png_zs.total_out == outlen;
+}
+
+static byte *Scratch(byte **buf, size_t *cap, size_t n)
+{
+	if (n > *cap) {
+		free(*buf);
+		*buf = malloc(n);
+		*cap = *buf ? n : 0;
+	}
+	return *buf;
+}
+
 static int png_check = -1;      /* Doom64Tune=K */
 static int png_old;             /* Doom64Tune=O */
 static unsigned long png_checked, png_bad;
@@ -317,6 +376,16 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	if (offset) {
 		offset[0] = 0;
 		offset[1] = 0;
+	}
+	if (png_check < 0) {
+		png_check = Amiga_Tune('K');
+		png_old = Amiga_Tune('O');
+	}
+	if (png_alloc < 0)
+		png_alloc = Amiga_Tune('m');
+	if (!png_alloc) {
+		idat = sc_idat;
+		idatcap = sc_idat_cap;
 	}
 
 	png = W_CacheLumpNum(lump, PU_STATIC);
@@ -366,6 +435,10 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				idat = realloc(idat, idatcap);
 				if (idat == NULL)
 					I_Error("I_PNGReadData: no memory for %s", lumpinfo[lump].name);
+				if (!png_alloc) {
+					sc_idat = idat;
+					sc_idat_cap = idatcap;
+				}
 			}
 			memcpy(idat + idatlen, data, len);
 			idatlen += len;
@@ -397,15 +470,37 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	bpp = bits >= 8 ? bits / 8 : 1;
 	stride = RowSize((int) width, bits);
 
-	raw = (byte *) stbi_zlib_decode_malloc((const char *) idat, (int) idatlen, &rawlen);
-	free(idat);
+	raw = NULL;
+	if (!png_alloc) {
+		size_t want = height * (stride + 1);
+
+		if (Scratch(&sc_raw, &sc_raw_cap, want) != NULL) {
+			if (ZlibInflate(idat, idatlen, sc_raw, want)) {
+				raw = sc_raw;
+				rawlen = (int) want;
+				if (png_check > 0) {
+					int l2;
+					byte *ref = (byte *) stbi_zlib_decode_malloc((const char *) idat, (int) idatlen, &l2);
+
+					zlib_checked++;
+					if (ref == NULL || l2 != rawlen || memcmp(ref, raw, want) != 0)
+						zlib_bad++;
+					free(ref);
+				}
+			} else {
+				rawlen = stbi_zlib_decode_buffer((char *) sc_raw, (int) want, (const char *) idat, (int) idatlen);
+				if (rawlen == (int) want)
+					raw = sc_raw;
+			}
+		}
+	}
+	if (raw == NULL)        /* as upstream: also a stream of another size */
+		raw = (byte *) stbi_zlib_decode_malloc((const char *) idat, (int) idatlen, &rawlen);
+	if (png_alloc)
+		free(idat);
 	if (raw == NULL)
 		I_Error("I_PNGReadData: %s does not inflate", lumpinfo[lump].name);
-	if (png_check < 0) {
-		png_check = Amiga_Tune('K');
-		png_old = Amiga_Tune('O');
-	}
-	img = malloc(stride * height);
+	img = png_alloc ? malloc(stride * height) : Scratch(&sc_img, &sc_img_cap, stride * height);
 	if (img == NULL || !(png_old ? UnfilterRef : Unfilter)(raw, (size_t) rawlen, img, (int) height, stride, bpp))
 		I_Error("I_PNGReadData: %s is damaged", lumpinfo[lump].name);
 	if (png_check) {
@@ -419,7 +514,8 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 			free(img2);
 		}
 	}
-	free(raw);
+	if (raw != sc_raw)
+		free(raw);
 
 	if (w)
 		*w = (int) width;
@@ -439,7 +535,8 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 			out = (byte *) (png_old ? Z_Calloc(rowsize * height, PU_STATIC, 0) : Z_Malloc(rowsize * height, PU_STATIC, 0));
 			memcpy(out, img, rowsize * height);
 		}
-		free(img);
+		if (img != sc_img)
+			free(img);
 		PngLumpDone(png, !png_old);
 		return out;
 	}
@@ -490,7 +587,8 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 	tc = Amiga_ToneTable();
 	if (png_old) {      /* Doom64Tune=O: upstream's loop (A/B) */
 		PixelsRef(out, img, stride, rowsize, (int) width, (int) height, ctype, depth, outch, pal, trns);
-		free(img);
+		if (img != sc_img)
+			free(img);
 		PngLumpDone(png, !png_old);
 		return out;
 	}
@@ -505,6 +603,33 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				tp[i][3] = trns[i];
 			}
 		}
+		ULONG tp32[256];
+
+		if (ctype == 3 && outch == 4) {
+			/* a palette picture with alpha: one longword a pixel, the
+			 * same four bytes (Doom64Tune=K checks them against
+			 * PixelsRef below) */
+			memcpy(tp32, tp, sizeof(tp32));
+			for (y = 0; y < (int) height; y++) {
+				const byte *src = img + y * stride;
+				ULONG *dst = (ULONG *) (out + y * rowsize);
+
+				if (depth == 4) {
+					for (x = 0; x + 1 < (int) width; x += 2) {
+						byte b = src[x >> 1];
+
+						dst[x] = tp32[b >> 4];
+						dst[x + 1] = tp32[b & 15];
+					}
+					if (x < (int) width)
+						dst[x] = tp32[src[x >> 1] >> 4];
+				} else {
+					for (x = 0; x < (int) width; x++)
+						dst[x] = tp32[src[x]];
+				}
+			}
+		}
+		else
 		for (y = 0; y < (int) height; y++) {
 			const byte *src = img + y * stride;
 			byte *dst = out + y * rowsize;
@@ -556,7 +681,8 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				png_bad++;
 			Z_Free(ref);
 		}
-		free(img);
+		if (img != sc_img)
+			free(img);
 		PngLumpDone(png, !png_old);
 		return out;
 	}
@@ -601,7 +727,8 @@ byte *I_PNGReadData(int lump, bool palette, bool nopack, bool alpha,
 				dst[3] = (byte) a;
 		}
 	}
-	free(img);
+	if (img != sc_img)
+		free(img);
 	PngLumpDone(png, !png_old);
 	return out;
 }
@@ -830,6 +957,9 @@ void Amiga_PNGReport(void)
 	if (prefetch_checked)
 		I_Printf("[wad] Doom64Tune=K: %lu lumps from the large reads against W_ReadLump, %lu different\n",
 			 prefetch_checked, prefetch_bad);
+	if (zlib_checked)
+		I_Printf("[png] Doom64Tune=K: %lu streams inflated by zlib against stb, %lu different\n",
+			 zlib_checked, zlib_bad);
 }
 
 /* ------------------------------------------------------------------ */

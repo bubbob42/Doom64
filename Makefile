@@ -62,7 +62,12 @@ AMIGA_SRC   := $(wildcard amiga/*.c)
 # Frank Wille's Paula audio interrupt (from Amiga GLQuake via GLTron, unchanged)
 AMIGA_ASM   := amiga/snd_int68k_gas.s
 
-SRCS     := $(ENGINE_SRC) $(AMIGA_SRC)
+# zlib 1.3.1's inflate (amiga/thirdparty/zlib, unchanged: the PNG reader's
+# decoder, amiga/i_png_amiga.c), built with flags of its own: zlib streams
+# only (NO_GZIP), no gz file layer and no default allocator (Z_SOLO: the
+# reader gives its own), none of the game's amiga_port.h
+ZLIB_SRC := $(addprefix amiga/thirdparty/zlib/,inflate.c inffast.c inftrees.c adler32.c zutil.c)
+SRCS     := $(ENGINE_SRC) $(AMIGA_SRC) $(ZLIB_SRC)
 # RadeonGL's PC sampler (Doom64Profile=<file>, amiga/prof_amiga.c)
 PCPROF_O := build/rgl/pcprof.o
 OBJS     := $(addprefix build/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o)) $(PCPROF_O)
@@ -100,6 +105,10 @@ build/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
 # mouse sprite (P96SA_NoSprite); the library itself is optional at run time
 P96_SDK ?= $(HOME)/Developer/AmigaSDK/Picasso96Develop
 build/amiga/panflip_amiga.o: CFLAGS += -I$(RGL_DIR)/sdk/cgx/include -I$(P96_SDK)/Include
+
+build/amiga/thirdparty/zlib/%.o: amiga/thirdparty/zlib/%.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -O2 -DNO_GZIP -DZ_SOLO -MMD -MP -c -o $@ $<
 
 build/%.o: %.c
 	@mkdir -p $(dir $@)
