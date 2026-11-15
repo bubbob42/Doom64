@@ -189,6 +189,24 @@ void Amiga_DglNewContext(void)
 #ifdef DOOM64_AMIGA
 extern unsigned long amiga_stat_draws, amiga_stat_indices;
 static int amiga_imm_max;      /* draws of up to this many indices: glBegin */
+
+/* The current colour carries over from vertex to vertex (GL's current
+ * colour), so a vertex of the same colour as the one before needs no
+ * glColor4ub: a sprite's four vertices share one (MEASURED 2026-11-15, the
+ * A4000D's MAP33: the sprites' immediate calls are where their draw time
+ * goes). */
+#define AMIGA_SAME_COLOR(p, q) ((p)->r == (q)->r && (p)->g == (q)->g && (p)->b == (q)->b && (p)->a == (q)->a)
+
+/* the sprite batches (r_drawlist.c) raise it for their draws of several
+ * quads; returns the limit before */
+int Amiga_DglImmediateLimit(int n) {
+	int old = amiga_imm_max;
+
+	if (amiga_dgl_tune >= 0 && old > 0) {
+		amiga_imm_max = n;
+	}
+	return old;
+}
 static int amiga_imm_strips;   /* a quad's six indices as a strip or fan of four */
 #endif
 
@@ -284,7 +302,8 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 				for (i = 0; i < 4; i++) {
 					v = &vtx[quad[i]];
 					dglTexCoord2f(v->tu, v->tv);
-					dglColor4ub(v->r, v->g, v->b, v->a);
+					if (i == 0 || !AMIGA_SAME_COLOR(v, &vtx[quad[i - 1]]))
+						dglColor4ub(v->r, v->g, v->b, v->a);
 					dglVertex3f(v->x, v->y, v->z);
 				}
 				dglEnd();
@@ -294,7 +313,8 @@ void dglDrawGeometry(int count, vtx_t* vtx) {
 				for (i = 0; i < indicecnt; i++) {
 					v = &vtx[drawIndices[i]];
 					dglTexCoord2f(v->tu, v->tv);
-					dglColor4ub(v->r, v->g, v->b, v->a);
+					if (i == 0 || !AMIGA_SAME_COLOR(v, &vtx[drawIndices[i - 1]]))
+						dglColor4ub(v->r, v->g, v->b, v->a);
 					dglVertex3f(v->x, v->y, v->z);
 				}
 				dglEnd();
@@ -333,6 +353,7 @@ unsigned long amiga_stat_draws, amiga_stat_indices;
 void Amiga_DglReport(unsigned long frames) {
 	if (frames > 0) {
 		extern unsigned long amiga_stat_tagdraws[4];
+		extern unsigned long amiga_stat_sprites, amiga_stat_sprite_same, amiga_stat_sprite_keys;
 
 		I_Printf("[amiga] draws: %lu a frame, %lu indices a frame (%lu a draw); "
 			"lists 0-3: %lu %lu %lu %lu a frame\n",
@@ -340,6 +361,16 @@ void Amiga_DglReport(unsigned long frames) {
 			amiga_stat_draws ? amiga_stat_indices / amiga_stat_draws : 0,
 			amiga_stat_tagdraws[0] / frames, amiga_stat_tagdraws[1] / frames,
 			amiga_stat_tagdraws[2] / frames, amiga_stat_tagdraws[3] / frames);
+		{
+			extern unsigned long amiga_stat_sprite_draws;
+
+			if (amiga_stat_sprites) {
+				I_Printf("[amiga] sprites with the same texture and state as the one before: %lu of %lu; "
+					"distinct texture+state keys %lu a frame\n",
+					amiga_stat_sprite_same, amiga_stat_sprites, amiga_stat_sprite_keys / frames);
+			}
+			I_Printf("[amiga] sprite draws %lu a frame\n", amiga_stat_sprite_draws / frames);
+		}
 
 	}
 }

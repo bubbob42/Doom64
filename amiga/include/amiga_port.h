@@ -121,6 +121,13 @@ void Amiga_LoadTick(void);
 void Amiga_LoadEnd(void);
 void Amiga_PNGInfo(int lump, int alpha, int *w, int *h, int *offset);
 void Amiga_WadPrefetch(int first, int last);
+unsigned long Amiga_EClock(unsigned long *freq);
+/* phase_amiga.c: the frame's phases timed (Doom64Phases=1) */
+enum { PH_GAME, PH_SETUP, PH_BSP, PH_WORLD, PH_WALLS, PH_FLATS, PH_SPRSETUP, PH_SPRDRAW, PH_POST, PH_SWAP, PH_COUNT };
+extern int amiga_phases;
+void Amiga_PhaseMark_(int phase);
+#define Amiga_PhaseMark(p) do { if (amiga_phases) Amiga_PhaseMark_(p); } while (0)
+void Amiga_PhaseReport(void);
 int Amiga_RewrapOnBind(void);
 int Amiga_WorldWrapFixed(void);
 /* dgl.c: the index list, for r_scene.c's flats check (Doom64Tune=V) */

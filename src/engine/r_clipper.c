@@ -34,6 +34,9 @@
 static GLdouble viewMatrix[16];
 static GLdouble projMatrix[16];
 float frustum[6][4];
+#ifdef DOOM64_AMIGA
+float amiga_clipm[16];          /* the frame's projection x view (column-major) */
+#endif
 
 typedef struct clipnode_s {
 	struct clipnode_s* prev, * next;
@@ -306,6 +309,10 @@ void R_FrustrumSetup(void) {
 	clip[13] = CALCMATRIX(12, 1, 13, 5, 14, 9, 15, 13);
 	clip[14] = CALCMATRIX(12, 2, 13, 6, 14, 10, 15, 14);
 	clip[15] = CALCMATRIX(12, 3, 13, 7, 14, 11, 15, 15);
+
+#ifdef DOOM64_AMIGA
+	dmemcpy(amiga_clipm, clip, sizeof(clip));   /* r_drawlist.c: sprite rectangles */
+#endif
 
 	// Right plane
 	frustum[0][0] = clip[3] - clip[0];

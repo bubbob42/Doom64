@@ -348,6 +348,7 @@ void I_StartTic(void)
 			 in_buttons, in_moves);
 		Amiga_ProfStop();
 		Amiga_DglReport(frames_shown);
+		Amiga_PhaseReport();
 		Amiga_FlatsReport();
 		Amiga_SightReport();
 		Amiga_LeafReport();
@@ -422,7 +423,9 @@ void I_FinishUpdate(void)
 		Amiga_Trace("[trace] frame %lu, gametic %d, %lu ms\n", frames_shown, gametic, Amiga_Ticks());
 	I_UpdateGrab();
 	Amiga_VideoBeforeSwap();
+	Amiga_PhaseMark(PH_SWAP);
 	Amiga_VideoSwap();
+	Amiga_PhaseMark(PH_GAME);
 	BusyDisk = false;
 }
 

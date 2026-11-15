@@ -36,6 +36,9 @@ typedef struct {
 	float   x;
 	float   y;
 	float   z;
+#ifdef DOOM64_AMIGA
+	int     amiga_rot;      /* R_AddVisSprite's rotation, for R_GenerateSpritePlane */
+#endif
 } visspritelist_t;
 
 void R_InitSprites(char** namelist);

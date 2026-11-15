@@ -427,6 +427,22 @@ int P_Ticker(void) {
 		P_UpdateFrameStates();
 	}
 
+#ifdef DOOM64_AMIGA
+	/* Doom64FreezeAt=N: the world stands still from game tic N on while the
+	 * frames go on -- every later frame shows the same scene, so two builds
+	 * or switches can be compared frame for frame (a test aid) */
+	{
+		static int freeze_at = -1;
+
+		if (freeze_at < 0) {
+			freeze_at = Amiga_EnvInt("Doom64FreezeAt", 0);
+		}
+		if (freeze_at > 0 && gametic >= freeze_at) {
+			return 0;
+		}
+	}
+#endif
+
 	if (paused) {
 		return 0;
 	}

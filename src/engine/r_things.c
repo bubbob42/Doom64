@@ -300,6 +300,9 @@ static void R_AddVisSprite(visspritelist_t* vissprite) {
 		}
 
 		spritenum = sprframe->lump[rot];
+#ifdef DOOM64_AMIGA
+		vissprite->amiga_rot = rot;
+#endif
 	}
 
 	AddSpriteDrawlist(&drawlist[DLT_SPRITE], vissprite, spritenum);
@@ -336,6 +339,13 @@ static boolean R_GenerateSpritePlane(visspritelist_t* vissprite, vtx_t* vertex) 
 	sprdef = &spriteinfo[thing->sprite];
 	sprframe = &sprdef->spriteframes[thing->frame & FF_FRAMEMASK];
 
+#ifdef DOOM64_AMIGA
+	/* the rotation R_AddVisSprite worked out for this sprite in this frame
+	 * from the same thing and view: the same value, without a second
+	 * R_PointToAngle */
+	rot = sprframe->rotate ? vissprite->amiga_rot : 0;
+	(void)ang;
+#else
 	if (sprframe->rotate) {
 		// choose a different rotation based on player view
 		ang = R_PointToAngle(thing->x - viewx, thing->y - viewy);
@@ -346,6 +356,7 @@ static boolean R_GenerateSpritePlane(visspritelist_t* vissprite, vtx_t* vertex) 
 	{
 		rot = 0;
 	}
+#endif
 
 	spritenum = sprframe->lump[rot];
 

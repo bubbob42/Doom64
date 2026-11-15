@@ -890,6 +890,9 @@ void R_RenderPlayerView(player_t* player) {
 	if (devparm) {
 		renderTic = I_GetTimeMS();
 	}
+#ifdef DOOM64_AMIGA
+	Amiga_PhaseMark(PH_SETUP);
+#endif
 
 	//
 	// clear sprite list
@@ -935,6 +938,9 @@ void R_RenderPlayerView(player_t* player) {
 	//
 	// traverse BSP for rendering
 	//
+#ifdef DOOM64_AMIGA
+	Amiga_PhaseMark(PH_BSP);
+#endif
 	R_RenderBSPNode(numnodes - 1);
 
 	//
@@ -945,6 +951,9 @@ void R_RenderPlayerView(player_t* player) {
 	//
 	// render world
 	//
+#ifdef DOOM64_AMIGA
+	Amiga_PhaseMark(PH_WORLD);
+#endif
 	R_RenderWorld();
 
 	if (r_drawmobjbox.value) {

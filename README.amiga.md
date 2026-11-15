@@ -181,7 +181,19 @@ puffs and blood; the other palettes of the things present only with
 `Doom64Tune=x` (1.5 s of the intro's load, for frames play needs few of
 early on).
 
-Test aids: `-quitafter N` quits after N game tics; the variable
+Sprites in batches (`src/engine/r_drawlist.c`): a sprite joins the last
+draw of the same texture, palette, light and state when its screen rectangle
+overlaps none of the sprites drawn after that draw began -- blended without
+depth writes, sprites that do not meet give the same picture in either
+order (MAP33: 75 sprite draws a frame -> 43; A4000D +3%). `Doom64Tune=s`: a
+draw a sprite, as upstream.
+
+Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
+game between frames, the view's setup, the BSP walk, walls, flats, the
+sprites' setup and drawing, the rest, the swap) and prints their means at
+`-quitafter`. `Doom64FreezeAt=N` stops the world at game tic N while the
+frames go on, so frame dumps of two builds or switches compare byte for
+byte. `-quitafter N` quits after N game tics; the variable
 `Doom64Shot=N` writes frame N to `Doom64Shot-N.ppm`;
 `Doom64Shot=N[,M...]` writes those frames as PPM files (read back by the
 library), `Doom64ShotMenu=1` a frame 15 frames after each time a menu opens

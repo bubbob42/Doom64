@@ -62,6 +62,21 @@ unsigned long Amiga_Ticks(void)
 	return secs * 1000UL + micro / 1000UL;
 }
 
+/* the EClock's low longword (ReadEClock), its frequency in *freq: the
+ * phase timing's clock (phase_amiga.c); differences of it wrap correctly */
+unsigned long Amiga_EClock(unsigned long *freq)
+{
+	struct EClockVal ev;
+	ULONG f;
+
+	if (!OpenClock())
+		return 0;
+	f = ReadEClock(&ev);
+	if (freq)
+		*freq = f;
+	return ev.ev_lo;
+}
+
 void Amiga_Delay(unsigned long ms)
 {
 	ULONG ticks;

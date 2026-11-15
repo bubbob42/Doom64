@@ -536,10 +536,16 @@ void R_RenderWorld(void) {
 
     // -------------- Draw walls (segs) --------------------------
 
+#ifdef DOOM64_AMIGA
+    Amiga_PhaseMark(PH_WALLS);
+#endif
     DL_ProcessDrawList(DLT_WALL, ProcessWalls);
 
     // -------------- Draw floors/ceilings (leafs) ---------------
 
+#ifdef DOOM64_AMIGA
+    Amiga_PhaseMark(PH_FLATS);
+#endif
     GL_SetState(GLSTATE_BLEND, 1);
     DL_ProcessDrawList(DLT_FLAT, ProcessFlats);
 
@@ -549,12 +555,21 @@ void R_RenderWorld(void) {
         spriteRenderTic = I_GetTimeMS();
     }
 
+#ifdef DOOM64_AMIGA
+    Amiga_PhaseMark(PH_SPRSETUP);
+#endif
     if(r_rendersprites.value) {
         R_SetupSprites();
     }
 
+#ifdef DOOM64_AMIGA
+    Amiga_PhaseMark(PH_SPRDRAW);
+#endif
     dglDepthMask(GL_FALSE);
     DL_ProcessDrawList(DLT_SPRITE, ProcessSprites);
+#ifdef DOOM64_AMIGA
+    Amiga_PhaseMark(PH_POST);
+#endif
 
     // -------------- Restore states -----------------------------
 
