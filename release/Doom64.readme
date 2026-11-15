@@ -2,13 +2,13 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      0.6
+Version:      0.7
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  0.6  --  14.11.2026
+Doom 64 for AmigaOS  --  0.7  --  15.11.2026
 
 
 WHAT IT IS
@@ -80,7 +80,8 @@ Amiga port of Quake (its interrupt with changes by Matt Hey). Martin
 "Mason" Merz: the Doom 64 program and drawer icons, drawn for this port.
 The Install and AmigaGuide icons are AmigaOS 3.2's own (his artwork too),
 the text icon's GlowIcon from his AmigaOS 3.2 icon pack, by his
-permission. Sean Barrett: stb_image (inflate). Igor Pavlov: the LZMA
+permission. Jean-loup Gailly and Mark Adler: zlib 1.3.1 (inflate); Sean
+Barrett: stb_image (inflate, as a fallback). Igor Pavlov: the LZMA
 SDK's decoder (public domain) in GOGExtract, which reads the Inno Setup
 format as Daniel Scharrer's innoextract describes it.
 
@@ -101,6 +102,10 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.7  levels load faster: zlib inflates the pictures, the reader keeps its
+     buffers, the other palettes of the monsters load when first seen
+     (the intro on the A4000D 9.3 s -> 4.8 s); the loading screen counts
+     the textures and the sprites as two steps
 0.6  the start much faster: the pictures read from DOOM64.WAD in a few
      large reads (A4000D 12.8 s -> 4.7 s, PiStorm 1.0 s)
 0.5  GOGExtract: the Installer takes the game's files straight from GOG's
