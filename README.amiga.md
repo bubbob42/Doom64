@@ -244,6 +244,17 @@ songs played by a reference: identical, timing within 23 ms in FS-UAE.
 `-config <file>` now reads that file (upstream set the name and read
 config.cfg all the same).
 
+General MIDI (`s_midi 2`): GM System On, 100 ms later the songs, their
+program changes through `gm_program` in `music_camd.c` -- a FIRST table
+from the 33 samples themselves (length, loop, attack, zero crossings,
+periodicity and where the songs use each preset; pads, FX, strings,
+choirs, timpani, toms, taiko, bells, reverse cymbal for the 6.7 s swell),
+not yet chosen by ear. `tools/midi_udp.py <WAD> <SONG> --gm` plays a song
+so on an mt32-pi's GeneralUser GS from the host over its UDP MIDI (port
+1999), `--font N` with the converted SoundFont; it changes nothing on the
+mt32-pi. `test/auto/MusicCamdGM` with `midi_check.py --gm` (the table read
+from the C source): identical.
+
 Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
 game between frames, the view's setup, the BSP walk, walls, flats, the
 sprites' setup and drawing, the rest, the swap) and prints their means at

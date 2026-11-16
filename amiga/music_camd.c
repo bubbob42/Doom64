@@ -20,6 +20,12 @@
  *     GS, 31 MB), and with 6 s in all the first note hung (MEASURED
  *     2026-11-16 on the user's mt32-pi). At the end, notes off and MT-32
  *     mode again (F0 7D 03 00 F7).
+ *   - General MIDI (s_midi 2): GM System On (F0 7E 7F 09 01 F7) at the
+ *     start, then the songs with their program changes through gm_program
+ *     below -- a first table from the DLS samples themselves (length,
+ *     loop, attack, zero crossings, periodicity, MEASURED 2026-11-16), to
+ *     be set by ear (tools/midi_udp.py --gm plays a song so on an
+ *     mt32-pi's GeneralUser GS).
  *   - The tracks play as upstream's sequencer reads them (i_audio.c):
  *     each on its own, with Doom 64's loop events (meta 0x7F: 00 23 sets
  *     the track's loop point, 00 20 jumps back), the tempo from FF 51.
@@ -69,11 +75,73 @@
 
 struct Library *CamdBase;
 
+/* General MIDI: the remaster's DLS presets 0..53 as GM programs (0-based).
+ * A FIRST GUESS from the samples (length, loop, attack, zero crossings and
+ * periodicity of each, where the songs use it), not chosen by ear; the
+ * other values pass unchanged. tools/midi_check.py and tools/midi_udp.py
+ * read this table from here. */
+static const UBYTE gm_program[54] = {
+	99,     /*  0 SFX_000 dark, half tonal, AMB09: FX 4 atmosphere */
+	91,     /*  1 SFX_001 (unused): pad 4 choir */
+	91,     /*  2 SFX_001, 6 s swell, AMB02/06: pad 4 choir */
+	92,     /*  3 SFX_002, AMB02/11: pad 5 bowed */
+	89,     /*  4 SFX_003 (unused): pad 2 warm */
+	89,     /*  5 SFX_003 (unused): pad 2 warm */
+	103,    /*  6 SFX_004 short noisy loop, AMB02: FX 8 sci-fi */
+	50,     /*  7 SFX_005 (unused): synth strings 1 */
+	99,     /*  8 SFX_006 noisy, slow, AMB03/10, intro: FX 4 atmosphere */
+	89,     /*  9 SFX_007 low tonal drone, five songs: pad 2 warm */
+	47,     /* 10 SFX_008 low, decaying, no loop: timpani */
+	95,     /* 11 SFX_014 (unused): pad 8 sweep */
+	94,     /* 12 SFX_010 bright tonal, AMB04/12/14: pad 7 halo */
+	98,     /* 13 SFX_011 very bright tonal, AMB05/13: FX 3 crystal */
+	93,     /* 14 SFX_012 bright, low root, AMB04/15: pad 6 metallic */
+	95,     /* 15 SFX_013 low drone, AMB06: pad 8 sweep */
+	95,     /* 16 SFX_014 low drone, slow attack: pad 8 sweep */
+	101,    /* 17 SFX_015 noisy, AMB16 (one note): FX 6 goblins */
+	89,     /* 18 SFX_016 sub-bass drone, AMB01/14: pad 2 warm */
+	97,     /* 19 SFX_017 AMB01, title: FX 2 soundtrack */
+	102,    /* 20 SFX_018 bright, AMB10, intro: FX 7 echoes */
+	48,     /* 21 SFX_019 tonal, AMB06: string ensemble 1 */
+	91,     /* 22 SFX_001, five songs: pad 4 choir */
+	101,    /* 23 SFX_015 noisy, AMB08: FX 6 goblins */
+	49,     /* 24 SFX_019, 6 s swell, AMB08/12: string ensemble 2 */
+	53,     /* 25 SFX_020 tonal, 6 s swell, AMB09/11/16: voice oohs */
+	49,     /* 26 SFX_019, 6 s swell, 20 s release: string ensemble 2 */
+	53,     /* 27 SFX_020, 20 s release, AMB13: voice oohs */
+	99,     /* 28 SFX_000, AMB15 (one note): FX 4 atmosphere */
+	100,    /* 29 SFX_009 bright, AMB17: FX 5 brightness */
+	89,     /* 30 SFX_016 sub-bass, AMB17/20: pad 2 warm */
+	93,     /* 31 SFX_000, AMB18: pad 6 metallic */
+	97,     /* 32 SFX_017, AMB20: FX 2 soundtrack */
+	50,     /* 33 SFX_005, AMB20: synth strings 1 */
+	47,     /* 34 SFX_008, AMB19: timpani */
+	92,     /* 35 SFX_002, AMB19, done: pad 5 bowed */
+	95,     /* 36 SFX_014, AMB19: pad 8 sweep */
+	117,    /* 37 SFX_020 one-shot, done, title: melodic tom */
+	116,    /* 38 SFX_014 one-shot (unused): taiko drum */
+	116,    /* 39 SFX_014 one-shot, done, intro: taiko drum */
+	11,     /* 40 SFX_021 pure tone, done, intro: vibraphone */
+	14,     /* 41 SFX_022 pure bell-like tone, 744 notes: tubular bells */
+	118,    /* 42 SFX_023 short, noisy: synth drum */
+	116,    /* 43 SFX_024 final: taiko drum */
+	119,    /* 44 SFX_025 6.7 s with a 1.6 s swell, done: reverse cymbal */
+	119,    /* 45 SFX_025, final: reverse cymbal */
+	55,     /* 46 SFX_026 low, 3.9 s, final: orchestra hit */
+	117,    /* 47 SFX_027 final: melodic tom */
+	55,     /* 48 SFX_028 3.1 s, final: orchestra hit */
+	116,    /* 49 SFX_029 low, 5 s, final: taiko drum */
+	116,    /* 50 SFX_030 low boom, done, final, intro: taiko drum */
+	127,    /* 51 SFX_031 final: gunshot */
+	118,    /* 52 SFX_032 low, final: synth drum */
+	49      /* 53 SFX_019 slow swell, intro: string ensemble 2 */
+};
+
 /* --- settings --- */
 
 static void Amiga_MusicApply(void);
 
-/* the music device: 0 off, 1 an mt32-pi in SoundFont mode */
+/* the music device: 0 off, 1 an mt32-pi in SoundFont mode, 2 General MIDI */
 CVAR_CMD(s_midi, 0) {
 	(void) cvar;
 	Amiga_MusicApply();
@@ -373,6 +441,8 @@ static void DoEvent(struct Track *t)
 			p_cc7[st & 15] = d2;
 			d2 = Scaled(d2);
 		}
+		if (hi == 0xc0 && mus_mode == 2 && d1 < sizeof(gm_program))
+			d1 = gm_program[d1];
 		Send(st, d1, d2);
 	}
 	NextDelta(t);
@@ -494,8 +564,18 @@ static void MusicProc(void)
 				if (p_song != NULL && !p_playing)
 					StartSong(now);
 			}
-		} else {
+		} else if (stage == 0) {
+			/* General MIDI: GM System On, the device ready 100 ms on */
+			static const UBYTE gm_on[6] = { 0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7 };
+
+			if (mus_mode == 2)
+				SendSysEx(gm_on, 6);
+			stage = 2;
+			stage_at = now + (mus_mode == 2 ? 100000.0 : 0.0);
+		} else if (stage == 2 && now >= stage_at) {
 			stage = 3;
+			if (p_song != NULL && !p_playing)
+				StartSong(now);
 		}
 
 		ObtainSemaphore(&mus_sem);
@@ -667,6 +747,9 @@ static void StartMusicProc(void)
 		I_Printf("[music] camd.library %d.%d, cluster %s: an mt32-pi, SoundFont %d "
 			 "(the music after its 16 s of loading)\n",
 			 mus_camdver, mus_camdrev, mus_cluster, mus_font);
+	else if (mus_mode == 2)
+		I_Printf("[music] camd.library %d.%d, cluster %s: General MIDI (the programs "
+			 "through a first table)\n", mus_camdver, mus_camdrev, mus_cluster);
 	else
 		I_Printf("[music] camd.library %d.%d, cluster %s\n", mus_camdver, mus_camdrev, mus_cluster);
 }
@@ -832,11 +915,13 @@ void Amiga_MusicVolume(float volume)
 		Signal((struct Task *) mus_proc, SIGBREAKF_CTRL_F);
 }
 
-/* Options > Sound: 0 off, 1 mt32-pi, -1 asked for but camd.library or its
- * link did not open */
+/* Options > Sound: 0 off, 1 mt32-pi, 2 General MIDI, -1 asked for but
+ * camd.library or its link did not open */
 int Amiga_MusicDevice(void)
 {
 	if (s_midi.value < 1.0f)
 		return 0;
-	return mus_proc != NULL ? 1 : -1;
+	if (mus_proc == NULL)
+		return -1;
+	return s_midi.value >= 2.0f ? 2 : 1;
 }

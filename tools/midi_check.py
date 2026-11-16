@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi]
+"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi | --gm]
 
 Checks the MIDI Doom 64 sent through camd.library (tools/serial_capture.py's
 capture of FS-UAE's serial port, test/auto/MusicCamd) against the song as
@@ -13,6 +13,10 @@ With --mt32pi: first F0 7D 03 01 F7, ~12 s later F0 7D 02 <font> F7, ~4 s
 later the song; at the end All Notes Off and reset controllers on 16
 channels, then F0 7D 03 00 F7.
 
+With --gm (s_midi 2): first GM System On (F0 7E 7F 09 01 F7), the song
+~0.1 s later, its program changes through the table gm_program, read from
+amiga/music_camd.c.
+
 Several songs (the game switched): the capture is split where all 16
 channels get All Notes Off and reset controllers, and each part is checked
 against its song.
@@ -24,8 +28,19 @@ Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
 like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
 """
 import argparse
+import os
+import re
 import struct
 import sys
+
+
+def gm_table():
+    """amiga/music_camd.c's gm_program (the one table)"""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'amiga', 'music_camd.c'),
+               encoding='latin-1').read()
+    body = re.search(r'gm_program\[\d+\] = \{(.*?)\};', src, re.S).group(1)
+    body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
+    return [int(x) for x in body.replace('\n', ' ').split(',') if x.strip()]
 
 
 def read_capture(path):
@@ -82,7 +97,7 @@ def song(wad_path, name):
     raise SystemExit('no lump %s' % name)
 
 
-def reference(d, volume, seconds):
+def reference(d, volume, seconds, gm=None):
     """the channel messages the player sends, with their song times"""
     hl = struct.unpack('>I', d[4:8])[0]
     ntr, div = struct.unpack('>HH', d[10:14])
@@ -168,6 +183,8 @@ def reference(d, volume, seconds):
             if (st & 0xf0) == 0xb0 and d1 == 7:
                 cc7[st & 15] = d2
                 d2 = scaled(d2)
+            if gm is not None and (st & 0xf0) == 0xc0 and d1 < len(gm):
+                d1 = gm[d1]
             out.append((when, bytes([st, d1]) if n == 1 else bytes([st, d1, d2])))
         delta(t)
     return out
@@ -181,6 +198,7 @@ def main():
     ap.add_argument('--volume', type=int, default=80)
     ap.add_argument('--font', type=int, default=1)
     ap.add_argument('--mt32pi', action='store_true')
+    ap.add_argument('--gm', action='store_true')
     a = ap.parse_args()
 
     msgs = decode(read_capture(a.capture))
@@ -197,6 +215,14 @@ def main():
             print('FAIL: the font should follow the mode by ~12 s')
             bad += 1
         i = 2
+    gm = None
+    if a.gm:
+        gm = gm_table()
+        if not msgs or msgs[0][1] != bytes([0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7]):
+            print('FAIL: no GM System On first: %s' % [m.hex() for _, m in msgs[:1]])
+            return 1
+        print('General MIDI: GM System On at %.2f s; the table: %d programs' % (msgs[0][0], len(gm)))
+        i = 1
     # the song: up to the notes-off at the end
     end = len(msgs)
     k = len(msgs) - 1
@@ -231,7 +257,13 @@ def main():
             if not 3.0 <= gap <= 6.0:
                 print('FAIL: the song should start ~4 s after the font')
                 bad += 1
-        ref = reference(song(a.wad, name), a.volume, got[-1][0] - t0 + 1.0)
+        if k == 0 and a.gm:
+            gap = t0 - msgs[0][0]
+            print('song start %.2f s after GM System On' % gap)
+            if not 0.05 <= gap <= 1.5:
+                print('FAIL: the song should start ~0.1 s after GM System On')
+                bad += 1
+        ref = reference(song(a.wad, name), a.volume, got[-1][0] - t0 + 1.0, gm)
         n = min(len(got), len(ref))
         first = None
         worst = 0.0

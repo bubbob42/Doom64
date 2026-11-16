@@ -272,9 +272,16 @@ When Doom 64 quits, the mt32-pi is an MT-32 again. The line shows
 Music Volume sets the songs' channel volumes; the pause and the menus
 quieten the music and hold it, and it goes on where it was.
 
+@{b}General MIDI@{ub}: the same line's third choice sends the songs to any
+General MIDI module (or a sound card's MIDI synth): GM System On, then the
+songs with the remaster's 54 sounds replaced by General MIDI instruments
+-- pads, strings, choirs, drums. The table is a first choice made from the
+sounds themselves, not yet by ear; it sounds different from the
+original, and an mt32-pi with zz_DOOMSND.SF2 comes much closer.
+
 The settings, for the console or the Shell (-setvars s_midi 1):
 
-    s_midi            0 off, 1 an mt32-pi
+    s_midi            0 off, 1 an mt32-pi, 2 General MIDI
     s_midisoundfont   DOOMSND.SF2's number on the mt32-pi (1)
     s_midicluster     the camd.library cluster (out.0: the serial port)
 

@@ -2731,11 +2731,12 @@ void M_DrawSound(void) {
 	{
 		/* the device in use; "No MIDI" when camd.library or its link to
 		 * the cluster did not open */
-		static const char* musName[3] = { "No MIDI", "Off", "mt32-pi" };
-		static const char* musHint[3] = {
+		static const char* musName[4] = { "No MIDI", "Off", "mt32-pi", "General MIDI" };
+		static const char* musHint[4] = {
 			"camd.library did not open",
 			"no music",
-			"camd.library to an mt32-pi with doomsnd.sf2"
+			"camd.library to an mt32-pi with doomsnd.sf2",
+			"camd.library to a general midi module"
 		};
 		int m = Amiga_MusicDevice() + 1;
 
@@ -2758,7 +2759,8 @@ void M_AmigaSoundOutput(int choice) {
 
 void M_AmigaMusic(int choice) {
 	(void) choice;
-	CON_CvarSetValue(s_midi.name, s_midi.value >= 1.0f ? 0.0f : 1.0f);
+	/* off, mt32-pi, General MIDI, off */
+	CON_CvarSetValue(s_midi.name, s_midi.value >= 2.0f ? 0.0f : s_midi.value >= 1.0f ? 2.0f : 1.0f);
 }
 #endif
 
