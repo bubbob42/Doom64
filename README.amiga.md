@@ -252,9 +252,11 @@ mt32-pi playing the player's own DOOMSND.DLS converted to a SoundFont by
 `tools/dls2sf2.py` (54 presets, 33 waves; envelopes, pan, key zones, root
 keys and loops carry over one for one). Options > Sound > Music (cvar
 `s_midi`): a process of its own (priority 10, sleeping on timer.device)
-sends SoundFont mode (`F0 7D 03 01 F7`), 12 s later the SoundFont
-`s_midisoundfont` (`F0 7D 02 nn F7`), 4 s later the songs unchanged except
-CC7 x Music Volume; pause and menus put every channel's CC7 to 0 and hold
+sends the SoundFont `s_midisoundfont` (`F0 7D 02 nn F7`), 4 s later
+SoundFont mode (`F0 7D 03 01 F7`) and the songs unchanged except CC7 x
+Music Volume (in mt32-pi v0.12.1's source the font command loads the file
+at once, or nothing when it is loaded already, and the mode command loads
+nothing; 4 s after the font played clean on the user's mt32-pi); pause and menus put every channel's CC7 to 0 and hold
 the song; a new song or the end sends All Notes Off and reset controllers,
 the end MT-32 mode again. The tracks play as upstream's sequencer reads
 them (each with Doom 64's loop events: meta 0x7F `00 23` / `00 20`).

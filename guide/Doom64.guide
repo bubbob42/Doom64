@@ -279,9 +279,10 @@ SoundFonts only at startup. A file of the same size already there is not
 sent again.
 
 @{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub}: mt32-pi. The
-mt32-pi switches to its SoundFont mode and loads DOOMSND.SF2; the music
-starts about 16 seconds later (it first loads its own large SoundFont).
-When Doom 64 quits, the mt32-pi is an MT-32 again. The line shows
+mt32-pi loads DOOMSND.SF2 and switches to its SoundFont mode; the music
+starts about 4 seconds later. Switch the mt32-pi on a little before the
+game: when it starts, it first loads its own SoundFont, which takes a
+while. When Doom 64 quits, the mt32-pi is an MT-32 again. The line shows
 "No MIDI" when camd.library did not open.
 
 Music Volume sets the songs' channel volumes; the pause and the menus

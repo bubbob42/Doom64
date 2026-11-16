@@ -9,8 +9,8 @@ Doom 64's loop events (meta 0x7F: 00 23 loop point, 00 20 jump back), the
 tempo from FF 51, every CC7 scaled by the music volume, 16 x CC7 = 100
 scaled when the song starts.
 
-With --mt32pi: first F0 7D 03 01 F7, ~12 s later F0 7D 02 <font> F7, ~4 s
-later the song; at the end All Notes Off and reset controllers on 16
+With --mt32pi: first F0 7D 02 <font> F7, ~4 s later F0 7D 03 01 F7 and the
+song right after it; at the end All Notes Off and reset controllers on 16
 channels, then F0 7D 03 00 F7.
 
 With --gm (s_midi 2): first GM System On (F0 7E 7F 09 01 F7), the song
@@ -23,8 +23,8 @@ each channel its volume as the song left it (scaled); the song's times
 after it later by the pause.
 
 With --switch (test/auto/MusicSwitch: s_midi 1, then 2, then 0 while the
-game runs): an mt32-pi session (mode, font 12 s later, the song 4 s
-later), its end (notes off, MT-32 mode), a General MIDI session (GM
+game runs): an mt32-pi session (font, mode 4 s later, the song right
+after it), its end (notes off, MT-32 mode), a General MIDI session (GM
 System On, the same song from its start with the table's programs), its
 end (notes off); each song part against the reference.
 
@@ -215,11 +215,11 @@ def check_switch(a, msgs):
                 return j
         return None
 
-    j_mode = find([mode], 0)
-    j_font = find([font], (j_mode or 0) + 1)
-    j_off1 = find(off, (j_font or 0) + 1)
+    j_font = find([font], 0)
+    j_mode = find([mode], (j_font or 0) + 1)
+    j_off1 = find(off, (j_mode or 0) + 1)
     if None in (j_mode, j_font, j_off1) or j_off1 + 32 >= len(msgs) or msgs[j_off1 + 32][1] != mt32:
-        print('FAIL: the mt32-pi session (mode, font, notes off + MT-32 mode) not found')
+        print('FAIL: the mt32-pi session (font, mode, notes off + MT-32 mode) not found')
         return 1
     j_gm = j_off1 + 33
     if j_gm >= len(msgs) or msgs[j_gm][1] != gmon:
@@ -229,18 +229,18 @@ def check_switch(a, msgs):
     if j_off2 is None:
         print('FAIL: the General MIDI session has no end')
         return 1
-    print('mt32-pi session: mode at %.2f s, font %.2f s later, ended at %.2f s (notes off, MT-32 mode)'
-          % (msgs[j_mode][0], msgs[j_font][0] - msgs[j_mode][0], msgs[j_off1][0]))
+    print('mt32-pi session: font at %.2f s, mode %.2f s later, ended at %.2f s (notes off, MT-32 mode)'
+          % (msgs[j_font][0], msgs[j_mode][0] - msgs[j_font][0], msgs[j_off1][0]))
     print('General MIDI session: GM System On %.2f s after that, ended at %.2f s (notes off)'
           % (msgs[j_gm][0] - msgs[j_off1 + 32][0], msgs[j_off2][0]))
-    if not 11.0 <= msgs[j_font][0] - msgs[j_mode][0] <= 13.5:
-        print('FAIL: the font should follow the mode by ~12 s')
+    if not 3.5 <= msgs[j_mode][0] - msgs[j_font][0] <= 6.0:
+        print('FAIL: the mode should follow the font by ~4 s')
         bad += 1
     if j_off2 + 32 != len(msgs):
         print('FAIL: %d messages after the General MIDI session' % (len(msgs) - j_off2 - 32))
         bad += 1
     wad_song = song(a.wad, a.song)
-    for name, part, gm, start_after in (('mt32-pi', msgs[j_font + 1:j_off1], None, msgs[j_font][0]),
+    for name, part, gm, start_after in (('mt32-pi', msgs[j_mode + 1:j_off1], None, msgs[j_mode][0]),
                                         ('General MIDI', msgs[j_gm + 1:j_off2], gm_table(), msgs[j_gm][0])):
         if not part:
             print('FAIL: the %s session played nothing' % name)
@@ -255,7 +255,7 @@ def check_switch(a, msgs):
             bad += 1
         else:
             print('%s: the song from its start %.2f s after the %s, %d messages as the reference'
-                  % (name, t0 - start_after, 'font' if gm is None else 'GM System On', n))
+                  % (name, t0 - start_after, 'mode' if gm is None else 'GM System On', n))
     print('RESULT: %s' % ('ok' if bad == 0 else '%d failure(s)' % bad))
     return 1 if bad else 0
 
@@ -280,13 +280,13 @@ def main():
     bad = 0
     i = 0
     if a.mt32pi:
-        want = [bytes([0xf0, 0x7d, 0x03, 0x01, 0xf7]), bytes([0xf0, 0x7d, 0x02, a.font, 0xf7])]
+        want = [bytes([0xf0, 0x7d, 0x02, a.font, 0xf7]), bytes([0xf0, 0x7d, 0x03, 0x01, 0xf7])]
         if len(msgs) < 2 or msgs[0][1] != want[0] or msgs[1][1] != want[1]:
             print('FAIL: the mt32-pi switches: %s' % [m.hex() for _, m in msgs[:2]])
             return 1
-        print('mt32-pi: SoundFont mode at %.2f s, font %d %.2f s later' % (msgs[0][0], a.font, msgs[1][0] - msgs[0][0]))
-        if not 11.0 <= msgs[1][0] - msgs[0][0] <= 13.5:
-            print('FAIL: the font should follow the mode by ~12 s')
+        print('mt32-pi: font %d at %.2f s, SoundFont mode %.2f s later' % (a.font, msgs[0][0], msgs[1][0] - msgs[0][0]))
+        if not 3.5 <= msgs[1][0] - msgs[0][0] <= 6.0:
+            print('FAIL: the mode should follow the font by ~4 s')
             bad += 1
         i = 2
     gm = None
@@ -327,9 +327,9 @@ def main():
         t0 = got[0][0]
         if k == 0 and a.mt32pi:
             gap = t0 - msgs[1][0]
-            print('song start %.2f s after the font' % gap)
-            if not 3.0 <= gap <= 6.0:
-                print('FAIL: the song should start ~4 s after the font')
+            print('song start %.2f s after the mode' % gap)
+            if not 0.0 <= gap <= 1.0:
+                print('FAIL: the song should start right after the mode')
                 bad += 1
         if k == 0 and a.gm:
             gap = t0 - msgs[0][0]

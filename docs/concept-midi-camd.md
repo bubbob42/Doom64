@@ -1,13 +1,15 @@
 # Concept: music through camd.library (MIDI out, MT-32 first)
 
 Status: concept, 2026-11-15; route decided 2026-11-16 (below); built
-2026-11-16 on three branches, waiting for the user's review and the first
-run on the PiStorm with the mt32-pi.
+2026-11-16 on four branches, waiting for the user's review; played in the
+game on the user's PiStorm through camd.library and the serial MIDI
+interface the same day ("sound works!").
 
 ## Built (2026-11-16, one branch a milestone, unmerged)
 
 - `midi-m1`: `amiga/music_camd.c` -- Options > Sound > Music (s_midi):
-  the songs through camd.library, the mt32-pi switching (12 s + 4 s),
+  the songs through camd.library, the mt32-pi switching (now the font, 4 s
+  later the mode: see below),
   CC7 x Music Volume, the pause holding the song, notes off and MT-32 mode
   at the end; `-config` fixed. FS-UAE: MusicCamd, MusicCamdTitle (with a
   song switch and MUSFINAL's loops) identical to the reference player.
@@ -19,8 +21,21 @@ run on the PiStorm with the mt32-pi.
   MusicPause, MusicSwitch (which found and now covers the device switch
   while playing).
 
-Open: the first run on the real Amiga (the user at the mt32-pi), the
-General MIDI table by ear, an MT-32 timbre table only on request.
+- `midi-m4`: GOGExtract uploads zz_DOOMSND.SF2 to the mt32-pi over its FTP
+  (docs/concept-mt32pi-upload.md); a warning when nothing receives on the
+  cluster (the serial port held by another program); the sound effects
+  fall back to the other output when the configured one does not open;
+  the loading screen moves through the sound's steps; the mt32-pi switch
+  reordered (16 s -> 4 s).
+
+On the real Amiga (the user's PiStorm, camd.library 37.14, 2026-11-16):
+silent at first -- serial.device was held open by an earlier program, so
+camd's built-in driver could not take the port; after a reboot the music
+played (MUSINTRO, MUSTITLE, the levels' songs). A normal start (legal
+screen, title, intro) with music and effects ran clean.
+
+Open: the 4 s order heard on the mt32-pi, the General MIDI table by ear,
+an MT-32 timbre table only on request.
 
 ## Decided (the user, 2026-11-16)
 
@@ -69,10 +84,20 @@ MUSAMB15 have sound throughout (peaks -3.6 to -8.6 dBFS).
 On the user's mt32-pi (v0.12.1, `zz_DOOMSND.SF2` at index 1 after
 GeneralUser GS), played from the Mac over its raw UDP MIDI (port 1999),
 2026-11-16: MUSINTRO and MUSAMB01 "sounded fine, really creepy" (the
-user). Timing: `F0 7D 03 01 F7` makes mt32-pi load its default SoundFont
-first (GeneralUser GS, 31 MB): with only 6 s before the song the first
-note hung for ~5 s; 12 s after the mode switch and 4 s after `F0 7D 02 01
-F7` played clean. So the game switches at its start and plays the first
+user). Timing: with only 6 s before the song the first note hung for ~5 s;
+12 s after the mode switch and 4 s after `F0 7D 02 01 F7` played clean.
+That morning's reading -- the mode command loads the default SoundFont
+(GeneralUser GS, 31 MB) -- is not what mt32-pi v0.12.1's source does
+(read 2026-11-16, `src/mt32pi.cpp`, `src/synth/soundfontsynth.cpp`):
+`SwitchSynth` (`03 xx`) only changes the active synth; the SoundFont
+synth loads its configured default at boot (`InitSoundFontSynth`, always,
+whatever synth starts); `SwitchSoundFont` (`02 xx`) loads the file at once
+on the main task (no MIDI read meanwhile; afterwards `PurgeMIDIBuffers`
+drops the note-ons that waited) and returns at once when that index is
+loaded already ("Already selected!"). The long wait was most likely the
+mt32-pi still loading GeneralUser GS after its power cycle. Nothing
+reports back (no MIDI out, no network reply). So the game now sends the
+font first, 4 s later the mode, then the music (16 s -> 4 s). So the game switches at its start and plays the first
 song only after that time (during the level load it is hidden). Putting
 the file on the card: mt32-pi's FTP server needs uploads paced to a few
 KB/s and may need a power cycle after (see the README later); the SD card

@@ -14,12 +14,18 @@
  * 40.x) and a timer request. It sleeps until the next event, a command from
  * the game (Ctrl-F) or the end (Ctrl-C) -- it never spins.
  *
- *   - mt32-pi (s_midi 1): at the start SoundFont mode (F0 7D 03 01 F7),
- *     12 s later the SoundFont s_midisoundfont (F0 7D 02 nn F7), 4 s later
- *     the music: mt32-pi first loads its default SoundFont (GeneralUser
- *     GS, 31 MB), and with 6 s in all the first note hung (MEASURED
- *     2026-11-16 on the user's mt32-pi). At the end, notes off and MT-32
- *     mode again (F0 7D 03 00 F7).
+ *   - mt32-pi (s_midi 1): at the start the SoundFont s_midisoundfont
+ *     (F0 7D 02 nn F7), 4 s later SoundFont mode (F0 7D 03 01 F7) and the
+ *     music. In mt32-pi v0.12.1's source (mt32pi.cpp, soundfontsynth.cpp)
+ *     the font command loads the file into the SoundFont synth at once,
+ *     also while the MT-32 sounds, and does nothing when that font is
+ *     loaded already ("Already selected!"); the mode command loads
+ *     nothing (the configured default was loaded at the mt32-pi's boot).
+ *     While a font loads, mt32-pi reads no MIDI, and afterwards it drops
+ *     the note-ons that waited; 4 s after the font played clean (MEASURED
+ *     2026-11-16 on the user's mt32-pi, zz_DOOMSND.SF2, 3.2 MB). The order
+ *     font-then-mode keeps the MT-32 sounding until the font is there.
+ *     At the end, notes off and MT-32 mode again (F0 7D 03 00 F7).
  *   - General MIDI (s_midi 2): GM System On (F0 7E 7F 09 01 F7) at the
  *     start, then the songs with their program changes through gm_program
  *     below -- a first table from the DLS samples themselves (length,
@@ -66,8 +72,7 @@
 #include "camd_amiga.h"
 
 #define MUS_TRACKS      16
-#define MUS_MODE_WAIT   12000000.0  /* us after F0 7D 03 01 F7 */
-#define MUS_FONT_WAIT   4000000.0   /* us after F0 7D 02 nn F7 */
+#define MUS_FONT_WAIT   4000000.0   /* us after F0 7D 02 nn F7: the font loaded */
 #define MUS_MAX_SLEEP   500000UL    /* the longest sleep: keeps the EClock
 				       deltas short and the stages punctual */
 #define MUS_EVENTS_MAX  4000        /* events in one go (a loop of zero
@@ -558,23 +563,22 @@ static void MusicProc(void)
 		now = Clock();
 		mus_heard = MidiLinkConnected(p_link) ? 1 : 0;
 
-		/* the mt32-pi's SoundFont mode and font, then the music */
+		/* the mt32-pi's SoundFont, its SoundFont mode, then the music */
 		if (mus_mode == 1) {
 			if (stage == 0) {
-				static const UBYTE sf_mode[5] = { 0xf0, 0x7d, 0x03, 0x01, 0xf7 };
-
-				SendSysEx(sf_mode, 5);
-				switched = 1;
-				stage = 1;
-				stage_at = now + MUS_MODE_WAIT;
-			} else if (stage == 1 && now >= stage_at) {
 				UBYTE sf_font[5] = { 0xf0, 0x7d, 0x02, 0x00, 0xf7 };
 
 				sf_font[3] = (UBYTE) (mus_font & 0x7f);
 				SendSysEx(sf_font, 5);
-				stage = 2;
+				stage = 1;
 				stage_at = now + MUS_FONT_WAIT;
-			} else if (stage == 2 && now >= stage_at) {
+			} else if (stage == 1 && now >= stage_at) {
+				static const UBYTE sf_mode[5] = { 0xf0, 0x7d, 0x03, 0x01, 0xf7 };
+
+				/* instant on the mt32-pi; the notes after it in the
+				 * same stream already sound with the font */
+				SendSysEx(sf_mode, 5);
+				switched = 1;
 				stage = 3;
 				if (p_song != NULL && !p_playing)
 					StartSong(now);
@@ -760,7 +764,7 @@ static void StartMusicProc(void)
 	}
 	if (mus_mode == 1)
 		I_Printf("[music] camd.library %d.%d, cluster %s: an mt32-pi, SoundFont %d "
-			 "(the music after its 16 s of loading)\n",
+			 "(the music after 4 s for the SoundFont to load)\n",
 			 mus_camdver, mus_camdrev, mus_cluster, mus_font);
 	else if (mus_mode == 2)
 		I_Printf("[music] camd.library %d.%d, cluster %s: General MIDI (the programs "

@@ -5,10 +5,11 @@ Plays one of Doom 64's songs on an mt32-pi from the host, over its raw UDP
 MIDI (port 1999; mt32-pi.cfg: [network] udp_midi = on): to hear the
 converted DOOMSND.SF2, or the General MIDI table, without the Amiga.
 
-  --font N   SoundFont mode (F0 7D 03 01 F7), then SoundFont N (F0 7D 02 N
-             F7): N is DOOMSND.SF2's place in the sorted soundfonts drawer
-             (zz_DOOMSND.SF2 beside GeneralUser GS: 1). 12 s and 4 s of
-             waiting for the loads, as amiga/music_camd.c does.
+  --font N   SoundFont N (F0 7D 02 N F7), 4 s later SoundFont mode (F0 7D
+             03 01 F7), as amiga/music_camd.c does: N is DOOMSND.SF2's place
+             in the sorted soundfonts drawer (zz_DOOMSND.SF2 beside
+             GeneralUser GS: 1). The font command loads the file, the mode
+             command loads nothing (mt32-pi v0.12.1's source).
   --gm       SoundFont mode with SoundFont 0 (mt32-pi's GeneralUser GS), the
              program changes through music_camd.c's gm_program: the songs as
              a General MIDI module plays them with the first table.
@@ -50,13 +51,12 @@ def main():
     def tx(b):
         s.sendto(bytes(b), dest)
 
-    tx([0xf0, 0x7d, 0x03, 0x01, 0xf7])
-    print('SoundFont mode; waiting 12 s for the default SoundFont')
-    time.sleep(12)
     font = 0 if a.gm else a.font
     tx([0xf0, 0x7d, 0x02, font, 0xf7])
-    print('SoundFont %d%s; waiting 4 s' % (font, ' (General MIDI, the first table)' if a.gm else ''))
+    print('SoundFont %d%s; waiting 4 s for it to load' % (font, ' (General MIDI, the first table)' if a.gm else ''))
     time.sleep(4)
+    tx([0xf0, 0x7d, 0x03, 0x01, 0xf7])
+    print('SoundFont mode')
     t0 = time.time()
     try:
         for when, msg in events:

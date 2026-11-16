@@ -7,8 +7,8 @@
 ; MAP01, 3000 tics, s_midi 0 at the start. With SERIAL_RAW=1; check with
 ; tools/midi_check.py <capture> DOOM64.WAD MUSAMB04 --switch. Its times are
 ; the host's: on a loaded host FS-UAE's emulated clock falls behind
-; (2026-11-16, load average 40-130: the font 61 s after the mode, on the
-; Amiga's clock 12 s), so judge the order and the songs then, not the
+; (2026-11-16, load average 40-130: 61 s of the host's time for 12 s on
+; the Amiga's clock), so judge the order and the songs then, not the
 ; seconds.
 ; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd with
 ; camd.library 37.x.
