@@ -33,7 +33,20 @@ int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *m
 void gx_set_sf2(int on);
 /* DLS: only that, from a DOOMSND.DLS already there (dest: its drawer
  * when NULL); 0 done */
-int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, char *msg, ULONG msg_size);
+int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, gx_progress_hook hook, char *msg, ULONG msg_size);
+
+/* MT32PI: after zz_DOOMSND.SF2, the upload to an mt32-pi (gx_ftp.c): addr
+ * its address ("host[:port]") or "AUTO" (or "") to search for it, NULL for
+ * none; user/pass NULL for mt32-pi/mt32-pi */
+void gx_set_upload(const char *addr, const char *user, const char *pass);
+/* the last upload's GX_FTP_ result, -1 when there was none */
+int gx_upload_result(void);
+/* UPLOAD: only the upload of that file (as zz_DOOMSND.SF2); 0 done */
+int gx_upload_job(CONST_STRPTR file, gx_progress_hook hook, char *msg, ULONG msg_size);
+
+/* the progress phases of the upload (gx_progress.phase) */
+#define GX_PH_FIND   10         /* looking for the mt32-pi: done/total addresses */
+#define GX_PH_UPLOAD 11         /* sending: done/total bytes */
 
 /* the three files' bytes, as the last gx_job found them */
 ULONG gx_last_bytes(void);

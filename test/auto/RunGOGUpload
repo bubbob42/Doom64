@@ -1,0 +1,7 @@
+; RunGOGUpload -- GOGExtractUploadWin's G run, in the background
+; (the test grabs the window while it works); DEV:Test/gx-ug.done after it.
+FailAt 1000
+Delete >NIL: DEV:Test/gx-ug.done QUIET
+DEV:Doom64/GOGExtract SETUP "DEV:GOG/setup_doom_64_20220523_(56385).exe" TO DEV:Test/gx-uw GO MT32PI 127.0.0.1:2121
+Echo "  rc=$RC" >DEV:Test/gx-ug.log
+Echo >DEV:Test/gx-ug.done done

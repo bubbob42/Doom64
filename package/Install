@@ -215,7 +215,31 @@
         )
     )
 )
+(set #upload 0)
+(if #sf2
+    (set #upload
+        (askbool
+            (prompt "Upload zz_DOOMSND.SF2 to the mt32-pi over the network "
+                    "now?\n\n"
+                    "GOGExtract looks for it on the network and sends the "
+                    "file as slowly as the mt32-pi takes it: about ten "
+                    "minutes. Its mt32-pi.cfg needs ftp = on.")
+            (help "GOGExtract finds the mt32-pi by its name (mt32-pi) or "
+                  "on the Amiga's network, then sends zz_DOOMSND.SF2 into "
+                  "the soundfonts drawer of its SD card through its FTP "
+                  "server. Without it, copy the file onto the card "
+                  "yourself.\n\n"
+                  @askbool-help)
+            (default 0)
+        )
+    )
+)
 (if #sf2 (set #sf2arg " SF2"))
+(if #upload (set #sf2arg " SF2 MT32PI AUTO"))
+; the copy route's DLS run: with the upload, its lines in a window of
+; their own (it takes about ten minutes)
+(set #dlsarg "")
+(if #upload (set #dlsarg " MT32PI AUTO >CON:20/20/600/120/GOGExtract/AUTO/CLOSE/WAIT"))
 (if (= #how 0)
     (
         (set #gogdef (expandpath "/"))
@@ -283,7 +307,7 @@
                 )
                 (if (AND #sf2 (= (exists (tackon #dest "DOOMSND.DLS") (noreq)) 1))
                     (run (cat "\"" (tackon #dest "GOGExtract") "\" DLS \""
-                              (tackon #dest "DOOMSND.DLS") "\" TO \"" #dest "\"")
+                              (tackon #dest "DOOMSND.DLS") "\" TO \"" #dest "\"" #dlsarg)
                         (prompt "Making zz_DOOMSND.SF2 for the mt32-pi.")
                         (help "GOGExtract converts DOOMSND.DLS into a SoundFont "
                               "for the mt32-pi's SD card.")
@@ -329,11 +353,17 @@
                          "\n\nGOGExtract could not unpack the game's files "
                          "(its window said why)."))))))
 (if (AND #sf2 (= (exists (tackon #dest "zz_DOOMSND.SF2") (noreq)) 1))
-    (set #closing
-        (cat #closing
-             "\n\nzz_DOOMSND.SF2 is in the Doom64 drawer: copy it into the "
-             "soundfonts drawer on the mt32-pi's SD card, then choose "
-             "Options > Sound > Music: mt32-pi.")))
+    (if #upload
+        (set #closing
+            (cat #closing
+                 "\n\nzz_DOOMSND.SF2 went to the mt32-pi (GOGExtract said "
+                 "so, or why not): switch the mt32-pi off and on, then "
+                 "choose Options > Sound > Music: mt32-pi."))
+        (set #closing
+            (cat #closing
+                 "\n\nzz_DOOMSND.SF2 is in the Doom64 drawer: copy it into the "
+                 "soundfonts drawer on the mt32-pi's SD card, then choose "
+                 "Options > Sound > Music: mt32-pi."))))
 (if (= #havewad 0)
     (if (AND (NOT (= #envdata ""))
              (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1))

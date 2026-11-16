@@ -21,6 +21,7 @@
 
 #include "gx_dos.h"
 #include "gx_dls2sf2.h"
+#include "gx_ftp.h"
 
 static BPTR in_fh;
 static ULONG in_pos;			/* where in_fh stands */
@@ -405,12 +406,129 @@ void gx_set_sf2(int on)
 	want_sf2 = on;
 }
 
+/* MT32PI: the upload after the SoundFont (gx_ftp.c) */
+static int want_upload;
+static char up_addr[96], up_user[48] = "mt32-pi", up_pass[48] = "mt32-pi";
+static gx_progress_hook up_hook;
+static char up_name[120];
+static int up_result = -1;
+
+int gx_upload_result(void)
+{
+	return up_result;
+}
+
+void gx_set_upload(const char *addr, const char *user, const char *pass)
+{
+	want_upload = addr != NULL;
+	if (addr != NULL) {
+		strncpy(up_addr, addr, sizeof(up_addr) - 1);
+		up_addr[sizeof(up_addr) - 1] = '\0';
+	}
+	if (user != NULL) {
+		strncpy(up_user, user, sizeof(up_user) - 1);
+		up_user[sizeof(up_user) - 1] = '\0';
+	}
+	if (pass != NULL) {
+		strncpy(up_pass, pass, sizeof(up_pass) - 1);
+		up_pass[sizeof(up_pass) - 1] = '\0';
+	}
+}
+
+/* gx_ftp.c's progress as the job's */
+static int UpProgress(const struct gx_ftp_progress *fp)
+{
+	struct gx_progress p;
+
+	if (up_hook == NULL)
+		return (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0;
+	up_name[0] = '\0';
+	if (fp->phase == GX_FTP_PH_FIND) {
+		p.phase = GX_PH_FIND;
+		gx_cat(up_name, sizeof(up_name), fp->where);
+	} else {
+		p.phase = GX_PH_UPLOAD;
+		gx_cat(up_name, sizeof(up_name), GX_SF2_NAME " to ");
+		gx_cat(up_name, sizeof(up_name), fp->where);
+	}
+	p.name = up_name;
+	p.done = p.file_done = fp->done;
+	p.total = p.file_size = fp->total;
+	return up_hook(&p);
+}
+
+/* file (in dest_dir, or a whole path) to the mt32-pi, found first when the
+ * address is AUTO; the result after msg; a GX_FTP_ code */
+static int Upload(const char *file, gx_progress_hook hook, char *msg, ULONG size)
+{
+	static char addr[96];
+	unsigned char *data;
+	gx_u32 len;
+	int err, skipped = 0;
+
+	up_result = GX_FTP_LOST;
+	data = gx_out_load(file, &len);
+	if (data == NULL) {
+		gx_cat(msg, size, " The upload: ");
+		gx_cat(msg, size, file);
+		gx_cat(msg, size, " could not be read.");
+		return GX_FTP_LOST;
+	}
+	up_hook = hook;
+	if (up_addr[0] == '\0' || ((up_addr[0] | 0x20) == 'a' && (up_addr[1] | 0x20) == 'u' &&
+				    (up_addr[2] | 0x20) == 't' && (up_addr[3] | 0x20) == 'o' && up_addr[4] == '\0')) {
+		err = gx_mt32_find(addr, sizeof(addr), UpProgress);
+		if (err != GX_FTP_OK) {
+			up_result = err;
+			gx_free(data);
+			up_hook = NULL;
+			gx_cat(msg, size, " The upload: ");
+			gx_cat(msg, size, gx_ftp_error(err));
+			if (err != GX_FTP_STOPPED)
+				gx_cat(msg, size, " -- give its address (MT32PI <address>, or the window's field)");
+			gx_cat(msg, size, ".");
+			return err;
+		}
+	} else {
+		strcpy(addr, up_addr);
+	}
+	err = gx_mt32_upload(addr, up_user, up_pass, GX_SF2_NAME, data, len, UpProgress, &skipped);
+	up_result = err;
+	gx_free(data);
+	up_hook = NULL;
+	if (err == GX_FTP_OK && skipped) {
+		gx_cat(msg, size, " The mt32-pi at ");
+		gx_cat(msg, size, addr);
+		gx_cat(msg, size, " has " GX_SF2_NAME " already (the same size): nothing sent.");
+	} else if (err == GX_FTP_OK) {
+		gx_cat(msg, size, " " GX_SF2_NAME " is on the mt32-pi at ");
+		gx_cat(msg, size, addr);
+		gx_cat(msg, size, ": switch it off and on (it reads its SoundFonts at startup), then choose "
+			   "Options > Sound > Music: mt32-pi in Doom 64.");
+	} else {
+		gx_cat(msg, size, " The upload to the mt32-pi at ");
+		gx_cat(msg, size, addr);
+		gx_cat(msg, size, ": ");
+		gx_cat(msg, size, gx_ftp_error(err));
+		if (err == GX_FTP_STALL || err == GX_FTP_STOPPED || err == GX_FTP_LOST)
+			gx_cat(msg, size, "; a part of the file may be on its card -- send it again, or switch it off and on first");
+		gx_cat(msg, size, ".");
+	}
+	return err;
+}
+
 /* what gx_make_sf2's result says, after the message so far */
 static void Sf2Message(int err, const struct gx_sf2_info *si, CONST_STRPTR dest, int too, char *msg, ULONG size)
 {
 	(void) si;
 	switch (err) {
 	case GX_SF2_OK:
+		if (want_upload) {      /* the upload's own sentence follows */
+			gx_cat(msg, size, " " GX_SF2_NAME " is in ");
+			gx_cat(msg, size, dest);
+			gx_cat(msg, size, ".");
+			break;
+		}
 		gx_cat(msg, size, " " GX_SF2_NAME " is in ");
 		gx_cat(msg, size, dest);
 		gx_cat(msg, size, too ? " too: copy it into the soundfonts drawer on the mt32-pi's SD card."
@@ -502,15 +620,18 @@ int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *m
 	Message(err, setup, dest, &info, free_kb, msg, msg_size);
 	if (err == GX_OK && want_sf2) {
 		struct gx_sf2_info si;
+		int e = gx_make_sf2("DOOMSND.DLS", &si);
 
-		Sf2Message(gx_make_sf2("DOOMSND.DLS", &si), &si, dest, 1, msg, msg_size);
+		Sf2Message(e, &si, dest, 1, msg, msg_size);
+		if (e == GX_SF2_OK && want_upload)
+			Upload(GX_SF2_NAME, hook, msg, msg_size);
 	}
 	return err;
 }
 
 /* DLS: a DOOMSND.DLS already there as zz_DOOMSND.SF2 in dest (or beside
  * it); 0 done, else an error code of gx_dls2sf2.h */
-int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, char *msg, ULONG msg_size)
+int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, gx_progress_hook hook, char *msg, ULONG msg_size)
 {
 	static char dir[512];
 	struct gx_sf2_info si;
@@ -532,5 +653,23 @@ int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, char *msg, ULONG msg_size)
 	gx_cat(msg, msg_size, dls);
 	gx_cat(msg, msg_size, ":");
 	Sf2Message(err, &si, dest, 0, msg, msg_size);
+	if (err == GX_SF2_OK && want_upload)
+		Upload(GX_SF2_NAME, hook, msg, msg_size);
 	return err;
+}
+
+/* UPLOAD: that file to the mt32-pi */
+int gx_upload_job(CONST_STRPTR file, gx_progress_hook hook, char *msg, ULONG msg_size)
+{
+	static char dir[512];
+
+	msg[0] = '\0';
+	strncpy(dir, file, sizeof(dir) - 1);
+	dir[sizeof(dir) - 1] = '\0';
+	*PathPart((STRPTR) dir) = '\0';
+	strncpy(dest_dir, dir, sizeof(dest_dir) - 1);
+	dest_dir[sizeof(dest_dir) - 1] = '\0';
+	gx_cat(msg, msg_size, file);
+	gx_cat(msg, msg_size, ":");
+	return Upload(FilePart((STRPTR) file), hook, msg, msg_size);
 }

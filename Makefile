@@ -81,7 +81,7 @@ EXE      := $(OUT)/$(PROJECT_NAME)
 ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
 ICON_DRAWER := dist/$(PROJECT_NAME).info
 
-.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check
+.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check gogextract-ftpcheck
 all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
@@ -163,7 +163,7 @@ dist/Test/PanProbe: test/amiga/panprobe.c
 #                            the three files unpacked from $(GOG) and
 #                            compared with innoextract's, byte for byte
 GX_DIR    := amiga/gogextract
-GX_CORE   := gx_inno.c gx_unpack.c gx_inflate.c gx_md5.c gx_sha1.c gx_dls2sf2.c lzma/LzmaDec.c lzma/Lzma2Dec.c
+GX_CORE   := gx_inno.c gx_unpack.c gx_inflate.c gx_md5.c gx_sha1.c gx_dls2sf2.c gx_ftp.c lzma/LzmaDec.c lzma/Lzma2Dec.c
 GX_AMIGA  := gogextract.c gx_dos.c gx_gui.c
 GX_OBJS   := $(addprefix build/gogextract/,$(GX_CORE:.c=.o) $(GX_AMIGA:.c=.o))
 GX_CFLAGS := -std=gnu99 -noixemul -m68020-60 -O2 -fno-peephole2 -Wall -Wno-pointer-sign \
@@ -197,6 +197,28 @@ gogextract-sf2check: $(GX_HOST)
 	python3 -I tools/dls2sf2.py build/sf2check/DOOMSND.DLS build/sf2check/python.sf2
 	cmp build/sf2check/zz_DOOMSND.SF2 build/sf2check/python.sf2
 	@echo "zz_DOOMSND.SF2: identical to tools/dls2sf2.py's"
+
+# gx_ftp.c against tools/fake_mt32pi_ftp.py (mt32-pi's FTP server as
+# measured): an upload byte for byte, the same file again (nothing sent),
+# the search through GOGExtractScan, a stalled server given up on
+FTPCHECK_PORT ?= 2121
+gogextract-ftpcheck: $(GX_HOST)
+	@test -f build/sf2check/zz_DOOMSND.SF2 || $(MAKE) gogextract-sf2check
+	rm -rf build/ftpcheck && mkdir -p build/ftpcheck/card
+	python3 -I tools/fake_mt32pi_ftp.py $(FTPCHECK_PORT) build/ftpcheck/card --rate 256 > build/ftpcheck/server.log 2>&1 & echo $$! > build/ftpcheck/server.pid
+	sleep 1
+	$(GX_HOST) --upload build/sf2check/zz_DOOMSND.SF2 127.0.0.1:$(FTPCHECK_PORT)
+	cmp build/sf2check/zz_DOOMSND.SF2 build/ftpcheck/card/zz_DOOMSND.SF2
+	@echo "upload: identical on the fake card"
+	$(GX_HOST) --upload build/sf2check/zz_DOOMSND.SF2 127.0.0.1:$(FTPCHECK_PORT) | grep "the same file was there"
+	GOGExtractScan=127.0.0.1:1,127.0.0.1:$(FTPCHECK_PORT) $(GX_HOST) --upload build/sf2check/zz_DOOMSND.SF2 | grep "find        done: 127.0.0.1:$(FTPCHECK_PORT)"
+	kill `cat build/ftpcheck/server.pid`
+	python3 -I tools/fake_mt32pi_ftp.py $(FTPCHECK_PORT) build/ftpcheck/stall --stall-at 300000 > build/ftpcheck/stall.log 2>&1 & echo $$! > build/ftpcheck/server.pid
+	sleep 1
+	! $(GX_HOST) --upload build/sf2check/zz_DOOMSND.SF2 127.0.0.1:$(FTPCHECK_PORT) > build/ftpcheck/stall.out
+	grep "took no data for 30 seconds" build/ftpcheck/stall.out
+	kill `cat build/ftpcheck/server.pid`
+	@echo "gogextract-ftpcheck: all four as expected"
 
 gogextract-check: $(GX_HOST)
 	@test -n "$(GOG)" -a -f "$(GOG)" || { echo "no GOG installer: gmake gogextract-check GOG=<setup_doom_64_...exe>"; exit 2; }

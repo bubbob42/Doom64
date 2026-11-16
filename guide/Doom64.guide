@@ -103,6 +103,11 @@ From a Shell (it has no icon):
     GOGExtract DLS Work:Doom64/DOOMSND.DLS
                                   only that, from a DOOMSND.DLS already
                                   there (copied from a PC)
+    GOGExtract ... MT32PI AUTO    and zz_DOOMSND.SF2 onto the mt32-pi's
+                                  SD card over the network (AUTO: it
+                                  looks for the mt32-pi; or its address)
+    GOGExtract UPLOAD Work:Doom64/zz_DOOMSND.SF2
+                                  only the upload of a file made before
 
 The window needs ReAction (AmigaOS 3.5 or later); on AmigaOS 3.1 it
 shows its progress in a console window instead (SETUP and TO needed).
@@ -262,6 +267,16 @@ sounds: it loads DOOMSND.DLS made into a SoundFont.
     (Python 3, in the source) makes the same file. Keep the name: the
     mt32-pi picks a SoundFont by its place in that drawer's sorted list,
     and beside its own GeneralUser GS, zz_DOOMSND.SF2 is number 1.
+
+@{b}Onto the card over the network@{ub}: with a TCP/IP stack running and
+ftp = on in the mt32-pi's mt32-pi.cfg, GOGExtract sends the file itself
+(the Installer's second question, the window's Upload line, or
+GOGExtract UPLOAD). It finds the mt32-pi by its name, mt32-pi, or on the
+Amiga's network (Find), or takes the address you type. The mt32-pi's FTP
+server takes the file slowly -- about ten minutes -- and GOGExtract sends
+it no faster; afterwards switch the mt32-pi off and on, as it reads its
+SoundFonts only at startup. A file of the same size already there is not
+sent again.
 
 @{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub}: mt32-pi. The
 mt32-pi switches to its SoundFont mode and loads DOOMSND.SF2; the music

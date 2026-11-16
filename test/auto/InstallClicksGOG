@@ -15,6 +15,10 @@
 ;                                        GOGExtract with SF2, so the run
 ;                                        checks zz_DOOMSND.SF2 too;
 ;                                        MEASURED 2026-11-16, inst-g-05)
+;   askbool page      No ("Nein")        (367, -33)  (the upload question:
+;                                        never the real mt32-pi from a test;
+;                                        the grid's second, MEASURED on
+;                                        inst-g-05: Nein 403..638 x 380..396)
 ;   askfile page      Proceed            (126, -33) (MEASURED: (85, -51) is
 ;                                        its "selected file" field there)
 ;   GOGExtract's own window, while it unpacks: no click (UNLESS) -- waited
@@ -43,6 +47,9 @@ DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05.ppm
 DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
 Wait 4
 DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05b.ppm
+DEV:Test/InputPoke WIN="/Install" X=367 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05c.ppm
 DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1 UNLESS="GOGExtract"
 Wait 8
 DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-06.ppm

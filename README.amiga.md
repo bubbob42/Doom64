@@ -38,7 +38,8 @@ beside the game; the Installer offers it) unpacks the three files from
 GOG's offline installer itself:
 
     GOGExtract [SETUP <setup_doom_64_...exe or its drawer>] [TO <drawer>] [GO] [QUIET] [SF2]
-    GOGExtract DLS <DOOMSND.DLS> [TO <drawer>]
+    GOGExtract DLS <DOOMSND.DLS> [TO <drawer>] [MT32PI AUTO|<address>]
+    GOGExtract UPLOAD <zz_DOOMSND.SF2> [MT32PI AUTO|<address>] [USER ..] [PASS ..]
 
 A ReAction window (the installer and the drawer with ASL pickers,
 Extract, a fuel gauge with the file and the time left, Cancel/Stop); `GO`
@@ -54,6 +55,21 @@ Python function's values); `DLS` makes only that, from a DLS already
 there. The Installer asks (above NOVICE, when it brings the game's files)
 whether the music plays on an mt32-pi and passes `SF2`, or runs `DLS`
 after copying.
+
+`MT32PI` uploads `zz_DOOMSND.SF2` to the mt32-pi's SD card through its
+embedded FTP server (`gx_ftp.c`, docs/concept-mt32pi-upload.md): found by
+its name `mt32-pi` through the resolver, else on the own /24 (port 21, 32
+probes at a time, its greeting names it, QUIT before closing), or at the
+address given; USER, PASS, TYPE I, CWD /SD/soundfonts, LIST (the same size
+there: nothing sent), PASV + STOR paced to 32 KB/s in 4 KB pieces (mt32-pi
+v0.12.1 MEASURED: an unpaced 3.2 MB STOR stalls at 1.83 MB, a paced one
+completes in ~11 minutes), a piece not taken in 30 s ends it, LIST again
+for the size, QUIT -- nothing else (a session with `LIST <path>` crashed
+the real one). The window's group "The music on an mt32-pi": Make
+zz_DOOMSND.SF2, Upload it to the mt32-pi at [address] [Find]; the gauge
+shows the search and the upload with the time left. The Installer's second
+question passes `MT32PI AUTO`. No sprintf in it: amiga.lib's takes `%d` as
+16 bits (an address came out as "0.127.0.0:0").
 
 The format, as GOG's DOOM 64 installer has it
 (`setup_doom_64_20220523_(56385).exe`, 196,355,368 bytes): Inno Setup
@@ -79,6 +95,13 @@ program in FS-UAE (a copy of the installer in `dist/GOG/`, never
 committed). `gmake gogextract-sf2check` compares the host build's
 `zz_DOOMSND.SF2` with `tools/dls2sf2.py`'s; `test/auto/GOGExtractSF2` makes
 it on the Amiga (`SF2` after unpacking, `DLS`, a file that is no DLS).
+`tools/fake_mt32pi_ftp.py` answers as the mt32-pi's FTP server does (its
+greeting, those commands, 502 for the rest, a slow STOR, `--stall-at`);
+`gmake gogextract-ftpcheck` runs the host build against it (an upload byte
+for byte, the same file again, the search through `GOGExtractScan`, a
+stalled server given up); `test/auto/GOGExtractUpload` (the Shell modes)
+and `GOGExtractUploadWin` (Find in the window, GO with MT32PI) run the
+Amiga program against it on 127.0.0.1:2121 -- never the real mt32-pi.
 
 ## Requirements
 
@@ -354,6 +377,8 @@ with `DPROF=1` does all of it on a real Amiga.
                        innoextract, byte for byte (GOG=<installer>)
     gmake gogextract-sf2check  GOGExtract's zz_DOOMSND.SF2 on the host
                        against tools/dls2sf2.py's, byte for byte
+    gmake gogextract-ftpcheck  GOGExtract's upload on the host against
+                       tools/fake_mt32pi_ftp.py
     gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
     gmake autotest T=LevelProf   FS-UAE: the same, profiled
     gmake autotest T=LevelFlats  FS-UAE: the faster flats against upstream's,

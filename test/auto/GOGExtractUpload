@@ -1,0 +1,52 @@
+; GOGExtractUpload -- GOGExtract's upload to an mt32-pi (gx_ftp.c), against
+; tools/fake_mt32pi_ftp.py on the Mac (127.0.0.1 in FS-UAE is the Mac;
+; started by hand around the run: python3 tools/fake_mt32pi_ftp.py 2121
+; build/ftpcheck/fsuae-card), never the real mt32-pi:
+;   U1: UPLOAD DEV:Test/gx-up/zz_DOOMSND.SF2 MT32PI 127.0.0.1:2121 -- RC 0,
+;       the host compares the fake card's file with build/DOOMSND.SF2
+;   U2: the same again -- RC 0, "already ... nothing sent"
+;   U3: UPLOAD without MT32PI, GOGExtractScan=127.0.0.1:1,127.0.0.1:2121
+;       (the search on those two, not the network) -- found, nothing sent
+;   U4: DLS DEV:Doom64/DOOMSND.DLS TO DEV:Test/gx-up MT32PI 127.0.0.1:2121
+;       -- the SoundFont made and found on the card already
+; Needs: gmake gogextract, gmake gog-data (DEV:Doom64/DOOMSND.DLS: the
+; SoundFont is made first, into DEV:Test/gx-up).
+; LIMIT 600
+FailAt 1000
+Wait 5
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+Version DEV:Doom64/GOGExtract FULL >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/gx-up ALL QUIET
+Stack 4096
+MakeDir DEV:Test/gx-up
+DEV:Doom64/GOGExtract DLS DEV:Doom64/DOOMSND.DLS TO DEV:Test/gx-up >DEV:Test/gx-u0.log
+Type DEV:Test/gx-u0.log >>DEV:Test/auto.log
+List DEV:Test/gx-up/zz_DOOMSND.SF2 LFORMAT "  to upload: %n %l" >>DEV:Test/auto.log
+
+Echo "=== U1: UPLOAD to 127.0.0.1:2121 ===" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract UPLOAD DEV:Test/gx-up/zz_DOOMSND.SF2 MT32PI 127.0.0.1:2121 >DEV:Test/gx-u1.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-u1.log >>DEV:Test/auto.log
+
+Echo "=== U2: the same again ===" >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract UPLOAD DEV:Test/gx-up/zz_DOOMSND.SF2 MT32PI 127.0.0.1:2121 >DEV:Test/gx-u2.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Type DEV:Test/gx-u2.log >>DEV:Test/auto.log
+
+Echo "=== U3: UPLOAD, the search on two addresses ===" >>DEV:Test/auto.log
+SetEnv GOGExtractScan 127.0.0.1:1,127.0.0.1:2121
+DEV:Doom64/GOGExtract UPLOAD DEV:Test/gx-up/zz_DOOMSND.SF2 >DEV:Test/gx-u3.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+UnSetEnv GOGExtractScan
+Type DEV:Test/gx-u3.log >>DEV:Test/auto.log
+
+Echo "=== U4: DLS, then the upload ===" >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract DLS DEV:Doom64/DOOMSND.DLS TO DEV:Test/gx-up MT32PI 127.0.0.1:2121 >DEV:Test/gx-u4.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Type DEV:Test/gx-u4.log >>DEV:Test/auto.log
+
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

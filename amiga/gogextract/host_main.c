@@ -13,6 +13,7 @@
 
 #include "gx_inno.h"
 #include "gx_dls2sf2.h"
+#include "gx_ftp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,6 +113,20 @@ void *gx_out_load(const char *name, gx_u32 *len)
 	return buf;
 }
 
+static int FtpProgress(const struct gx_ftp_progress *p)
+{
+	static int last = -1;
+	int pct = p->total ? (int) ((double) p->done * 100.0 / p->total) : 0;
+
+	if (pct / 10 != last) {
+		last = pct / 10;
+		printf("  %3d%%  %s %s %lu/%lu\n", pct, p->phase == GX_FTP_PH_FIND ? "looking at" : "uploading to",
+		       p->where, (unsigned long) p->done, (unsigned long) p->total);
+		fflush(stdout);
+	}
+	return 0;
+}
+
 int gx_report(const struct gx_progress *p)
 {
 	static int last = -1;
@@ -137,6 +152,43 @@ int main(int argc, char **argv)
 		fprintf(stderr, "usage: %s <setup.exe> [<drawer> [<name1> <name2> <name3>]]\n"
 			"       %s --sf2 <drawer>   (its DOOMSND.DLS as " GX_SF2_NAME " there)\n", argv[0], argv[0]);
 		return 20;
+	}
+	/* gx_ftp.c on the host, for gogextract-ftpcheck */
+	if ((argc == 4 || argc == 3) && strcmp(argv[1], "--upload") == 0) {
+		FILE *f = fopen(argv[2], "rb");
+		long n;
+		unsigned char *buf;
+		int skipped = 0;
+		const char *base = strrchr(argv[2], '/') ? strrchr(argv[2], '/') + 1 : argv[2];
+		char found[64];
+
+		if (f == NULL) {
+			perror(argv[2]);
+			return 20;
+		}
+		fseek(f, 0, SEEK_END);
+		n = ftell(f);
+		fseek(f, 0, SEEK_SET);
+		buf = malloc((size_t) n);
+		if (buf == NULL || fread(buf, 1, (size_t) n, f) != (size_t) n)
+			return 20;
+		fclose(f);
+		if (argc == 3) {
+			err = gx_mt32_find(found, sizeof(found), FtpProgress);
+			printf("find        %s%s%s\n", gx_ftp_error(err), err == GX_FTP_OK ? ": " : "",
+			       err == GX_FTP_OK ? found : "");
+			if (err != GX_FTP_OK)
+				return 20;
+		} else {
+			strncpy(found, argv[3], sizeof(found) - 1);
+			found[sizeof(found) - 1] = 0;
+		}
+		t0 = clock();
+		err = gx_mt32_upload(found, "mt32-pi", "mt32-pi", base, buf, (gx_u32) n, FtpProgress, &skipped);
+		printf("upload      %s%s (last reply: %s)\n", gx_ftp_error(err), skipped ? " (the same file was there)" : "",
+		       gx_ftp_last_reply());
+		free(buf);
+		return err == GX_FTP_OK ? 0 : 20;
 	}
 	/* gx_dls2sf2.c on the host, for gogextract-sf2check */
 	if (argc == 3 && strcmp(argv[1], "--sf2") == 0) {

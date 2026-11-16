@@ -18,6 +18,8 @@ void gx_gui_close(void);
 /* the window, until the user leaves it; go: unpack at once and close the
  * window after a success. The Shell's return code (gx_rc) of the last
  * attempt: 5 when there was none, 20 when the window did not open. */
-LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go);
+/* sf2: Make zz_DOOMSND.SF2 checked; mt32pi: Upload checked, its address
+ * (or AUTO: the field empty) -- NULL for unchecked */
+LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go, BOOL sf2, CONST_STRPTR mt32pi);
 
 #endif

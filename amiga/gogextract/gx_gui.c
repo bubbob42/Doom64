@@ -5,6 +5,10 @@
  *   |  GOG installer [setup_doom_64_20220523_(56385).exe   ] [f]  |
  *   |  Into drawer   [Work:Doom64                          ] [d]  |
  *   `-------------------------------------------------------------'
+ *   ,- The music on an mt32-pi -----------------------------------.
+ *   |  [x] Make zz_DOOMSND.SF2 (its SoundFont)                     |
+ *   |  [x] Upload it to the mt32-pi at [192.168.2.43     ] [Find]  |
+ *   `-------------------------------------------------------------'
  *   [==================== 42% =====================]
  *   Unpacking DOOM64.WAD: 6.2 of 14.4 MB, about 1 min left
  *   [Extract]                                        [Cancel]
@@ -16,6 +20,13 @@
  * hook redraws the gauge and the line under it at most five times a second
  * and reads the window's messages, so Stop, the close gadget and Esc answer
  * while it unpacks. Everything but Stop is ghosted meanwhile.
+ *
+ * The mt32-pi group (checkbox.gadget; without it the group is left out):
+ * zz_DOOMSND.SF2 after the files (gx_dls2sf2.c), its upload over the
+ * mt32-pi's FTP server (gx_ftp.c, docs/concept-mt32pi-upload.md) -- Upload
+ * checks Make, unchecking Make clears Upload; Find looks for the mt32-pi
+ * through the gauge and fills the field; an empty field means "look for it"
+ * at the upload. Without bsdsocket.library the upload line is ghosted.
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -33,6 +44,7 @@
 #include <gadgets/button.h>
 #include <gadgets/string.h>
 #include <gadgets/fuelgauge.h>
+#include <gadgets/checkbox.h>
 #include <images/label.h>
 #include <images/glyph.h>
 #include <images/bevel.h>
@@ -46,6 +58,7 @@
 #include <proto/button.h>
 #include <proto/string.h>
 #include <proto/fuelgauge.h>
+#include <proto/checkbox.h>
 #include <proto/label.h>
 #include <proto/glyph.h>
 #include <clib/alib_protos.h>
@@ -54,6 +67,7 @@
 
 #include "gx_gui.h"
 #include "gx_dos.h"
+#include "gx_ftp.h"
 
 /* every base defined (= NULL): an undefined one would link libnix's
  * auto-opening stub, which guesses the wrong names for ReAction's classes */
@@ -63,6 +77,7 @@ struct Library *LayoutBase = NULL;
 struct Library *ButtonBase = NULL;
 struct Library *StringBase = NULL;
 struct Library *FuelGaugeBase = NULL;
+struct Library *CheckBoxBase = NULL;	/* optional: the mt32-pi group */
 struct Library *LabelBase = NULL;
 /* optional: the requesters behind the glyph buttons, and the glyphs */
 struct Library *AslBase = NULL;
@@ -79,6 +94,10 @@ enum {
 	GID_STATUS,
 	GID_EXTRACT,
 	GID_CANCEL,
+	GID_SF2,
+	GID_UPLOAD,
+	GID_PIADDR,
+	GID_FIND,
 	GID_COUNT
 };
 
@@ -92,8 +111,10 @@ static Object *glyphs[2];		/* ours: a button never disposes its GA_Image */
 static char status[2][300];		/* GA_Text keeps the pointer: two to alternate */
 static int status_cur;
 static char setup_path[512], dest_path[512];
-static char result_msg[400];
+static char result_msg[600];
 static int running, stop_req, quit_req, extract_req, done_ok, go_mode;
+static char pi_addr[96];
+static int sf2_on, upload_on, net_ok, find_req, last_phase;
 static LONG gui_rc;
 static struct DateStamp t0;
 static LONG last_ticks;
@@ -110,6 +131,7 @@ BOOL gx_gui_open(void)
 	LabelBase = OpenLibrary("images/label.image", CLASS_VERSION);
 	AslBase = OpenLibrary("asl.library", 37);
 	GlyphBase = OpenLibrary("images/glyph.image", CLASS_VERSION);
+	CheckBoxBase = OpenLibrary("gadgets/checkbox.gadget", CLASS_VERSION);
 	if (IntuitionBase == NULL || WindowBase == NULL || LayoutBase == NULL || ButtonBase == NULL ||
 	    StringBase == NULL || FuelGaugeBase == NULL || LabelBase == NULL) {
 		gx_gui_close();
@@ -120,6 +142,9 @@ BOOL gx_gui_open(void)
 
 void gx_gui_close(void)
 {
+	if (CheckBoxBase != NULL)
+		CloseLibrary(CheckBoxBase);
+	CheckBoxBase = NULL;
 	if (GlyphBase != NULL)
 		CloseLibrary(GlyphBase);
 	if (AslBase != NULL)
@@ -204,9 +229,68 @@ static Object *Spacer(void)
 	return NewObject(LAYOUT_GetClass(), NULL, TAG_END);
 }
 
+/* '^' marks the key: "zz_DOOMSND" has an underscore of its own (MEASURED
+ * 2026-11-16: with '_' it read "zzDOOMSND", the D underlined) */
+static Object *Check(ULONG id, CONST_STRPTR text, int on, BOOL off)
+{
+	return gad[id] = NewObject(CHECKBOX_GetClass(), NULL,
+		GA_ID, id,
+		GA_RelVerify, TRUE,
+		GA_Underscore, '^',
+		GA_Text, (ULONG) text,
+		GA_Disabled, (ULONG) off,
+		CHECKBOX_Checked, (ULONG) on,
+		TAG_END);
+}
+
+/* the mt32-pi's address: a name or an IP, ":port" allowed */
+static Object *Address(void)
+{
+	return gad[GID_PIADDR] = NewObject(STRING_GetClass(), NULL,
+		GA_ID, GID_PIADDR,
+		GA_RelVerify, TRUE,
+		GA_TabCycle, TRUE,
+		GA_Disabled, (ULONG) !net_ok,
+		STRINGA_MaxChars, sizeof(pi_addr) - 1,
+		STRINGA_MinVisible, 16,
+		STRINGA_TextVal, (ULONG) pi_addr,
+		TAG_END);
+}
+
+/* the mt32-pi group, or NULL without checkbox.gadget */
+static Object *PiGroup(void)
+{
+	Object *row, *find;
+
+	if (CheckBoxBase == NULL)
+		return NULL;
+	find = Button(GID_FIND, "_Find");
+	if (find != NULL)
+		SetAttrs(find, GA_Disabled, (ULONG) !net_ok, TAG_END);
+	row = NewObject(LAYOUT_GetClass(), NULL,
+		LAYOUT_Orientation, LAYOUT_ORIENT_HORIZ,
+		LAYOUT_InnerSpacing, 4,
+		LAYOUT_AddChild, (ULONG) Check(GID_UPLOAD, "^Upload it to the mt32-pi at", upload_on, !net_ok),
+		CHILD_WeightedWidth, 0,
+		LAYOUT_AddChild, (ULONG) Address(),
+		CHILD_WeightedWidth, 100,
+		LAYOUT_AddChild, (ULONG) find,
+		CHILD_WeightedWidth, 0,
+		TAG_END);
+	return NewObject(LAYOUT_GetClass(), NULL,
+		LAYOUT_Orientation, LAYOUT_ORIENT_VERT,
+		LAYOUT_BevelStyle, BVS_GROUP,
+		LAYOUT_Label, (ULONG) "The music on an mt32-pi",
+		LAYOUT_SpaceOuter, TRUE,
+		LAYOUT_SpaceInner, TRUE,
+		LAYOUT_AddChild, (ULONG) Check(GID_SF2, "^Make zz_DOOMSND.SF2 (its SoundFont)", sf2_on, FALSE),
+		LAYOUT_AddChild, (ULONG) row,
+		TAG_END);
+}
+
 static Object *BuildWindow(void)
 {
-	Object *section, *buttons, *root;
+	Object *section, *buttons, *root, *pigroup;
 
 	section = NewObject(LAYOUT_GetClass(), NULL,
 		LAYOUT_Orientation, LAYOUT_ORIENT_VERT,
@@ -219,6 +303,7 @@ static Object *BuildWindow(void)
 		LAYOUT_AddChild, (ULONG) Row(Field(GID_DEST, dest_path), Picker(GID_DESTPICK, GLYPH_POPDRAWER, 1)),
 		CHILD_Label, (ULONG) Label("Into drawer"),
 		TAG_END);
+	pigroup = PiGroup();
 	gad[GID_GAUGE] = NewObject(FUELGAUGE_GetClass(), NULL,
 		GA_ID, GID_GAUGE,
 		FUELGAUGE_Orientation, FGORIENT_HORIZ,
@@ -257,6 +342,8 @@ static Object *BuildWindow(void)
 		LAYOUT_SpaceInner, TRUE,
 		LAYOUT_AddChild, (ULONG) section,
 		CHILD_WeightedHeight, 0,
+		pigroup != NULL ? LAYOUT_AddChild : TAG_IGNORE, (ULONG) pigroup,
+		pigroup != NULL ? CHILD_WeightedHeight : TAG_IGNORE, 0,
 		LAYOUT_AddChild, (ULONG) gad[GID_GAUGE],
 		CHILD_WeightedHeight, 0,
 		LAYOUT_AddChild, (ULONG) gad[GID_STATUS],
@@ -305,7 +392,17 @@ static void SetLevel(LONG level)
 
 static void Ghost(int id, BOOL off)
 {
-	SetGadgetAttrs((struct Gadget *) gad[id], win, NULL, GA_Disabled, (ULONG) off, TAG_END);
+	if (gad[id] != NULL)
+		SetGadgetAttrs((struct Gadget *) gad[id], win, NULL, GA_Disabled, (ULONG) off, TAG_END);
+}
+
+/* a checkbox set from the program: SetGadgetAttrs asks for the redraw by
+ * its result (MEASURED 2026-11-16: Find's tick did not show without) */
+static void SetCheck(int id, int on)
+{
+	if (gad[id] != NULL &&
+	    SetGadgetAttrs((struct Gadget *) gad[id], win, NULL, CHECKBOX_Checked, (ULONG) on, TAG_END))
+		RefreshGList((struct Gadget *) gad[id], win, NULL, 1);
 }
 
 /* everything but Cancel/Stop ghosted while it works */
@@ -316,6 +413,10 @@ static void Working(BOOL on)
 	Ghost(GID_SETUPPICK, on || AslBase == NULL);
 	Ghost(GID_DESTPICK, on || AslBase == NULL);
 	Ghost(GID_EXTRACT, on || done_ok);
+	Ghost(GID_SF2, on);
+	Ghost(GID_UPLOAD, on || !net_ok);
+	Ghost(GID_PIADDR, on || !net_ok);
+	Ghost(GID_FIND, on || !net_ok);
 	SetGadgetAttrs((struct Gadget *) gad[GID_CANCEL], win, NULL, GA_Text,
 		       (ULONG) (on ? "_Stop" : done_ok ? "_Quit" : "_Cancel"), TAG_END);
 }
@@ -406,6 +507,24 @@ static void HandleInput(void)
 				if (!running)
 					Pick(GID_DEST, TRUE);
 				break;
+			case GID_SF2:
+				sf2_on = (code != 0);
+				if (!sf2_on && upload_on) {
+					upload_on = 0;
+					SetCheck(GID_UPLOAD, 0);
+				}
+				break;
+			case GID_UPLOAD:
+				upload_on = (code != 0);
+				if (upload_on && !sf2_on) {
+					sf2_on = 1;
+					SetCheck(GID_SF2, 1);
+				}
+				break;
+			case GID_FIND:
+				if (!running)
+					find_req = 1;
+				break;
 			}
 			break;
 		}
@@ -426,11 +545,32 @@ static int Progress(const struct gx_progress *p)
 {
 	char text[300], mb[24];
 	ULONG done_kb, total_kb, secs, left;
-	LONG ticks = Ticks();
+	LONG ticks;
 
 	if (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) {
 		stop_req = 1;
 		quit_req = 1;
+	}
+	/* the upload's time left from its own start */
+	if (p->phase != last_phase) {
+		last_phase = p->phase;
+		if (p->phase == GX_PH_UPLOAD || p->phase == GX_PH_FIND) {
+			DateStamp(&t0);
+			last_ticks = -100;
+		}
+	}
+	ticks = Ticks();
+	if (p->phase == GX_PH_FIND) {
+		if (ticks - last_ticks >= 10) {
+			last_ticks = ticks;
+			SetLevel((LONG) (p->total ? p->done * GAUGE_MAX / p->total : 0));
+			text[0] = '\0';
+			gx_cat(text, sizeof(text), "Looking for the mt32-pi: ");
+			gx_cat(text, sizeof(text), p->name);
+			SetStatus(text);
+		}
+		HandleInput();
+		return stop_req;
 	}
 	if (ticks - last_ticks >= 10 || p->done >= p->total) {
 		last_ticks = ticks;
@@ -504,6 +644,51 @@ static void ErrorRequester(const char *text)
 	EasyRequestArgs(win, &es, NULL, args);
 }
 
+/* gx_ftp.c's search as the job's progress */
+static int FindProgress(const struct gx_ftp_progress *fp)
+{
+	struct gx_progress p;
+
+	p.phase = GX_PH_FIND;
+	p.name = fp->where;
+	p.done = p.file_done = fp->done;
+	p.total = p.file_size = fp->total;
+	return Progress(&p);
+}
+
+/* Find: the mt32-pi on the network, into the field */
+static void Find(void)
+{
+	char text[160];
+	int err;
+
+	running = 1;
+	stop_req = 0;
+	Working(TRUE);
+	SetLevel(0);
+	last_phase = 0;
+	err = gx_mt32_find(pi_addr, sizeof(pi_addr), FindProgress);
+	running = 0;
+	Working(FALSE);
+	SetLevel(0);
+	text[0] = '\0';
+	if (err == GX_FTP_OK) {
+		SetGadgetAttrs((struct Gadget *) gad[GID_PIADDR], win, NULL, STRINGA_TextVal, (ULONG) pi_addr, TAG_END);
+		/* found: the upload is what it was looked for */
+		upload_on = sf2_on = 1;
+		SetCheck(GID_UPLOAD, 1);
+		SetCheck(GID_SF2, 1);
+		gx_cat(text, sizeof(text), "The mt32-pi is at ");
+		gx_cat(text, sizeof(text), pi_addr);
+		gx_cat(text, sizeof(text), ".");
+	} else if (err == GX_FTP_STOPPED) {
+		gx_cat(text, sizeof(text), "Stopped looking.");
+	} else {
+		gx_cat(text, sizeof(text), "No mt32-pi answered: type its address.");
+	}
+	SetStatus(text);
+}
+
 static void Extract(void)
 {
 	char text[80], mb[24];
@@ -511,6 +696,11 @@ static void Extract(void)
 
 	FieldText(GID_SETUP, setup_path, sizeof(setup_path));
 	FieldText(GID_DEST, dest_path, sizeof(dest_path));
+	if (gad[GID_PIADDR] != NULL)
+		FieldText(GID_PIADDR, pi_addr, sizeof(pi_addr));
+	gx_set_sf2(sf2_on);
+	gx_set_upload(upload_on ? (pi_addr[0] != '\0' ? pi_addr : "AUTO") : NULL, NULL, NULL);
+	last_phase = 0;
 	running = 1;
 	stop_req = 0;
 	Working(TRUE);
@@ -539,14 +729,30 @@ static void Extract(void)
 		SetStatus("Not unpacked: see the message.");
 		ErrorRequester(result_msg);
 	}
+	/* the SoundFont's and the upload's sentences need more than the line;
+	 * with GO (the Installer) only a failed upload stops the window from
+	 * closing itself, so its reason is seen */
+	if (done_ok && (upload_on || sf2_on) && (!go_mode || (upload_on && gx_upload_result() != GX_FTP_OK)))
+		ErrorRequester(result_msg);
 	if (done_ok && go_mode)
 		quit_req = 1;
 }
 
-LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go)
+LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go, BOOL sf2, CONST_STRPTR mt32pi)
 {
 	ULONG sigmask = 0;
 	int i;
+
+	upload_on = mt32pi != NULL;
+	sf2_on = sf2 || upload_on;
+	pi_addr[0] = '\0';
+	if (mt32pi != NULL && !((mt32pi[0] | 0x20) == 'a' && (mt32pi[1] | 0x20) == 'u' &&
+				(mt32pi[2] | 0x20) == 't' && (mt32pi[3] | 0x20) == 'o' && mt32pi[4] == '\0')) {
+		strncpy(pi_addr, (const char *) mt32pi, sizeof(pi_addr) - 1);
+		pi_addr[sizeof(pi_addr) - 1] = '\0';
+	}
+	net_ok = gx_net_open();
+	find_req = 0;
 
 	for (i = 0; i < GID_COUNT; i++)
 		gad[i] = NULL;
@@ -575,6 +781,11 @@ LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go)
 				Extract();
 				continue;
 			}
+			if (find_req) {
+				find_req = 0;
+				Find();
+				continue;
+			}
 			if (Wait(sigmask | SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C)
 				quit_req = 1;
 			HandleInput();
@@ -589,5 +800,6 @@ LONG gx_gui_run(CONST_STRPTR setup, CONST_STRPTR dest, BOOL go)
 			DisposeObject(glyphs[i]);
 		glyphs[i] = NULL;
 	}
+	gx_net_close();
 	return gui_rc;
 }

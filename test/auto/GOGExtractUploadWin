@@ -1,0 +1,47 @@
+; GOGExtractUploadWin -- GOGExtract's window with the mt32-pi group, against
+; tools/fake_mt32pi_ftp.py on the Mac (started by hand around the run:
+; python3 tools/fake_mt32pi_ftp.py 2121 build/ftpcheck/fsuae-card), never
+; the real mt32-pi:
+;   F: the window, GOGExtractScan=127.0.0.1:1,127.0.0.1:2121; F (Find):
+;      the field filled (gx-uf-*.ppm); Esc -- RC 5
+;   G: the window with GO, SETUP, TO DEV:Test/gx-uw and MT32PI
+;      127.0.0.1:2121 (the Installer's way): the files, the SoundFont, the
+;      upload (gx-ug-*.ppm while it works); it closes itself -- RC 0; the
+;      host compares the fake card's file with build/DOOMSND.SF2
+; LIMIT 900
+FailAt 1000
+Wait 5
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+Version DEV:Doom64/GOGExtract FULL >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/gx-uw ALL QUIET
+Delete >NIL: DEV:Test/gx-u?-#?.ppm QUIET
+Stack 4096
+
+Echo "=== F: the window, Find ===" >>DEV:Test/auto.log
+SetEnv GOGExtractScan 127.0.0.1:1,127.0.0.1:2121
+Run >NIL: DEV:Doom64/GOGExtract SETUP "DEV:GOG/setup_doom_64_20220523_(56385).exe" TO DEV:Test/gx-uw SF2
+Wait 5
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-uf-1.ppm
+DEV:Test/InputPoke KEY=35
+Wait 6
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-uf-2.ppm
+DEV:Test/InputPoke KEY=69
+Wait 3
+UnSetEnv GOGExtractScan
+
+Echo "=== G: GO with MT32PI 127.0.0.1:2121 ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-uw
+Date >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunGOGUpload
+Wait 20
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-ug-1.ppm
+Wait 40
+DEV:Test/Grab 0 0 640 480 DEV:Test/gx-ug-2.ppm
+Execute DEV:Test/WaitDone DEV:Test/gx-ug.done 16
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-ug.log >>DEV:Test/auto.log
+List DEV:Test/gx-uw LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

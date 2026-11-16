@@ -15,6 +15,12 @@
  *           (Doom 64's MIDI music; gx_dls2sf2.c)
  *   DLS     only that, from a DOOMSND.DLS already there (copied from a PC):
  *           zz_DOOMSND.SF2 into TO, or beside the DLS; its line in the Shell
+ *   MT32PI  after zz_DOOMSND.SF2, its upload to the mt32-pi's SD card over
+ *           its FTP server, paced (gx_ftp.c): its address, or AUTO to look
+ *           for it on the network (implies SF2)
+ *   UPLOAD  only the upload of that file (an existing zz_DOOMSND.SF2), to
+ *           MT32PI or, without, the mt32-pi found on the network
+ *   USER/PASS  the mt32-pi's FTP login (mt32-pi / mt32-pi)
  *
  * Without ReAction (AmigaOS 3.1) it works as with QUIET, its lines in a
  * console window of its own. Return codes: 0 the files are there, 5 stopped
@@ -38,6 +44,8 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 
+#include <string.h>
+
 #include "gx_dos.h"
 #include "gx_gui.h"
 #include "../include/doom64_version.h"
@@ -48,8 +56,8 @@ static const char verstag[] __attribute__((used)) =
  * the stack is there already (the swap below covers the others) */
 static const char stackcookie[] __attribute__((used)) = "$STACK: 32768";
 
-#define TEMPLATE "SETUP/K,TO/K,GO/S,QUIET/S,SF2/S,DLS/K"
-enum { A_SETUP, A_TO, A_GO, A_QUIET, A_SF2, A_DLS, A_COUNT };
+#define TEMPLATE "SETUP/K,TO/K,GO/S,QUIET/S,SF2/S,DLS/K,MT32PI/K,UPLOAD/K,USER/K,PASS/K"
+enum { A_SETUP, A_TO, A_GO, A_QUIET, A_SF2, A_DLS, A_MT32PI, A_UPLOAD, A_USER, A_PASS, A_COUNT };
 
 #define STACK_SIZE 32768
 
@@ -61,16 +69,28 @@ static struct StackSwapStruct sss;
 
 static BPTR out_fh;			/* where the lines go */
 static const char *last_name;
+static char last_where[120];
 static LONG last_tenth;
 
 static int ShellProgress(const struct gx_progress *p)
 {
 	LONG tenth;
 
-	if (p->name != last_name) {
+	if (p->phase == GX_PH_FIND) {
+		if (last_name != NULL && strcmp(last_where, p->name) == 0)
+			return (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0;
+		strncpy(last_where, p->name, sizeof(last_where) - 1);
+		last_name = p->name;
+		FPrintf(out_fh, "  looking for the mt32-pi: %s\n", (LONG) p->name);
+		Flush(out_fh);
+		return (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0;
+	}
+	if (p->name != last_name || (p->phase == GX_PH_UPLOAD && strcmp(last_where, p->name) != 0)) {
 		char mb[24];
 
 		last_name = p->name;
+		strncpy(last_where, p->name, sizeof(last_where) - 1);
+		last_tenth = -1;
 		gx_megabytes(mb, p->file_size);
 		FPrintf(out_fh, "  %s (%s)\n", (LONG) p->name, (LONG) mb);
 	}
@@ -85,7 +105,7 @@ static int ShellProgress(const struct gx_progress *p)
 
 static LONG RunShell(CONST_STRPTR setup, CONST_STRPTR dest)
 {
-	static char msg[400];
+	static char msg[600];
 	int err;
 
 	last_name = NULL;
@@ -103,21 +123,39 @@ static void Run(void)
 {
 	CONST_STRPTR setup = (CONST_STRPTR) args[A_SETUP], dest = (CONST_STRPTR) args[A_TO];
 
-	if (args[A_DLS]) {
-		static char msg[400];
+	gx_set_upload((const char *) args[A_MT32PI], (const char *) args[A_USER], (const char *) args[A_PASS]);
+	if (args[A_UPLOAD]) {
+		static char msg[600];
 
-		rc = gx_sf2_job((CONST_STRPTR) args[A_DLS], dest, msg, sizeof(msg)) == 0 ? RETURN_OK : RETURN_ERROR;
-		FPrintf(Output(), "GOGExtract: %s\n", (LONG) msg);
+		if (!args[A_MT32PI])
+			gx_set_upload("AUTO", (const char *) args[A_USER], (const char *) args[A_PASS]);
+		out_fh = Output();
+		last_name = NULL;
+		last_tenth = -1;
+		rc = gx_upload_job((CONST_STRPTR) args[A_UPLOAD], ShellProgress, msg, sizeof(msg)) == 0 ? RETURN_OK
+												     : RETURN_ERROR;
+		FPrintf(out_fh, "GOGExtract: %s\n", (LONG) msg);
 		return;
 	}
-	gx_set_sf2(args[A_SF2] != 0);
+	if (args[A_DLS]) {
+		static char msg[600];
+
+		out_fh = Output();
+		last_name = NULL;
+		last_tenth = -1;
+		rc = gx_sf2_job((CONST_STRPTR) args[A_DLS], dest, ShellProgress, msg, sizeof(msg)) == 0 ? RETURN_OK
+												     : RETURN_ERROR;
+		FPrintf(out_fh, "GOGExtract: %s\n", (LONG) msg);
+		return;
+	}
+	gx_set_sf2(args[A_SF2] != 0 || args[A_MT32PI] != 0);
 	if (args[A_QUIET]) {
 		out_fh = Output();
 		rc = RunShell(setup, dest);
 		return;
 	}
 	if (gx_gui_open()) {
-		rc = gx_gui_run(setup, dest, args[A_GO] != 0);
+		rc = gx_gui_run(setup, dest, args[A_GO] != 0, args[A_SF2] != 0, (CONST_STRPTR) args[A_MT32PI]);
 		gx_gui_close();
 		return;
 	}
