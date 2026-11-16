@@ -763,27 +763,60 @@ static void Gains(struct DlsSynth *s, struct DlsVoice *v)
 	v->rg_ = (int) ((gain * (unsigned int) synth_pan_q15[500 + pan]) >> 16);
 }
 
-/* one segment of a voice into acc; 0: a wave played once has ended */
+/* one segment of a voice into acc; 0: a wave played once has ended.
+ * The samples whose next one (for the interpolation) is still inside the
+ * wave run without checks; the one at the loop's end or the wave's end
+ * takes the careful way -- the same numbers as one loop that checks every
+ * sample (gmake synth-check's renders, byte for byte). */
 static int Mix(struct DlsVoice *v, int *acc)
 {
-	const short *d = v->pcm;
-	unsigned int idx = v->idx, frac = v->frac, end = v->end;
-	unsigned int si = v->step >> 16, sf = v->step & 0xffff;
+	const short *d = v->pcm, *base, *q;
+	unsigned int idx = v->idx, frac = v->frac, end = v->end, step = v->step;
+	unsigned int n, k, pos, room;
 	int lg = v->lg, rg = v->rg_;
-	int i, a, b, x;
+	int left = DLS_SEGMENT, a, b, x;
 
-	for (i = 0; i < DLS_SEGMENT; i++) {
-		a = d[idx];
-		if (idx + 1 < end)
-			b = d[idx + 1];
-		else
+	while (left > 0) {
+		/* how many samples from here keep idx + 1 < end */
+		n = 0;
+		if (idx + 1 < end) {
+			room = end - 1 - idx;
+			if (room > 0x7fff)
+				room = 0x7fff;  /* pos below stays within 32 bits */
+			room <<= 16;
+			n = step ? (room - frac - 1) / step + 1 : (unsigned int) left;
+			if (n > (unsigned int) left)
+				n = (unsigned int) left;
+		}
+		if (n > 0) {
+			base = d + idx;
+			pos = frac;
+			for (k = 0; k < n; k++) {
+				q = base + (pos >> 16);
+				a = q[0];
+				x = a + (((q[1] - a) * (int) ((pos >> 8) & 0xff)) >> 8);
+				acc[0] += (x * lg) >> 15;
+				acc[1] += (x * rg) >> 15;
+				acc += 2;
+				pos += step;
+			}
+			idx += pos >> 16;
+			frac = pos & 0xffff;
+			left -= (int) n;
+		} else {
+			/* the last sample before the end: the next one is the
+			 * loop's start, or silence */
+			a = d[idx];
 			b = v->loop_len ? d[v->loop_start] : 0;
-		x = a + (((b - a) * (int) (frac >> 8)) >> 8);
-		acc[2 * i] += (x * lg) >> 15;
-		acc[2 * i + 1] += (x * rg) >> 15;
-		frac += sf;
-		idx += si + (frac >> 16);
-		frac &= 0xffff;
+			x = a + (((b - a) * (int) (frac >> 8)) >> 8);
+			acc[0] += (x * lg) >> 15;
+			acc[1] += (x * rg) >> 15;
+			acc += 2;
+			frac += step & 0xffff;
+			idx += (step >> 16) + (frac >> 16);
+			frac &= 0xffff;
+			left--;
+		}
 		if (idx >= end) {
 			if (!v->loop_len)
 				return 0;
