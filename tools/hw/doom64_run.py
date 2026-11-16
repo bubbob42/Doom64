@@ -4,7 +4,8 @@ untouched for some game tics (-quitafter), then quit.
 
   A4K_HOST   the machine (default the PiStorm CM4, 192.168.2.69; the A4000D
              is 192.168.2.132 -- only when the user frees it)
-  DMAP=n     the map (default 1)
+  DMAP=n     the map (default 1); DMAP=none: no -warp, the normal start
+             (legal screen, title, intro)
   DTICS=n    game tics before quitting (default 600 = 20 s of game time)
   DSHOT=N    Doom64 writes frame N to Doom64Shot-N.ppm (N,M,... for several; its own
              read-back through mglWriteShotPPM; no AmiAgent screenshot while
@@ -244,8 +245,9 @@ def main():
     extra = [kv.split('=', 1) for kv in os.environ.get('DENV', '').split(',') if '=' in kv]
     for k, v in extra:
         lines.append('SetEnv %s %s' % (k, v))
-    lines += ['%s/Doom64 -warp %s -skill 3 -quitafter %s %s%s >>%s/%s.out' %
-              (DEST, os.environ.get('DMAP', '1'), os.environ.get('DTICS', '600'), sound, args,
+    warp = '' if os.environ.get('DMAP') == 'none' else '-warp %s -skill 3 ' % os.environ.get('DMAP', '1')
+    lines += ['%s/Doom64 %s-quitafter %s %s%s >>%s/%s.out' %
+              (DEST, warp, os.environ.get('DTICS', '600'), sound, args,
                LOG, tag),
               'Echo "Doom64 rc=$RC" >>%s/%s.out' % (LOG, tag),
               'UnSetEnv Doom64Shot', 'UnSetEnv Doom64ShotDir', 'UnSetEnv Doom64Trace',

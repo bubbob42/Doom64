@@ -640,8 +640,19 @@ void I_InitSequencer(void)
 		mix_want = OUT_PAULA;
 	mix_parent = FindTask(NULL);
 	snd_ready = 1;
-	if (!StartMixer())
-		return;     /* no sound for now; Sound Output can try again */
+	if (!StartMixer()) {
+		/* the other output, as Sound Output's switch does (RestartMixer):
+		 * AHI's unit 0 that does not open must not leave the game silent
+		 * (MEASURED 2026-11-16 on the user's PiStorm: s_driver ahi,
+		 * ahi.device unit 0 error -1, no sound effects at all) */
+		if (mix_stuck)
+			return;
+		mix_want = (mix_want == OUT_AHI) ? OUT_PAULA : OUT_AHI;
+		if (!StartMixer()) {
+			I_Printf("[sound] neither output opened: no sound\n");
+			return;     /* Sound Output can try again */
+		}
+	}
 	audio_ok = 1;
 }
 
