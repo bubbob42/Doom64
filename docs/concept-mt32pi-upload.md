@@ -21,6 +21,9 @@ GOGExtract (this branch) on the PiStorm (Roadshow), `MT32PI AUTO`:
    same morning had needed 11 minutes), the size afterwards right, RC 0;
    the mt32-pi answered on afterwards (no off-and-on needed for the
    network this time; for its SoundFont list it is).
+4. After the user switched it off and on: MUSINTRO from the Mac
+   (`tools/midi_udp.py --font 1`) on the uploaded file -- "it sounded
+   right" (the user).
 
 ## What mt32-pi's FTP server does (MEASURED 2026-11-16, the user's mt32-pi)
 
