@@ -49,7 +49,7 @@ extern int amiga_gl_ready;      /* gl_main.c: GL_Init has set the engine's GL st
 
 #define LS_DELAY_MS   300       /* loads shorter than this show nothing */
 #define LS_PERIOD_MS  100       /* at most ten frames a second */
-#define LS_MAXSTEPS   12
+#define LS_MAXSTEPS   16
 #define LS_FONT_W     128       /* topaz 8: 16 x 6 glyphs, ' ' to DEL */
 #define LS_FONT_H     64
 
@@ -395,7 +395,7 @@ void Amiga_LoadProgress(int done, int total) {
 
 void Amiga_LoadEnd(void) {
 	unsigned long now;
-	char line[512];
+	char line[768];
 	int i, n;
 
 	if (!ls_active) {

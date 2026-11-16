@@ -5,7 +5,8 @@
 ; flips ahi, paula, ahi, each one logged ("output asked for"), the mixer
 ; started again where the output changes ("[sound] Paula ..." / "AHI ...";
 ; on this disk Paula's channels are taken at boot, so a Paula request falls
-; back to AHI), and the run must end cleanly.
+; back to AHI), and the run must end cleanly. The start's "[load]" line
+; has the sound's steps (the effects counted, each output opening).
 ; Needs: gmake, gmake gog-data, dist/Libs/RadeonGL/minigl.library,
 ; DEV:Test/InputPoke (RadeonGL's); AHI with paula.audio on the disk.
 ; LIMIT 420
@@ -36,6 +37,7 @@ DEV:Test/InputPoke KEY=68
 Wait 12
 DEV:Test/InputPoke KEY=68
 Execute DEV:Test/WaitDone DEV:Test/lvl-so.done 12
+Search DEV:Test/lvl-so.log "[load] for" NONUM >>DEV:Test/auto.log
 Search DEV:Test/lvl-so.log "[sound]" NONUM >>DEV:Test/auto.log
 Search DEV:Test/lvl-so.log "rc=" NONUM >>DEV:Test/auto.log
 Echo "=== done ===" >>DEV:Test/auto.log

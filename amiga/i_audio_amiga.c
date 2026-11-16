@@ -42,6 +42,7 @@
 #include "w_wad.h"
 #include "z_zone.h"
 #include "snd_paula.h"
+#include "amiga_port.h"
 
 #include <exec/types.h>
 #include <exec/memory.h>
@@ -225,9 +226,14 @@ static void LoadSounds(void)
 		num_sfx = 0;
 		return;
 	}
+	/* 4.4 MB from the WAD: seconds on a slow disk (the PiStorm's SD
+	 * card), so the loading screen counts them */
+	Amiga_LoadStep("Loading the sound effects");
 	for (i = 0; i < num_sfx; i++) {
 		byte *w = W_CacheLumpNum(start + i, PU_STATIC);
 		int len = W_LumpLength(start + i);
+
+		Amiga_LoadProgress(i, num_sfx);
 
 		if (w != NULL && LoadWav(w, len, &sfx[i]))
 			ok++;
@@ -470,6 +476,7 @@ static int WaitMixer(int ticks)
 			return 1;
 		}
 		Delay(1);
+		Amiga_LoadTick();       /* the loading screen moves on meanwhile */
 	}
 	return 0;
 }
@@ -488,6 +495,7 @@ static int StartMixer(void)
 		return 0;
 	}
 	I_Printf("[sound] opening %s\n", mix_want == OUT_AHI ? "AHI" : "Paula");
+	Amiga_LoadStep(mix_want == OUT_AHI ? "Opening AHI" : "Opening Paula");
 	if (!WaitMixer(250)) {
 		I_Printf("[sound] the %s output did not answer in 5 s: no sound\n",
 			 mix_want == OUT_AHI ? "AHI" : "Paula");
