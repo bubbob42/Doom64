@@ -58,7 +58,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, '..', 'RadeonGL', 'docs', 'hw', 'a4000d'))
 os.environ.setdefault('A4K_HOST', '192.168.2.69')
-from a4k import connect, libs_dirs, token  # noqa: E402
+from a4k import connect, libs_dirs, token, put_program, lib_drawer  # noqa: E402
 import amiga  # noqa: E402  (a4k put its folder on the path)
 
 DEST = 'Work:Doom64'
@@ -195,9 +195,11 @@ def main():
 
     a.exec_command('MakeDir >NIL: %s' % DEST, timeout=20)
     if os.environ.get('DUPLOAD', '1') != '0':
-        a.write_file(DEST + '/Doom64', open(BIN, 'rb').read())
-        a.exec_command('Protect %s/Doom64 +rwed' % DEST, timeout=20)
-        print('program uploaded')
+        # sent once, kept under its checksum in DEST/bin and copied on the
+        # Amiga (RadeonGL's a4k.py, 2026-11-15: the A4000D's USB network
+        # dropped while runs sent their files)
+        put_program(a, open(BIN, 'rb').read(), DEST + '/Doom64', DEST + '/bin')
+        print('program in place')
     put_big(a, 'DOOM64.WAD')
     put_big(a, 'Doom64.kpf')     # map names and story texts ($keys)
 
@@ -215,11 +217,13 @@ def main():
              'SetEnv RadeonGLLog %s/%s-lib.log' % (LOG, tag)]
     libs_q = None
     if os.environ.get('DLIB'):
-        a.exec_command('MakeDir >NIL: %s/Libs' % DEST, timeout=20)
-        a.write_file(DEST + '/Libs/minigl.library', open(os.environ['DLIB'], 'rb').read())
+        # a drawer per library, named by its checksum, shared with RadeonGL's
+        # runs (Work:RadeonGL/L; sent once; libs_dirs leaves it out of the
+        # LIBS: list it puts back)
+        libdrawer = lib_drawer(a, open(os.environ['DLIB'], 'rb').read())
         libs_q = libs_dirs(a)
         # before the Version line, so the .out names the library that runs
-        lines.insert(1, 'Assign LIBS: "%s/Libs" %s' % (DEST, libs_q))
+        lines.insert(1, 'Assign LIBS: "%s" %s' % (libdrawer, libs_q))
     if prof:
         lines.append('SetEnv Doom64Profile %s/%s.prof' % (LOG, tag))
         if os.environ.get('DPROFLONGS'):
