@@ -253,7 +253,12 @@ not yet chosen by ear. `tools/midi_udp.py <WAD> <SONG> --gm` plays a song
 so on an mt32-pi's GeneralUser GS from the host over its UDP MIDI (port
 1999), `--font N` with the converted SoundFont; it changes nothing on the
 mt32-pi. `test/auto/MusicCamdGM` with `midi_check.py --gm` (the table read
-from the C source): identical.
+from the C source): identical. `test/auto/MusicPause` opens the pause menu
+for 6 s during MAP01 (`midi_check.py --pause`): every CC7 to 0, nothing
+sent during it, each channel's volume back as the song left it, the song
+on as the reference; the times after a menu or a level start can be
+~65 ms later per stall in FS-UAE (its emulated clock against the host's;
+the order is exact).
 
 Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
 game between frames, the view's setup, the BSP walk, walls, flats, the

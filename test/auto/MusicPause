@@ -1,0 +1,42 @@
+; MusicPause -- the music held by the pause menu (amiga/music_camd.c):
+; MAP01 with s_midi 2 (General MIDI: the music starts with the level), Esc
+; after 40 s opens the pause menu, Esc 6 s later closes it. With
+; SERIAL_RAW=1; check with tools/midi_check.py <capture> DOOM64.WAD MUSAMB04
+; --gm --pause: every channel's CC7 to 0 at the pause, no song event
+; during it, each channel's own (scaled) volume back at the resume, and
+; the song on from where it was (its times later by the pause).
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd with
+; camd.library 37.x, DEV:Test/InputPoke (RadeonGL's).
+; LIMIT 600
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/camd ADD
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"2*"" >>DEV:Test/music.cfg
+Echo "=== MAP01, General MIDI, the pause menu 6 s ===" >>DEV:Test/auto.log
+; a run script of its own (RunLevel turns the serial trace on, which would
+; share the port with the MIDI); its marker says when Doom64 has quit
+Assign >NIL: T: RAM:
+Delete >NIL: DEV:Test/music.done
+Echo "CD DEV:Doom64" >T:musicrun
+Echo "DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 1500 -nosound -config DEV:Test/music.cfg >DEV:Test/music.log" >>T:musicrun
+Echo "Echo *"Doom64 rc=$RC*" >>DEV:Test/music.log" >>T:musicrun
+Echo "Echo >DEV:Test/music.done done" >>T:musicrun
+Run >NIL: Execute T:musicrun
+Wait 40
+Echo "Esc: the pause menu" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=69
+Wait 6
+Echo "Esc: back" >>DEV:Test/auto.log
+DEV:Test/InputPoke KEY=69
+Execute DEV:Test/WaitDone DEV:Test/music.done 12
+Wait 2
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Assign LIBS: DEV:Libs/camd REMOVE
+Type DEV:Test/music.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

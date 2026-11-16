@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi | --gm]
+"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi | --gm] [--pause]
 
 Checks the MIDI Doom 64 sent through camd.library (tools/serial_capture.py's
 capture of FS-UAE's serial port, test/auto/MusicCamd) against the song as
@@ -16,6 +16,11 @@ channels, then F0 7D 03 00 F7.
 With --gm (s_midi 2): first GM System On (F0 7E 7F 09 01 F7), the song
 ~0.1 s later, its program changes through the table gm_program, read from
 amiga/music_camd.c.
+
+With --pause (test/auto/MusicPause): in the song, 16 x CC7 = 0 (the
+pause), no song event until the next 16 x CC7 (the resume), which gives
+each channel its volume as the song left it (scaled); the song's times
+after it later by the pause.
 
 Several songs (the game switched): the capture is split where all 16
 channels get All Notes Off and reset controllers, and each part is checked
@@ -199,6 +204,7 @@ def main():
     ap.add_argument('--font', type=int, default=1)
     ap.add_argument('--mt32pi', action='store_true')
     ap.add_argument('--gm', action='store_true')
+    ap.add_argument('--pause', action='store_true')
     a = ap.parse_args()
 
     msgs = decode(read_capture(a.capture))
@@ -263,7 +269,49 @@ def main():
             if not 0.05 <= gap <= 1.5:
                 print('FAIL: the song should start ~0.1 s after GM System On')
                 bad += 1
-        ref = reference(song(a.wad, name), a.volume, got[-1][0] - t0 + 1.0, gm)
+        shift_from, shift = None, 0.0
+        if a.pause and k == 0:
+            # the blocks of 16 x CC7 after the song's first one
+            def block(j):
+                if j + 16 > len(got):
+                    return None
+                vals = []
+                for ch in range(16):
+                    m = got[j + ch][1]
+                    if len(m) != 3 or m[0] != 0xb0 | ch or m[1] != 7:
+                        return None
+                    vals.append(m[2])
+                return vals
+            jp = next((j for j in range(16, len(got)) if block(j) == [0] * 16), None)
+            if jp is None:
+                print('FAIL: no pause (16 x CC7 = 0) in the song')
+                bad += 1
+            else:
+                jr = jp + 16
+                rv = block(jr)
+                if rv is None:
+                    print('FAIL: a song event during the pause: %s' % got[jr][1].hex())
+                    bad += 1
+                else:
+                    shift = got[jr][0] - got[jp][0]
+                    print('pause at %.2f s of the song, %.2f s long: every CC7 to 0, nothing sent until the resume'
+                          % (got[jp][0] - t0, shift))
+                    resume_vals = rv
+                    got = got[:jp] + got[jr + 16:]
+                    shift_from = jp
+        ref = reference(song(a.wad, name), a.volume, got[-1][0] - t0 - shift + 1.0, gm)
+        if shift_from is not None:
+            # the resume's volumes: each channel's last (scaled) CC7 before the pause
+            last = {}
+            for when, m in ref[:shift_from]:
+                if len(m) == 3 and m[0] & 0xf0 == 0xb0 and m[1] == 7:
+                    last[m[0] & 15] = m[2]
+            want_rv = [last.get(ch, (100 * a.volume + 50) // 100) for ch in range(16)]
+            if resume_vals == want_rv:
+                print("resume: each channel's volume back as the song left it")
+            else:
+                print("FAIL: the resume's volumes %s, want %s" % (resume_vals, want_rv))
+                bad += 1
         n = min(len(got), len(ref))
         first = None
         worst = 0.0
@@ -271,7 +319,8 @@ def main():
             if got[jj][1] != ref[jj][1]:
                 first = jj
                 break
-            worst = max(worst, abs((got[jj][0] - t0) - ref[jj][0]))
+            late = shift if (shift_from is not None and jj >= shift_from) else 0.0
+            worst = max(worst, abs((got[jj][0] - t0 - late) - ref[jj][0]))
         if first is not None:
             print('FAIL: %s message %d differs: got %s, want %s' % (name, first, got[first][1].hex(), ref[first][1].hex()))
             print('  context got:  %s' % [m.hex() for _, m in got[max(0, first - 3):first + 3]])
