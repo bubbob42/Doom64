@@ -81,7 +81,7 @@ EXE      := $(OUT)/$(PROJECT_NAME)
 ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
 ICON_DRAWER := dist/$(PROJECT_NAME).info
 
-.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check gogextract-ftpcheck
+.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check gogextract-ftpcheck synth-check
 all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
@@ -219,6 +219,23 @@ gogextract-ftpcheck: $(GX_HOST)
 	grep "took no data for 30 seconds" build/ftpcheck/stall.out
 	kill `cat build/ftpcheck/server.pid`
 	@echo "gogextract-ftpcheck: all four as expected"
+
+# amiga/smf_seq.c and amiga/dls_synth.c on the host (docs/concept-dls-synth.md):
+# the sequencer's messages against tools/midi_check.py's reference for all 24
+# songs, then every song rendered to build/synth/<SONG>.wav with its peak
+SYNTH_HOST := build/synth/synth_test
+SYNTH_SRC  := amiga/smf_seq.c amiga/dls_synth.c
+$(SYNTH_HOST): test/host/synth_test.c $(SYNTH_SRC) $(wildcard amiga/smf_seq.h amiga/dls_synth.h amiga/synth_tables.h)
+	@mkdir -p $(dir $@)
+	$(HOSTCC) -std=gnu99 -O2 -Wall -Wextra -Iamiga -o $@ test/host/synth_test.c $(SYNTH_SRC) -lm
+
+synth-check: $(SYNTH_HOST)
+	@test -f $(OUT)/DOOMSND.DLS -a -f $(OUT)/DOOM64.WAD || { echo "no $(OUT)/DOOMSND.DLS or DOOM64.WAD: gmake gog-data"; exit 2; }
+	python3 -I tools/synth_check.py $(SYNTH_HOST) $(OUT)/DOOMSND.DLS $(OUT)/DOOM64.WAD --render build/synth --master $(SYNTH_MASTER)
+
+# the music's master gain at Music Volume 100 (Q16): the loudest song
+# (MUSAMB20) peaks at -3 dBFS (MEASURED 2026-11-17 on the host renders)
+SYNTH_MASTER ?= 28672
 
 gogextract-check: $(GX_HOST)
 	@test -n "$(GOG)" -a -f "$(GOG)" || { echo "no GOG installer: gmake gogextract-check GOG=<setup_doom_64_...exe>"; exit 2; }
