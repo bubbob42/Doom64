@@ -56,6 +56,13 @@ char    DefaultConfig[] =
 //
 
 char* G_GetConfigFileName(void) {
+#ifdef DOOM64_AMIGA
+	/* -config <file> (G_LoadSettings): upstream sets the name and never
+	 * uses it -- the settings came from config.cfg all the same */
+	if (ConfigFileName != NULL) {
+		return ConfigFileName;
+	}
+#endif
 	return I_GetUserFile("config.cfg");
 }
 

@@ -490,6 +490,9 @@ void S_RegisterCvars(void) {
     CON_CvarRegister(&s_musvol);
     CON_CvarRegister(&s_gain);
     CON_CvarRegister(&s_driver);
+#ifdef DOOM64_AMIGA
+    Amiga_MusicRegisterCvars();
+#endif
 }
 
 

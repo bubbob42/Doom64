@@ -22,6 +22,7 @@ own copy of the 2020 remaster (GOG, Steam or Epic).
     @{" Playing                               " link Playing}
     @{" Keys                                  " link Keys}
     @{" The Video options                     " link Video}
+    @{" Music through MIDI                    " link Music}
     @{" Starting it from a Shell              " link Shell}
     @{" Speed                                 " link Speed}
     @{" Known limits                          " link Limits}
@@ -68,7 +69,7 @@ Doom 64 needs three files from the installation of the 2020 remaster of
 DOOM 64 (GOG, Steam or Epic, on a PC or Mac):
 
     DOOM64.WAD     the game (15,103,212 bytes)
-    DOOMSND.DLS    the music's instruments (the music is not played yet)
+    DOOMSND.DLS    the music's instruments (MIDI to an mt32-pi: see Music)
     Doom64.kpf     the remaster's package (the menus' texts)
 
 They go into the Doom64 drawer beside the program, in one of two ways.
@@ -194,7 +195,7 @@ keymap.
 @node Video "The Video options"
 @toc Main
 @prev Keys
-@next Shell
+@next Music
 
 @{b}The Video options@{ub}
 
@@ -230,9 +231,52 @@ five on an A4000D). A mode that does not open falls back to the one that
 ran.
 @endnode
 
-@node Shell "Starting it from a Shell"
+@node Music "Music through MIDI"
 @toc Main
 @prev Video
+@next Shell
+
+@{b}Music through MIDI@{ub}
+
+Doom 64's music is 24 MIDI songs that play the remaster's own sounds from
+DOOMSND.DLS. Doom 64 for AmigaOS sends them through @{b}camd.library@{ub}
+to a MIDI interface, for an @{b}mt32-pi@{ub} that plays them with those
+sounds: it loads DOOMSND.DLS made into a SoundFont.
+
+@{b}What it takes@{ub}
+
+  - A MIDI interface on the serial port, its MIDI out to the mt32-pi.
+  - camd.library in LIBS:. Commodore's camd.library 37.x drives the serial
+    port itself. The 40.x on Aminet (mus/midi/camd40) does not: it needs a
+    driver for the serial port in DEVS:midi (mmp, port 0).
+  - DOOMSND.SF2 in the soundfonts drawer on the mt32-pi's SD card: your
+    own DOOMSND.DLS, converted with dls2sf2.py (Python 3, in the source:
+    tools/dls2sf2.py). Name it @{b}zz_DOOMSND.SF2@{ub}: the mt32-pi picks a
+    SoundFont by its place in that drawer's sorted list, and beside its
+    own GeneralUser GS that name is number 1.
+
+@{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub}: mt32-pi. The
+mt32-pi switches to its SoundFont mode and loads DOOMSND.SF2; the music
+starts about 16 seconds later (it first loads its own large SoundFont).
+When Doom 64 quits, the mt32-pi is an MT-32 again. The line shows
+"No MIDI" when camd.library did not open.
+
+Music Volume sets the songs' channel volumes; the pause and the menus
+quieten the music and hold it, and it goes on where it was.
+
+The settings, for the console or the Shell (-setvars s_midi 1):
+
+    s_midi            0 off, 1 an mt32-pi
+    s_midisoundfont   DOOMSND.SF2's number on the mt32-pi (1)
+    s_midicluster     the camd.library cluster (out.0: the serial port)
+
+The serial port then belongs to the music: Doom64Trace=1, the serial
+trace, cannot share it.
+@endnode
+
+@node Shell "Starting it from a Shell"
+@toc Main
+@prev Music
 @next Speed
 
 @{b}Starting it from a Shell@{ub}
@@ -277,8 +321,10 @@ to give exactly the results of the original code.
 
 @{b}Known limits@{ub}
 
-@{b}Music@{ub} is not played yet; the sound effects are (the remaster's
-own, from DOOM64.WAD).
+@{b}Music@{ub} plays only through MIDI, to an mt32-pi with DOOMSND.DLS
+made into a SoundFont (see @{"Music through MIDI" link Music}); not yet
+through Paula or AHI. The sound effects are the remaster's own, from
+DOOM64.WAD.
 
 The remaster's @{b}demos@{ub} are in the Nintendo 64's format, which the
 engine cannot play: the title stays on screen until you press a key.

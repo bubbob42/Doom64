@@ -25,9 +25,9 @@
  * Paula's channels taken by another program: AHI instead, said once.
  *
  * Music: the 24 MIDI tracks between DM_START and DM_END use the
- * remaster's DLS presets 0..53. Not played yet; the plan (user,
- * 2026-11-12) is camd.library to a MIDI device (with a preset-to-General-
- * MIDI table) and/or a sample player.
+ * remaster's DLS presets 0..53; amiga/music_camd.c sends them through
+ * camd.library (Options > Sound > Music, the cvar s_midi), to an mt32-pi
+ * with the player's DOOMSND.DLS as a SoundFont (tools/dls2sf2.py).
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -613,6 +613,7 @@ void I_InitSequencer(void)
 {
 	int i;
 
+	Amiga_MusicInit();      /* also with -nosound: music is its own */
 	if (audio_ok)
 		return;
 	InitSemaphore(&parm_sem);
@@ -670,6 +671,7 @@ void I_ShutdownSound(void)
 
 void Amiga_AudioShutdown(void)
 {
+	Amiga_MusicShutdown();
 	I_ShutdownSound();
 }
 
@@ -791,6 +793,7 @@ void FMOD_ResumeSFXLoop(void) { }
 
 void I_PauseSound(void)
 {
+	Amiga_MusicPause(1);
 	if (!audio_ok)
 		return;
 	ObtainSemaphore(&parm_sem);
@@ -800,6 +803,7 @@ void I_PauseSound(void)
 
 void I_ResumeSound(void)
 {
+	Amiga_MusicPause(0);
 	if (!audio_ok)
 		return;
 	ObtainSemaphore(&parm_sem);
@@ -836,27 +840,17 @@ void I_SetSoundVolume(float volume)
 
 void Chan_SetSoundVolume(float volume) { I_SetSoundVolume(volume); }
 
-/* --- music: not yet (see the top) --- */
+/* --- music: amiga/music_camd.c (see the top) --- */
 
-static int music_said;
-
-int FMOD_StartMusic(int mus_id)
-{
-	if (!music_said) {
-		music_said = 1;
-		I_Printf("[sound] music is not played yet (MIDI: camd.library / samples, planned)\n");
-	}
-	return mus_id;
-}
-
-void FMOD_StopMusic(sndsrc_t *orig, int mus_id) { (void) orig; (void) mus_id; }
-void FMOD_PauseMusic(void) { }
-void FMOD_ResumeMusic(void) { }
+int FMOD_StartMusic(int mus_id) { return Amiga_MusicStart(mus_id); }
+void FMOD_StopMusic(sndsrc_t *orig, int mus_id) { (void) orig; (void) mus_id; Amiga_MusicStop(); }
+void FMOD_PauseMusic(void) { Amiga_MusicPause(1); }
+void FMOD_ResumeMusic(void) { Amiga_MusicPause(0); }
 void FMOD_CreateMusicTracksInit(void) { }
 void FMOD_CreateSfxTracksInit(void) { }
 void I_StartMusic(int mus_id) { FMOD_StartMusic(mus_id); }
-void I_SetMusicVolume(float volume) { (void) volume; }
-void Chan_SetMusicVolume(float volume) { (void) volume; }
+void I_SetMusicVolume(float volume) { Amiga_MusicVolume(volume); }
+void Chan_SetMusicVolume(float volume) { Amiga_MusicVolume(volume); }
 void Seq_SetGain(float db) { (void) db; }
 void I_SetGain(float db) { (void) db; }
 

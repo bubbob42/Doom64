@@ -128,6 +128,15 @@ extern int amiga_phases;
 void Amiga_PhaseMark_(int phase);
 #define Amiga_PhaseMark(p) do { if (amiga_phases) Amiga_PhaseMark_(p); } while (0)
 void Amiga_PhaseReport(void);
+/* music_camd.c: the music as MIDI through camd.library (s_midi) */
+void Amiga_MusicRegisterCvars(void);
+void Amiga_MusicInit(void);
+void Amiga_MusicShutdown(void);
+int Amiga_MusicStart(int mus_id);
+void Amiga_MusicStop(void);
+void Amiga_MusicPause(int pause);
+void Amiga_MusicVolume(float volume);
+int Amiga_MusicDevice(void);
 /* z_zone.c: the kept small blocks' use (with Doom64Phases), at -quitafter */
 void Amiga_ZoneReport(void);
 int Amiga_RewrapOnBind(void);

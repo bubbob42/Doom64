@@ -54,11 +54,17 @@ done
 # is the result.
 START=$(date +%s)
 # (No tr in the pipe: it buffers, and the tail of the trace dies with it.)
+# SERIAL_RAW=1: the bytes as they come, timed, in hex (MIDI from camd).
+if [ -n "$SERIAL_RAW" ]; then
+    python3 tools/serial_capture.py 127.0.0.1 $PORT "$OUT/$NAME.serial" &
+    CAP=$!
+else
 ( tail -f /dev/null | nc 127.0.0.1 $PORT | while IFS= read -r line; do
       line=$(printf '%s' "$line" | tr -d '\r')
       [ -n "$line" ] && printf '%4ds %s\n' "$(( $(date +%s) - START ))" "$line"
   done > "$OUT/$NAME.serial" ) &
 CAP=$!
+fi
 
 secs=0
 while [ ! -f dist/Test/AutoDone ]; do

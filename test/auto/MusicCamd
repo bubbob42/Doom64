@@ -1,0 +1,30 @@
+; MusicCamd -- the music through camd.library (amiga/music_camd.c): MAP01
+; for 900 tics (30 s) with s_midi 1 (an mt32-pi) from a copy of the
+; configuration. camd.library 37.x's built-in driver sends the MIDI to the
+; serial port, which FS-UAE gives to the host; run it with SERIAL_RAW=1 and
+; check the capture with tools/midi_check.py (the mt32-pi switches, the
+; song event by event against the WAD, the notes off and MT-32 mode at the
+; end). RadeonGL 0.14's null card, 640 x 480, no sound effects.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd with
+; camd.library 37.x (Commodore's; not part of the repository).
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/camd ADD
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Version LIBS:camd.library FULL >>DEV:Test/auto.log
+Version LIBS:realtime.library FULL >>DEV:Test/auto.log
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"1*"" >>DEV:Test/music.cfg
+Echo "=== MAP01, 900 tics, MIDI to an mt32-pi ===" >>DEV:Test/auto.log
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 900 -nosound -config DEV:Test/music.cfg >DEV:Test/music.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Assign LIBS: DEV:Libs/camd REMOVE
+Type DEV:Test/music.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

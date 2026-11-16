@@ -64,7 +64,8 @@ display's limit), about 110 without sync.
 
 KNOWN LIMITS
 
-- The music is not played yet; the sound effects are.
+- The music plays only through MIDI (camd.library) to an mt32-pi with
+  DOOMSND.DLS converted to a SoundFont; not yet through Paula or AHI.
 - The remaster's demos (Nintendo 64 format) are not played.
 - No joystick or pad yet; no network play.
 - RadeonGL has no mirrored texture repeat: such walls repeat their texture.

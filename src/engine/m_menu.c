@@ -2639,6 +2639,10 @@ CVAR_EXTERNAL(s_musvol);
  * RestartMixer) and is kept in config.cfg. */
 void M_AmigaSoundOutput(int choice);
 CVAR_EXTERNAL(s_driver);
+/* Music: off, or the songs through camd.library to an mt32-pi (the cvar
+ * s_midi; amiga/music_camd.c starts or ends its process at once) */
+void M_AmigaMusic(int choice);
+CVAR_EXTERNAL(s_midi);
 #endif
 
 enum {
@@ -2648,6 +2652,7 @@ enum {
 	sfx_empty2,
 #ifdef DOOM64_AMIGA
 	sound_output,
+	sound_music,
 #endif
 	sound_default,
 	sound_return,
@@ -2661,6 +2666,7 @@ menuitem_t SoundMenu[] = {
 	{-1,"",0},
 #ifdef DOOM64_AMIGA
 	{2,"Sound Output:",M_AmigaSoundOutput,'o'},
+	{2,"Music:",M_AmigaMusic,'u'},
 #endif
 	{-2,"Default",M_DoDefaults,'d'},
 	{1,"/r Return",M_Return, 0x20}
@@ -2722,6 +2728,24 @@ void M_DrawSound(void) {
 			GL_SetOrthoScale(SoundDef.scale);
 		}
 	}
+	{
+		/* the device in use; "No MIDI" when camd.library or its link to
+		 * the cluster did not open */
+		static const char* musName[3] = { "No MIDI", "Off", "mt32-pi" };
+		static const char* musHint[3] = {
+			"camd.library did not open",
+			"no music",
+			"camd.library to an mt32-pi with doomsnd.sf2"
+		};
+		int m = Amiga_MusicDevice() + 1;
+
+		Draw_BigText(SoundDef.x + 176, SoundDef.y + LINEHEIGHT * sound_music, MENUCOLORRED, musName[m]);
+		if (itemOn == sound_music) {
+			GL_SetOrthoScale(0.55f);
+			Draw_BigText(-1, 410, MENUCOLORWHITE, musHint[m]);
+			GL_SetOrthoScale(SoundDef.scale);
+		}
+	}
 #endif
 }
 
@@ -2730,6 +2754,11 @@ void M_AmigaSoundOutput(int choice) {
 	(void) choice;
 	/* the one asked for flips; the line shows the one in use */
 	CON_CvarSet(s_driver.name, dstricmp(s_driver.string, "ahi") == 0 ? "paula" : "ahi");
+}
+
+void M_AmigaMusic(int choice) {
+	(void) choice;
+	CON_CvarSetValue(s_midi.name, s_midi.value >= 1.0f ? 0.0f : 1.0f);
 }
 #endif
 

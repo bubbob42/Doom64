@@ -213,6 +213,27 @@ tics of the intro as before), the side test also with a frozen frame (the
 same picture), and a deliberately changed build (a map unit more in
 `P_AproxDistance`) changed the hashes.
 
+Music (`amiga/music_camd.c`, docs/concept-midi-camd.md): the 24 songs
+between `DM_START` and `DM_END` go out as MIDI through camd.library, to an
+mt32-pi playing the player's own DOOMSND.DLS converted to a SoundFont by
+`tools/dls2sf2.py` (54 presets, 33 waves; envelopes, pan, key zones, root
+keys and loops carry over one for one). Options > Sound > Music (cvar
+`s_midi`): a process of its own (priority 10, sleeping on timer.device)
+sends SoundFont mode (`F0 7D 03 01 F7`), 12 s later the SoundFont
+`s_midisoundfont` (`F0 7D 02 nn F7`), 4 s later the songs unchanged except
+CC7 x Music Volume; pause and menus put every channel's CC7 to 0 and hold
+the song; a new song or the end sends All Notes Off and reset controllers,
+the end MT-32 mode again. The tracks play as upstream's sequencer reads
+them (each with Doom 64's loop events: meta 0x7F `00 23` / `00 20`).
+Upstream numbers songs two ways (MAPINFO from `DM_START`, the code by the
+sound enum); both are taken. `test/auto/MusicCamd` (MAP01) and
+`MusicCamdTitle` (MAP33: MUSINTRO, then MUSFINAL with its loops) capture
+the serial port (`SERIAL_RAW=1 gmake autotest T=...`, camd.library 37.x in
+`dist/Libs/camd`), and `tools/midi_check.py` compares the bytes with the
+songs played by a reference: identical, timing within 23 ms in FS-UAE.
+`-config <file>` now reads that file (upstream set the name and read
+config.cfg all the same).
+
 Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
 game between frames, the view's setup, the BSP walk, walls, flats, the
 sprites' setup and drawing, the rest, the swap) and prints their means at

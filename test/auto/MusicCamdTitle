@@ -1,0 +1,27 @@
+; MusicCamdTitle -- MusicCamd on the title map (MAP33) for 4200 tics
+; (140 s): MUSINTRO, then the map's switch to MUSFINAL, whose loop events
+; repeat within the run. With SERIAL_RAW=1; check with tools/midi_check.py
+; <capture> DOOM64.WAD MUSINTRO,MUSFINAL --mt32pi.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd with
+; camd.library 37.x (Commodore's; not part of the repository).
+; LIMIT 600
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/camd ADD
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Version LIBS:camd.library FULL >>DEV:Test/auto.log
+Version LIBS:realtime.library FULL >>DEV:Test/auto.log
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"1*"" >>DEV:Test/music.cfg
+Echo "=== MAP33, 4200 tics, MIDI to an mt32-pi ===" >>DEV:Test/auto.log
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 33 -skill 2 -quitafter 4200 -nosound -config DEV:Test/music.cfg >DEV:Test/music.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Assign LIBS: DEV:Libs/camd REMOVE
+Type DEV:Test/music.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
