@@ -11,9 +11,14 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. The upstream `README.md` is the
 engine's own documentation.
 
-Status: 0.1 in progress. MAP01 loads and plays in FS-UAE on RadeonGL's null
-card (frame dumps render right in RadeonGL's `r200view`); not yet run on
-real hardware. Sound effects are written but untested; no music yet.
+Status: 0.9 released (Aminet). Plays on real hardware -- an A4000D with
+RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
+FS-UAE on RadeonGL's null card. The remaster's sound effects play through
+Paula or AHI. The music goes out as MIDI through camd.library to an
+mt32-pi playing the player's own DOOMSND.DLS made into a SoundFont (the
+`midi-m1`..`midi-m4` branches, not yet merged; played on the PiStorm
+2026-11-16). Not yet: music through Paula or AHI, joysticks and pads, the
+remaster's demos (Nintendo 64 format), network play.
 
 ## Game data
 
@@ -22,8 +27,8 @@ the 2020 remaster of DOOM 64 (GOG, Steam or Epic). Three files from its
 installation go beside the program:
 
     DOOM64.WAD     the game (15,103,212 bytes; MD5 0aaba212... or 654c57d1...)
-    DOOMSND.DLS    the instrument bank (music, not used yet)
-    Doom64.kpf     the remaster's package (strings, console font; not used yet)
+    DOOMSND.DLS    the instrument bank (the music's SoundFont for an mt32-pi)
+    Doom64.kpf     the remaster's package (the menus' texts)
 
 The program looks for them in its own drawer, then in the drawer the
 variable `Doom64Data` names, then in the current directory.
