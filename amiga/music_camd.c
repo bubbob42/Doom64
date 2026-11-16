@@ -172,6 +172,12 @@ static int mus_cur = -1;        /* the song the game asked for last */
 static volatile int mus_state;  /* 0 starting, 1 running, 2 failed */
 static volatile int mus_fail;   /* 1 camd.library, 2 MidiNode, 3 link, 4 timer */
 static volatile int mus_camdver, mus_camdrev;
+/* something receives on the cluster (MidiLinkConnected): camd's serial
+ * driver (or a DEVS:midi one) took its port. MEASURED 2026-11-16 on the
+ * user's PiStorm: serial.device was open in another program, camd's
+ * built-in driver could not take the port, and the music went nowhere
+ * without a word -- now the log says so and the menu shows No MIDI. */
+static volatile int mus_heard;
 static char mus_cluster[64];
 static int mus_mode;            /* s_midi when the process started */
 static int mus_font;
@@ -522,6 +528,7 @@ static void MusicProc(void)
 		mus_fail = 3;
 		goto done;
 	}
+	mus_heard = MidiLinkConnected(p_link) ? 1 : 0;
 	tport = CreateMsgPort();
 	if (tport != NULL)
 		treq = (struct timerequest *) CreateIORequest(tport, sizeof(struct timerequest));
@@ -549,6 +556,7 @@ static void MusicProc(void)
 		ULONG song_len = 0;
 
 		now = Clock();
+		mus_heard = MidiLinkConnected(p_link) ? 1 : 0;
 
 		/* the mt32-pi's SoundFont mode and font, then the music */
 		if (mus_mode == 1) {
@@ -759,6 +767,10 @@ static void StartMusicProc(void)
 			 "through a first table)\n", mus_camdver, mus_camdrev, mus_cluster);
 	else
 		I_Printf("[music] camd.library %d.%d, cluster %s\n", mus_camdver, mus_camdrev, mus_cluster);
+	if (!mus_heard)
+		I_Printf("[music] nothing receives on %s: camd.library's driver did not take its port -- "
+			 "is the serial port held by another program (serial.device)? The music goes "
+			 "nowhere until it is free\n", mus_cluster);
 }
 
 /* the music process as s_midi asks: started, ended, or -- another device
@@ -972,7 +984,7 @@ int Amiga_MusicDevice(void)
 {
 	if (s_midi.value < 1.0f)
 		return 0;
-	if (mus_proc == NULL)
+	if (mus_proc == NULL || !mus_heard)
 		return -1;
 	return s_midi.value >= 2.0f ? 2 : 1;
 }

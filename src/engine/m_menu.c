@@ -2733,7 +2733,7 @@ void M_DrawSound(void) {
 		 * the cluster did not open */
 		static const char* musName[4] = { "No MIDI", "Off", "mt32-pi", "General MIDI" };
 		static const char* musHint[4] = {
-			"camd.library did not open",
+			"no midi port: camd.library, or the serial port in use",
 			"no music",
 			"camd.library to an mt32-pi with doomsnd.sf2",
 			"camd.library to a general midi module"
