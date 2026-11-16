@@ -37,7 +37,8 @@ On the Amiga, without a PC: **GOGExtract** (`amiga/gogextract/`, installed
 beside the game; the Installer offers it) unpacks the three files from
 GOG's offline installer itself:
 
-    GOGExtract [SETUP <setup_doom_64_...exe or its drawer>] [TO <drawer>] [GO] [QUIET]
+    GOGExtract [SETUP <setup_doom_64_...exe or its drawer>] [TO <drawer>] [GO] [QUIET] [SF2]
+    GOGExtract DLS <DOOMSND.DLS> [TO <drawer>]
 
 A ReAction window (the installer and the drawer with ASL pickers,
 Extract, a fuel gauge with the file and the time left, Cancel/Stop); `GO`
@@ -46,6 +47,13 @@ way), `QUIET` works in the Shell; without ReAction (3.1) it reports in a
 console window. Return codes 0 done, 5 stopped, 10 not a usable
 installer, 20 a failure (memory, disk). Each file is written as
 `<name>.part` and renamed only when all three are complete and checked.
+`SF2` also writes `zz_DOOMSND.SF2`, the mt32-pi's SoundFont of DOOMSND.DLS
+(`gx_dls2sf2.c`, the conversion of `tools/dls2sf2.py` byte for byte, no
+floating point: the sustain level's centibels come from a table of the
+Python function's values); `DLS` makes only that, from a DLS already
+there. The Installer asks (above NOVICE, when it brings the game's files)
+whether the music plays on an mt32-pi and passes `SF2`, or runs `DLS`
+after copying.
 
 The format, as GOG's DOOM 64 installer has it
 (`setup_doom_64_20220523_(56385).exe`, 196,355,368 bytes): Inno Setup
@@ -68,7 +76,9 @@ Data versions 5.5.0 to 6.1.0, Unicode builds only. Memory: the headers'
 (`amiga/gogextract/host_main.c`) and compares its three files with
 innoextract's, byte for byte; `test/auto/GOGExtractRun` runs the Amiga
 program in FS-UAE (a copy of the installer in `dist/GOG/`, never
-committed).
+committed). `gmake gogextract-sf2check` compares the host build's
+`zz_DOOMSND.SF2` with `tools/dls2sf2.py`'s; `test/auto/GOGExtractSF2` makes
+it on the Amiga (`SF2` after unpacking, `DLS`, a file that is no DLS).
 
 ## Requirements
 
@@ -319,6 +329,8 @@ with `DPROF=1` does all of it on a real Amiga.
     gmake gogextract   dist/Doom64/GOGExtract
     gmake gogextract-check  GOGExtract's unpacker on the host against
                        innoextract, byte for byte (GOG=<installer>)
+    gmake gogextract-sf2check  GOGExtract's zz_DOOMSND.SF2 on the host
+                       against tools/dls2sf2.py's, byte for byte
     gmake autotest T=LevelNull   FS-UAE: MAP01 on RadeonGL's null card
     gmake autotest T=LevelProf   FS-UAE: the same, profiled
     gmake autotest T=LevelFlats  FS-UAE: the faster flats against upstream's,
@@ -340,7 +352,11 @@ with `DPROF=1` does all of it on a real Amiga.
                                  (a copy in dist/GOG/): Shell, window, stop,
                                  errors
     gmake autotest T=InstallGOG  FS-UAE: the Installer's GOG choice (a copy
-                                 of the installer in dist/Release/)
+                                 of the installer in dist/Release/), the
+                                 mt32-pi question answered Yes
+    gmake autotest T=GOGExtractSF2  FS-UAE: GOGExtract's SF2 and DLS
+    SERIAL_RAW=1 gmake autotest T=MusicCamd  FS-UAE: the MIDI music on the
+                                 serial port (tools/midi_check.py)
     gmake release-drawer         the package drawer as DEV:Release/Doom64
     gmake release-archive        release/Doom64.lha and its Aminet readme
                                  (commit first: the Source drawer is HEAD)

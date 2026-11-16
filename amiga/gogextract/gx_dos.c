@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "gx_dos.h"
+#include "gx_dls2sf2.h"
 
 static BPTR in_fh;
 static ULONG in_pos;			/* where in_fh stands */
@@ -116,6 +117,27 @@ int gx_out_close(void *file)
 	}
 	FreeVec(f);
 	return bad;
+}
+
+void *gx_out_load(const char *name, gx_u32 *len)
+{
+	BPTR fh = Open((STRPTR) OutPath(name), MODE_OLDFILE);
+	LONG size;
+	void *buf = NULL;
+
+	if (fh == 0)
+		return NULL;
+	if (Seek(fh, 0, OFFSET_END) >= 0 && (size = Seek(fh, 0, OFFSET_BEGINNING)) > 0) {
+		buf = gx_alloc((gx_u32) size);
+		if (buf != NULL && Read(fh, buf, size) != size) {
+			gx_free(buf);
+			buf = NULL;
+		}
+		if (buf != NULL)
+			*len = (gx_u32) size;
+	}
+	Close(fh);
+	return buf;
 }
 
 void gx_out_delete(const char *name)
@@ -374,6 +396,45 @@ static BOOL FindSetup(BPTR dir, char *path, ULONG size)
 }
 
 static struct gx_info info;
+static int want_sf2;            /* SF2: zz_DOOMSND.SF2 too (gx_dls2sf2.c) */
+
+#define SF2_BYTES 3300000UL     /* zz_DOOMSND.SF2: 3,198,620 bytes */
+
+void gx_set_sf2(int on)
+{
+	want_sf2 = on;
+}
+
+/* what gx_make_sf2's result says, after the message so far */
+static void Sf2Message(int err, const struct gx_sf2_info *si, CONST_STRPTR dest, int too, char *msg, ULONG size)
+{
+	(void) si;
+	switch (err) {
+	case GX_SF2_OK:
+		gx_cat(msg, size, " " GX_SF2_NAME " is in ");
+		gx_cat(msg, size, dest);
+		gx_cat(msg, size, too ? " too: copy it into the soundfonts drawer on the mt32-pi's SD card."
+				      : ": copy it into the soundfonts drawer on the mt32-pi's SD card.");
+		break;
+	case GX_SF2_NOFILE:
+		gx_cat(msg, size, " DOOMSND.DLS could not be read: no " GX_SF2_NAME ".");
+		break;
+	case GX_SF2_WRITE:
+		gx_cat(msg, size, " " GX_SF2_NAME " could not be written");
+		CatFault(msg, size);
+		gx_cat(msg, size, ".");
+		break;
+	case GX_SF2_NOMEM:
+		gx_cat(msg, size, " Not enough memory for " GX_SF2_NAME " (about 7 MB).");
+		break;
+	case GX_SF2_NOTDLS:
+		gx_cat(msg, size, " that is no DLS file: no " GX_SF2_NAME ".");
+		break;
+	default:
+		gx_cat(msg, size, " the DLS file is not as expected: no " GX_SF2_NAME ".");
+		break;
+	}
+}
 
 ULONG gx_last_bytes(void)
 {
@@ -427,7 +488,8 @@ int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *m
 	}
 	in_pos = 0;
 	err = gx_scan(&info);
-	if (err == GX_OK && free_kb != 0xffffffffUL && free_kb < (info.bytes + 65536) / 1024 + 1)
+	if (err == GX_OK && free_kb != 0xffffffffUL &&
+	    free_kb < (info.bytes + 65536 + (want_sf2 ? SF2_BYTES : 0)) / 1024 + 1)
 		err = GX_E_NOSPACE;
 	if (err == GX_OK) {
 		cur_hook = hook;
@@ -438,5 +500,37 @@ int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *m
 	in_fh = 0;
 	UnLock(lock);
 	Message(err, setup, dest, &info, free_kb, msg, msg_size);
+	if (err == GX_OK && want_sf2) {
+		struct gx_sf2_info si;
+
+		Sf2Message(gx_make_sf2("DOOMSND.DLS", &si), &si, dest, 1, msg, msg_size);
+	}
+	return err;
+}
+
+/* DLS: a DOOMSND.DLS already there as zz_DOOMSND.SF2 in dest (or beside
+ * it); 0 done, else an error code of gx_dls2sf2.h */
+int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, char *msg, ULONG msg_size)
+{
+	static char dir[512];
+	struct gx_sf2_info si;
+	int err;
+
+	msg[0] = '\0';
+	fail_ioerr = 0;
+	fail_name[0] = '\0';
+	if (dest == NULL || dest[0] == '\0') {
+		strncpy(dir, dls, sizeof(dir) - 1);
+		dir[sizeof(dir) - 1] = '\0';
+		*PathPart((STRPTR) dir) = '\0';
+		dest = dir;
+	}
+	strncpy(dest_dir, dest, sizeof(dest_dir) - 1);
+	dest_dir[sizeof(dest_dir) - 1] = '\0';
+	/* AddPart() takes a path with a volume or assign as it is */
+	err = gx_make_sf2(dls, &si);
+	gx_cat(msg, msg_size, dls);
+	gx_cat(msg, msg_size, ":");
+	Sf2Message(err, &si, dest, 0, msg, msg_size);
 	return err;
 }

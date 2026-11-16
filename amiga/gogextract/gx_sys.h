@@ -29,6 +29,11 @@ int gx_out_close(void *file);
 void gx_out_delete(const char *name);
 int gx_out_rename(const char *from, const char *to);
 
+/* a file of the destination drawer read whole into memory from gx_alloc
+ * (the caller frees it), its length in *len; NULL when it cannot be read
+ * (gx_dls2sf2.c: DOOMSND.DLS, just unpacked) */
+void *gx_out_load(const char *name, gx_u32 *len);
+
 /* memory: NULL when there is not that much */
 void *gx_alloc(gx_u32 size);
 void gx_free(void *mem);

@@ -81,7 +81,7 @@ EXE      := $(OUT)/$(PROJECT_NAME)
 ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
 ICON_DRAWER := dist/$(PROJECT_NAME).info
 
-.PHONY: all clean gog-data gogextract gogextract-host gogextract-check
+.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check
 all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
@@ -163,7 +163,7 @@ dist/Test/PanProbe: test/amiga/panprobe.c
 #                            the three files unpacked from $(GOG) and
 #                            compared with innoextract's, byte for byte
 GX_DIR    := amiga/gogextract
-GX_CORE   := gx_inno.c gx_unpack.c gx_inflate.c gx_md5.c gx_sha1.c lzma/LzmaDec.c lzma/Lzma2Dec.c
+GX_CORE   := gx_inno.c gx_unpack.c gx_inflate.c gx_md5.c gx_sha1.c gx_dls2sf2.c lzma/LzmaDec.c lzma/Lzma2Dec.c
 GX_AMIGA  := gogextract.c gx_dos.c gx_gui.c
 GX_OBJS   := $(addprefix build/gogextract/,$(GX_CORE:.c=.o) $(GX_AMIGA:.c=.o))
 GX_CFLAGS := -std=gnu99 -noixemul -m68020-60 -O2 -fno-peephole2 -Wall -Wno-pointer-sign \
@@ -185,7 +185,18 @@ gogextract-host: $(GX_HOST)
 
 $(GX_HOST): $(addprefix $(GX_DIR)/,$(GX_CORE) host_main.c) $(wildcard $(GX_DIR)/*.h $(GX_DIR)/lzma/*.h)
 	@mkdir -p $(dir $@)
-	$(HOSTCC) -std=gnu99 -O2 -Wall -DGX_TEST_NAMES -o $@ $(addprefix $(GX_DIR)/,$(GX_CORE) host_main.c)
+	$(HOSTCC) -std=gnu99 -O2 -Wall -DGX_TEST_NAMES -o $@ $(addprefix $(GX_DIR)/,$(GX_CORE) host_main.c) -lm
+
+# gx_dls2sf2.c against tools/dls2sf2.py: the player's DOOMSND.DLS (dist/,
+# from gmake gog-data) converted by both, byte for byte
+gogextract-sf2check: $(GX_HOST)
+	@test -f $(OUT)/DOOMSND.DLS || { echo "no $(OUT)/DOOMSND.DLS: gmake gog-data"; exit 2; }
+	rm -rf build/sf2check && mkdir -p build/sf2check
+	cp $(OUT)/DOOMSND.DLS build/sf2check/
+	$(GX_HOST) --sf2 build/sf2check
+	python3 -I tools/dls2sf2.py build/sf2check/DOOMSND.DLS build/sf2check/python.sf2
+	cmp build/sf2check/zz_DOOMSND.SF2 build/sf2check/python.sf2
+	@echo "zz_DOOMSND.SF2: identical to tools/dls2sf2.py's"
 
 gogextract-check: $(GX_HOST)
 	@test -n "$(GOG)" -a -f "$(GOG)" || { echo "no GOG installer: gmake gogextract-check GOG=<setup_doom_64_...exe>"; exit 2; }

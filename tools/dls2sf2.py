@@ -214,11 +214,24 @@ class Dls:
         return (name, rate, pcm, ws)
 
 
+def r16(x):
+    """x / 65536 rounded half up, in integers (GOGExtract's gx_dls2sf2.c
+    rounds the same way, so both write the same bytes)"""
+    return (x + 32768) >> 16
+
+
+def sustain_cb(permille):
+    """a sustain level of 1..1000 permille as centibels of attenuation;
+    gx_dls2sf2.c holds this function's values as a table (no floating
+    point in GOGExtract)"""
+    return min(1440, int(math.floor(-200.0 * math.log10(permille / 1000.0) + 0.5)))
+
+
 def tc(scale):
     """DLS time (time cents x 65536) -> SoundFont time cents"""
     if scale == -0x80000000:
         return -12000
-    return max(-12000, min(8000, int(round(scale / 65536.0))))
+    return max(-12000, min(8000, r16(scale)))
 
 
 def articulation_gens(conns, unhandled):
@@ -238,8 +251,8 @@ def articulation_gens(conns, unhandled):
         elif dst == DST_EG1_HOLDTIME:
             gens[G_HOLD_VOL_ENV] = tc(scale)
         elif dst == DST_EG1_SUSTAINLEVEL:
-            level = max(0.0, min(1000.0, scale / 65536.0)) / 1000.0
-            gens[G_SUSTAIN_VOL_ENV] = 1440 if level <= 0 else min(1440, int(round(-200.0 * math.log10(level))))
+            permille = max(0, min(1000, r16(scale)))
+            gens[G_SUSTAIN_VOL_ENV] = 1440 if permille <= 0 else sustain_cb(permille)
         elif dst == DST_EG2_ATTACKTIME:
             gens[G_ATTACK_MOD_ENV] = tc(scale)
         elif dst == DST_EG2_DECAYTIME:
@@ -251,21 +264,21 @@ def articulation_gens(conns, unhandled):
         elif dst == DST_EG2_HOLDTIME:
             gens[G_HOLD_MOD_ENV] = tc(scale)
         elif dst == DST_EG2_SUSTAINLEVEL:
-            gens[G_SUSTAIN_MOD_ENV] = max(0, min(1000, 1000 - int(round(scale / 65536.0))))
+            gens[G_SUSTAIN_MOD_ENV] = max(0, min(1000, 1000 - r16(scale)))
         elif dst == DST_PAN:
-            gens[G_PAN] = max(-500, min(500, int(round(scale / 65536.0))))
+            gens[G_PAN] = max(-500, min(500, r16(scale)))
         elif dst == DST_ATTENUATION:
-            gens[G_INITIAL_ATTENUATION] = max(0, min(1440, int(round(-scale / 65536.0))))
+            gens[G_INITIAL_ATTENUATION] = max(0, min(1440, r16(-scale)))
         elif dst == DST_LFO_FREQUENCY:
             # DLS absolute pitch (1200 log2(f/440) + 6900) x 65536; SoundFont
             # absolute cents (8.176 Hz = 0): the same scale
-            gens[G_FREQ_MOD_LFO] = max(-16000, min(4500, int(round(scale / 65536.0))))
+            gens[G_FREQ_MOD_LFO] = max(-16000, min(4500, r16(scale)))
         elif dst == DST_LFO_STARTDELAY:
             gens[G_DELAY_MOD_LFO] = tc(scale)
         elif dst == DST_FILTER_CUTOFF:
-            gens[G_INITIAL_FILTER_FC] = max(1500, min(13500, int(round(scale / 65536.0))))
+            gens[G_INITIAL_FILTER_FC] = max(1500, min(13500, r16(scale)))
         elif dst == DST_FILTER_Q:
-            gens[G_INITIAL_FILTER_Q] = max(0, min(960, int(round(scale / 65536.0))))
+            gens[G_INITIAL_FILTER_Q] = max(0, min(960, r16(scale)))
         else:
             unhandled[('destination', hex(dst))] = 1
     return gens
@@ -355,7 +368,7 @@ def convert(dls, bank_name):
             for oper in sorted(zone):
                 igen.append(gen(oper, zone[oper]))
             if ws['gain']:
-                igen.append(gen(G_INITIAL_ATTENUATION, max(0, min(1440, int(round(-ws['gain'] / 65536.0))))))
+                igen.append(gen(G_INITIAL_ATTENUATION, max(0, min(1440, r16(-ws['gain'])))))
             if fine:
                 igen.append(gen(G_FINE_TUNE, fine))
             igen.append(gen(G_OVERRIDING_ROOT_KEY, min(127, ws['unity'])))

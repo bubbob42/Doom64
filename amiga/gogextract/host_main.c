@@ -12,6 +12,7 @@
  */
 
 #include "gx_inno.h"
+#include "gx_dls2sf2.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +87,31 @@ void gx_free(void *mem)
 	free(mem);
 }
 
+void *gx_out_load(const char *name, gx_u32 *len)
+{
+	char path[1024];
+	FILE *f;
+	long n;
+	void *buf;
+
+	OutPath(path, sizeof(path), name);
+	f = fopen(path, "rb");
+	if (f == NULL)
+		return NULL;
+	fseek(f, 0, SEEK_END);
+	n = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	buf = n > 0 ? malloc((size_t) n) : NULL;
+	if (buf == NULL || fread(buf, 1, (size_t) n, f) != (size_t) n) {
+		free(buf);
+		fclose(f);
+		return NULL;
+	}
+	fclose(f);
+	*len = (gx_u32) n;
+	return buf;
+}
+
 int gx_report(const struct gx_progress *p)
 {
 	static int last = -1;
@@ -108,8 +134,19 @@ int main(int argc, char **argv)
 	int err, f;
 
 	if (argc < 2) {
-		fprintf(stderr, "usage: %s <setup.exe> [<drawer> [<name1> <name2> <name3>]]\n", argv[0]);
+		fprintf(stderr, "usage: %s <setup.exe> [<drawer> [<name1> <name2> <name3>]]\n"
+			"       %s --sf2 <drawer>   (its DOOMSND.DLS as " GX_SF2_NAME " there)\n", argv[0], argv[0]);
 		return 20;
+	}
+	/* gx_dls2sf2.c on the host, for gogextract-sf2check */
+	if (argc == 3 && strcmp(argv[1], "--sf2") == 0) {
+		struct gx_sf2_info si;
+
+		out_dir = argv[2];
+		err = gx_make_sf2("DOOMSND.DLS", &si);
+		printf("sf2         %s: %d (%d presets, %d waves, %d sample headers, %d connections not converted)\n",
+		       GX_SF2_NAME, err, si.presets, si.waves, si.samples, si.unconverted);
+		return err == GX_SF2_OK ? 0 : 20;
 	}
 #ifdef GX_TEST_NAMES
 	/* other files than Doom 64's, to try the other decoders */

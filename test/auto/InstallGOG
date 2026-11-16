@@ -8,9 +8,10 @@
 ;   that holds the package's drawer (DEV:Release) -- GOGExtract, started
 ;   with GO, takes the setup_doom_64_*.exe in it, unpacks the three files
 ;   into the new Doom64 drawer in its window and closes it; the closing
-;   page. The three files are copied to DEV:Test/inst-gog for the host to
-;   compare with innoextract's (cmp dist/Test/inst-gog/<file>
-;   build/gog/<file>).
+;   page. The mt32-pi question is answered Yes, so GOGExtract also makes
+;   zz_DOOMSND.SF2. The three files and it are copied to DEV:Test/inst-gog
+;   for the host to compare with innoextract's (cmp dist/Test/inst-gog/<file>
+;   build/gog/<file>) and with tools/dls2sf2.py's (build/DOOMSND.SF2).
 ; The machine is a 68040 with FPU.
 ; WARNING: writes Work:Doom64 (or SYS:Doom64) INSIDE THE AUTOTEST HDF,
 ; with 44 MB of game files; deleted at the end.
@@ -56,7 +57,7 @@ Date >>DEV:Test/auto.log
 Echo >RAM:InstDoneG done
 List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
 MakeDir DEV:Test/inst-gog
-Copy $dest/DOOM64.WAD $dest/DOOMSND.DLS $dest/Doom64.kpf DEV:Test/inst-gog QUIET
+Copy $dest/DOOM64.WAD $dest/DOOMSND.DLS $dest/Doom64.kpf $dest/zz_DOOMSND.SF2 DEV:Test/inst-gog QUIET
 List DEV:Test/inst-gog LFORMAT "  copied for the host: %n %l" >>DEV:Test/auto.log
 
 CD RAM:

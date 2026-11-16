@@ -12,7 +12,12 @@
 ;   options page      Proceed            (126, -33)
 ;   askdir page       Proceed            (85, -51);  (126, -33) there is
 ;                                        "Make New Drawer"
-;   askbool page      Yes                (126, -33)   (the grid's first)
+;   askchoice page    Proceed            (126, -33)   (its default: copy
+;                                        from the drawer Doom64Data names)
+;   askbool page      Yes ("Ja")         (126, -33)   (the mt32-pi question:
+;                                        GOGExtract DLS after the copy, so
+;                                        zz_DOOMSND.SF2 is checked too)
+;   askdir page       Proceed            (85, -51)    (the game's files)
 ;   closing pages     the one button     (248, -15)
 ;
 ; Every step grabs the screen first (inst-<TAG>-<step>.ppm): the account of
@@ -33,8 +38,11 @@ DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-04.ppm
 DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
 Wait 4
 DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05.ppm
+DEV:Test/InputPoke WIN="/Install" X=126 Y=-33 CLICKS=1
+Wait 4
+DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-05b.ppm
 DEV:Test/InputPoke WIN="/Install" X=85 Y=-51 CLICKS=1
-; the game's files: 43 MB from DEV: onto the hard file
+; the game's files: 43 MB from DEV: onto the hard file, then zz_DOOMSND.SF2
 Wait 60
 If NOT EXISTS {DONE}
   DEV:Test/Grab 0 0 640 480 DEV:Test/inst-{TAG}-06.ppm

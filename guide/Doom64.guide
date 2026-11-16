@@ -98,6 +98,11 @@ From a Shell (it has no icon):
                                   it; GO starts at once and closes the
                                   window after a success
     GOGExtract ... QUIET          no window: the progress in the Shell
+    GOGExtract ... SF2            also zz_DOOMSND.SF2, the mt32-pi's
+                                  SoundFont of DOOMSND.DLS (see Music)
+    GOGExtract DLS Work:Doom64/DOOMSND.DLS
+                                  only that, from a DOOMSND.DLS already
+                                  there (copied from a PC)
 
 The window needs ReAction (AmigaOS 3.5 or later); on AmigaOS 3.1 it
 shows its progress in a console window instead (SETUP and TO needed).
@@ -249,11 +254,14 @@ sounds: it loads DOOMSND.DLS made into a SoundFont.
   - camd.library in LIBS:. Commodore's camd.library 37.x drives the serial
     port itself. The 40.x on Aminet (mus/midi/camd40) does not: it needs a
     driver for the serial port in DEVS:midi (mmp, port 0).
-  - DOOMSND.SF2 in the soundfonts drawer on the mt32-pi's SD card: your
-    own DOOMSND.DLS, converted with dls2sf2.py (Python 3, in the source:
-    tools/dls2sf2.py). Name it @{b}zz_DOOMSND.SF2@{ub}: the mt32-pi picks a
-    SoundFont by its place in that drawer's sorted list, and beside its
-    own GeneralUser GS that name is number 1.
+  - zz_DOOMSND.SF2 in the soundfonts drawer on the mt32-pi's SD card:
+    your own DOOMSND.DLS made into a SoundFont. The Installer makes it when
+    you answer its mt32-pi question with Yes (GOGExtract ... SF2, or
+    GOGExtract DLS for files copied from a PC; see
+    @{"The game's files" link GameData}); on a PC or Mac, tools/dls2sf2.py
+    (Python 3, in the source) makes the same file. Keep the name: the
+    mt32-pi picks a SoundFont by its place in that drawer's sorted list,
+    and beside its own GeneralUser GS, zz_DOOMSND.SF2 is number 1.
 
 @{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub}: mt32-pi. The
 mt32-pi switches to its SoundFont mode and loads DOOMSND.SF2; the music

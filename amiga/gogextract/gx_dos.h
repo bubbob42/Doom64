@@ -28,6 +28,12 @@ typedef int (*gx_progress_hook)(const struct gx_progress *p);
  * (setup_doom_64*.exe). msg gets a sentence for the user (the result, with
  * the file and the DOS error where there is one) */
 int gx_job(CONST_STRPTR setup, CONST_STRPTR dest, gx_progress_hook hook, char *msg, ULONG msg_size);
+/* SF2: gx_job also makes zz_DOOMSND.SF2 (an mt32-pi's SoundFont of
+ * DOOMSND.DLS, gx_dls2sf2.c) after the three files */
+void gx_set_sf2(int on);
+/* DLS: only that, from a DOOMSND.DLS already there (dest: its drawer
+ * when NULL); 0 done */
+int gx_sf2_job(CONST_STRPTR dls, CONST_STRPTR dest, char *msg, ULONG msg_size);
 
 /* the three files' bytes, as the last gx_job found them */
 ULONG gx_last_bytes(void);

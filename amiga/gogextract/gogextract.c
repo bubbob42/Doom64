@@ -3,13 +3,18 @@
  * GOG's offline installer of DOOM 64 (setup_doom_64_*.exe, a Windows Inno
  * Setup program), on the Amiga, without a PC.
  *
- *   GOGExtract [SETUP <setup_doom_64_...exe>] [TO <drawer>] [GO] [QUIET]
+ *   GOGExtract [SETUP <setup_doom_64_...exe>] [TO <drawer>] [GO] [QUIET] [SF2]
+ *   GOGExtract DLS <DOOMSND.DLS> [TO <drawer>]
  *
  *   SETUP   the installer (the window offers it in its first field)
  *   TO      the drawer for the three files (the Doom64 drawer)
  *   GO      unpack at once, and close the window after a success (the
  *           Installer starts it so)
  *   QUIET   no window: the progress in the Shell (SETUP and TO needed)
+ *   SF2     also zz_DOOMSND.SF2: DOOMSND.DLS as a SoundFont for an mt32-pi
+ *           (Doom 64's MIDI music; gx_dls2sf2.c)
+ *   DLS     only that, from a DOOMSND.DLS already there (copied from a PC):
+ *           zz_DOOMSND.SF2 into TO, or beside the DLS; its line in the Shell
  *
  * Without ReAction (AmigaOS 3.1) it works as with QUIET, its lines in a
  * console window of its own. Return codes: 0 the files are there, 5 stopped
@@ -43,8 +48,8 @@ static const char verstag[] __attribute__((used)) =
  * the stack is there already (the swap below covers the others) */
 static const char stackcookie[] __attribute__((used)) = "$STACK: 32768";
 
-#define TEMPLATE "SETUP/K,TO/K,GO/S,QUIET/S"
-enum { A_SETUP, A_TO, A_GO, A_QUIET, A_COUNT };
+#define TEMPLATE "SETUP/K,TO/K,GO/S,QUIET/S,SF2/S,DLS/K"
+enum { A_SETUP, A_TO, A_GO, A_QUIET, A_SF2, A_DLS, A_COUNT };
 
 #define STACK_SIZE 32768
 
@@ -98,6 +103,14 @@ static void Run(void)
 {
 	CONST_STRPTR setup = (CONST_STRPTR) args[A_SETUP], dest = (CONST_STRPTR) args[A_TO];
 
+	if (args[A_DLS]) {
+		static char msg[400];
+
+		rc = gx_sf2_job((CONST_STRPTR) args[A_DLS], dest, msg, sizeof(msg)) == 0 ? RETURN_OK : RETURN_ERROR;
+		FPrintf(Output(), "GOGExtract: %s\n", (LONG) msg);
+		return;
+	}
+	gx_set_sf2(args[A_SF2] != 0);
 	if (args[A_QUIET]) {
 		out_fh = Output();
 		rc = RunShell(setup, dest);

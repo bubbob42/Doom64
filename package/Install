@@ -134,8 +134,9 @@
 )
 
 ; --- the game's files (the player's own) ----------------------------------
-; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments, not played
-; yet) and Doom64.kpf (the remaster's strings) go with it. Above NOVICE,
+; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments: the MIDI
+; music on an mt32-pi plays them) and Doom64.kpf (the remaster's strings) go
+; with it. Above NOVICE,
 ; when the drawer has no DOOM64.WAD yet, the user chooses where they come
 ; from (askchoice answers the 0-based number of the choice):
 ;   0  GOG's offline installer, setup_doom_64_*.exe: GOGExtract, installed
@@ -193,6 +194,28 @@
         )
     )
 )
+; Doom 64's music goes as MIDI to an mt32-pi, which plays it with
+; DOOMSND.DLS made into a SoundFont: GOGExtract makes zz_DOOMSND.SF2 for the
+; mt32-pi's SD card (SF2 after unpacking; DLS from a copied DOOMSND.DLS).
+; askbool answers 1 for its first choice ("Yes").
+(set #sf2 0)
+(set #sf2arg "")
+(if (OR (= #how 0) (= #how 1))
+    (set #sf2
+        (askbool
+            (prompt "Do you play Doom 64's music on an mt32-pi (MIDI)?\n\n"
+                    "Then GOGExtract also makes zz_DOOMSND.SF2 from "
+                    "DOOMSND.DLS, for the mt32-pi's SD card (3.2 MB).")
+            (help "Doom 64's music is MIDI. An mt32-pi plays it with the "
+                  "remaster's own sounds when DOOMSND.DLS is on its SD card "
+                  "as a SoundFont, zz_DOOMSND.SF2. Doom64.guide's \"Music "
+                  "through MIDI\" tells the rest.\n\n"
+                  @askbool-help)
+            (default 0)
+        )
+    )
+)
+(if #sf2 (set #sf2arg " SF2"))
 (if (= #how 0)
     (
         (set #gogdef (expandpath "/"))
@@ -212,7 +235,7 @@
         (if (> (exists #gogexe (noreq)) 0)
             (set #gogrc
                 (run (cat "\"" (tackon #dest "GOGExtract") "\" SETUP \"" #gogexe
-                          "\" TO \"" #dest "\" GO")
+                          "\" TO \"" #dest "\" GO" #sf2arg)
                     (prompt "Unpacking the game's files from GOG's installer.")
                     (help "GOGExtract shows its progress in a window of its own.")
                 )
@@ -258,6 +281,14 @@
                         (optional "force" "nofail")
                     )
                 )
+                (if (AND #sf2 (= (exists (tackon #dest "DOOMSND.DLS") (noreq)) 1))
+                    (run (cat "\"" (tackon #dest "GOGExtract") "\" DLS \""
+                              (tackon #dest "DOOMSND.DLS") "\" TO \"" #dest "\"")
+                        (prompt "Making zz_DOOMSND.SF2 for the mt32-pi.")
+                        (help "GOGExtract converts DOOMSND.DLS into a SoundFont "
+                              "for the mt32-pi's SD card.")
+                    )
+                )
                 (set #copied 1)
             )
         )
@@ -297,6 +328,12 @@
                     (cat #closing
                          "\n\nGOGExtract could not unpack the game's files "
                          "(its window said why)."))))))
+(if (AND #sf2 (= (exists (tackon #dest "zz_DOOMSND.SF2") (noreq)) 1))
+    (set #closing
+        (cat #closing
+             "\n\nzz_DOOMSND.SF2 is in the Doom64 drawer: copy it into the "
+             "soundfonts drawer on the mt32-pi's SD card, then choose "
+             "Options > Sound > Music: mt32-pi.")))
 (if (= #havewad 0)
     (if (AND (NOT (= #envdata ""))
              (= (exists (tackon #envdata "DOOM64.WAD") (noreq)) 1))

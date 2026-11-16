@@ -1,0 +1,46 @@
+; GOGExtractSF2 -- GOGExtract's SoundFont for an mt32-pi (gx_dls2sf2.c), on
+; GOG's offline installer in DEV:GOG/ (dist/GOG, git-ignored, by hand), a
+; 4 KB stack each time (the program swaps to its own):
+;   Q: SETUP ... TO DEV:Test/gx-sf QUIET SF2 -- RC 0, the three files and
+;      zz_DOOMSND.SF2; the host compares it with tools/dls2sf2.py's
+;      (cmp dist/Test/gx-sf/zz_DOOMSND.SF2 build/DOOMSND.SF2)
+;   D: DLS DEV:Test/gx-sf/DOOMSND.DLS TO DEV:Test/gx-sd -- RC 0, the same
+;      file from a DOOMSND.DLS already there
+;   X: DLS on a file that is no DLS (GOGExtract itself) -- RC 10, no file
+; LIMIT 900
+FailAt 1000
+Wait 5
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Version DEV:Doom64/GOGExtract FULL >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/gx-s#? ALL QUIET
+Stack 4096
+
+Echo "=== Q: QUIET SF2 ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-sf
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract SETUP "DEV:GOG/setup_doom_64_20220523_(56385).exe" TO DEV:Test/gx-sf QUIET SF2 >DEV:Test/gx-sf.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-sf.log >>DEV:Test/auto.log
+List DEV:Test/gx-sf LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== D: DLS ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-sd
+Date >>DEV:Test/auto.log
+DEV:Doom64/GOGExtract DLS DEV:Test/gx-sf/DOOMSND.DLS TO DEV:Test/gx-sd >DEV:Test/gx-sd.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Date >>DEV:Test/auto.log
+Type DEV:Test/gx-sd.log >>DEV:Test/auto.log
+List DEV:Test/gx-sd LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== X: DLS on no DLS ===" >>DEV:Test/auto.log
+MakeDir DEV:Test/gx-sx
+DEV:Doom64/GOGExtract DLS DEV:Doom64/GOGExtract TO DEV:Test/gx-sx >DEV:Test/gx-sx.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Type DEV:Test/gx-sx.log >>DEV:Test/auto.log
+List DEV:Test/gx-sx LFORMAT "  %n %l" >>DEV:Test/auto.log
+
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
