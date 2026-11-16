@@ -122,7 +122,7 @@ static sndsrc_t *origin[ALL_VOICES];
 static int vol_raw[ALL_VOICES], sep_raw[ALL_VOICES];
 static ULONG started[ALL_VOICES];       /* start order, for stealing */
 static ULONG start_count;
-static float sfx_volume = 80.0f;        /* 0..100 (s_sfxvol) */
+static float sfx_volume = 56.0f;        /* 0..100 (s_sfxvol, default 56) */
 
 /* the mixer process */
 static struct Process *mix_proc;

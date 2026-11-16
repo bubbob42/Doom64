@@ -2673,7 +2673,11 @@ menuitem_t SoundMenu[] = {
 };
 
 menudefault_t SoundDefault[] = {
+#ifdef DOOM64_AMIGA
+	{ &s_sfxvol, 56 },      /* s_sound.c: 30% below upstream's 80 */
+#else
 	{ &s_sfxvol, 80 },
+#endif
 	{ &s_musvol, 80 },
 	{ NULL, -1 }
 };

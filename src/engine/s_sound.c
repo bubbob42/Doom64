@@ -74,7 +74,14 @@ static boolean nosound = false;
 static boolean nomusic = false;
 static int lastmusic = 0;
 
+#ifdef DOOM64_AMIGA
+/* 30% below upstream's 80: with the music on an mt32-pi the effects
+ * through Paula covered it (the user, 2026-11-16: "turn down paula volume
+ * by 30% during intro and game by default") */
+CVAR_CMD(s_sfxvol, 56) {
+#else
 CVAR_CMD(s_sfxvol, 80) {
+#endif
     if (cvar->value < 0.0f) {
         return;
     }
