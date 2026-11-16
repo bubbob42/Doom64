@@ -27,7 +27,9 @@
  * Music: the 24 MIDI tracks between DM_START and DM_END use the
  * remaster's DLS presets 0..53; amiga/music_camd.c sends them through
  * camd.library (Options > Sound > Music, the cvar s_midi), to an mt32-pi
- * with the player's DOOMSND.DLS as a SoundFont (tools/dls2sf2.py).
+ * with the player's DOOMSND.DLS as a SoundFont (tools/dls2sf2.py) -- or,
+ * Music: Built-in, amiga/music_dls.c plays DOOMSND.DLS itself, mixed here
+ * into the same buffers before the effects.
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -131,7 +133,7 @@ static BYTE mix_done_sig = -1;
 static volatile int mix_opened;
 static volatile int mix_gone;     /* the mixer past its last line of ours (under Forbid) */
 static WORD *mix_buf[2];
-static LONG *mix_acc;
+static int *mix_acc;            /* stereo: L, R per frame */
 static int mix_want;
 static volatile int ahi_err;    /* ahi.device's OpenDevice error, for the log */
 static volatile int mix_out;
@@ -262,7 +264,7 @@ static void FreeSounds(void)
 /* the mixer (its own process; integer only) */
 
 /* add one mono voice into acc (frames x 2 LONGs); 0 when a one-shot ended */
-static int MixVoice(LONG *acc, const struct Sample *s, struct VoiceMix *v, LONG lvol, LONG rvol,
+static int MixVoice(int *acc, const struct Sample *s, struct VoiceMix *v, LONG lvol, LONG rvol,
 		    int loop)
 {
 	ULONG pos = v->pos, end, step, idx, frac;
@@ -297,7 +299,7 @@ static int MixVoice(LONG *acc, const struct Sample *s, struct VoiceMix *v, LONG 
 static void MixBuffer(WORD *out)
 {
 	struct VoiceParm p[ALL_VOICES];
-	int paused, i, any = 0;
+	int paused, i, any = 0, music;
 	LONG x;
 
 	ObtainSemaphore(&parm_sem);
@@ -318,12 +320,14 @@ static void MixBuffer(WORD *out)
 		if (vmix[i].active)
 			any = 1;
 	}
-	if (!any || paused) {
+	memset(mix_acc, 0, MIX_FRAMES * 2 * sizeof(int));
+	/* the music first (music_dls.c: Music: Built-in), then the effects */
+	music = Amiga_SynthMix(mix_acc, MIX_FRAMES, (int) mix_rate);
+	if ((!any || paused) && !music) {
 		memset(out, 0, MIX_BYTES);
 		return;
 	}
-	memset(mix_acc, 0, MIX_FRAMES * 2 * sizeof(LONG));
-	for (i = 0; i < ALL_VOICES; i++) {
+	for (i = 0; i < ALL_VOICES && !paused; i++) {
 		if (!vmix[i].active)
 			continue;
 		if (!MixVoice(mix_acc, &sfx[p[i].sfx], &vmix[i], p[i].lvol, p[i].rvol, p[i].loop)) {
@@ -658,7 +662,7 @@ void I_InitSequencer(void)
 		return;
 	mix_buf[0] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_buf[1] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
-	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(LONG), MEMF_ANY);
+	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(int), MEMF_ANY);
 	mix_done_sig = AllocSignal(-1);
 	if (mix_buf[0] == NULL || mix_buf[1] == NULL || mix_acc == NULL || mix_done_sig == -1) {
 		I_Printf("[sound] no memory for the mixer: no sound\n");

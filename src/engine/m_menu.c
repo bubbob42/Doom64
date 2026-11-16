@@ -2734,15 +2734,19 @@ void M_DrawSound(void) {
 	}
 	{
 		/* the device in use; "No MIDI" when camd.library or its link to
-		 * the cluster did not open */
-		static const char* musName[4] = { "No MIDI", "Off", "mt32-pi", "General MIDI" };
-		static const char* musHint[4] = {
+		 * the cluster did not open, "No DLS" when the built-in music has
+		 * no DOOMSND.DLS or no sound output */
+		static const char* musName[6] = { "No DLS", "No MIDI", "Off", "mt32-pi", "General MIDI",
+			"Built-in" };
+		static const char* musHint[6] = {
+			"built-in: no doomsnd.dls, or no sound output",
 			"no midi port: camd.library, or the serial port in use",
 			"no music",
 			"camd.library to an mt32-pi with doomsnd.sf2",
-			"camd.library to a general midi module"
+			"camd.library to a general midi module",
+			"doomsnd.dls played through paula or ahi"
 		};
-		int m = Amiga_MusicDevice() + 1;
+		int m = Amiga_MusicDevice() + 2;
 
 		Draw_BigText(SoundDef.x + 176, SoundDef.y + LINEHEIGHT * sound_music, MENUCOLORRED, musName[m]);
 		if (itemOn == sound_music) {
@@ -2763,8 +2767,9 @@ void M_AmigaSoundOutput(int choice) {
 
 void M_AmigaMusic(int choice) {
 	(void) choice;
-	/* off, mt32-pi, General MIDI, off */
-	CON_CvarSetValue(s_midi.name, s_midi.value >= 2.0f ? 0.0f : s_midi.value >= 1.0f ? 2.0f : 1.0f);
+	/* off, built-in (3), mt32-pi (1), General MIDI (2), off */
+	CON_CvarSetValue(s_midi.name, s_midi.value >= 3.0f ? 1.0f : s_midi.value >= 2.0f ? 0.0f :
+		s_midi.value >= 1.0f ? 2.0f : 3.0f);
 }
 #endif
 

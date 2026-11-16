@@ -33,8 +33,9 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
 
 ## What the game does
 
-- **Options > Sound > Music: Built-in** (the cvar `s_midi` 3, after Off,
-  mt32-pi and General MIDI): the game reads DOOMSND.DLS (beside the WAD:
+- **Options > Sound > Music: Built-in** (the cvar `s_midi` 3; the menu
+  goes Off, Built-in, mt32-pi, General MIDI -- most players have no
+  mt32-pi): the game reads DOOMSND.DLS (beside the WAD:
   its drawer, `Doom64Data`, the current directory) into memory of its own,
   and the effects mixer plays the songs with it -- through Paula or AHI,
   whichever plays the effects. Off frees it again.

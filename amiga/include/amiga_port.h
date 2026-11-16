@@ -138,6 +138,16 @@ void Amiga_MusicPause(int pause);
 void Amiga_MusicVolume(float volume);
 int Amiga_MusicDevice(void);
 void Amiga_MusicTest(int tic);
+/* music_dls.c: the music through Paula or AHI (s_midi 3) */
+void Amiga_SynthInit(void);
+int Amiga_SynthOn(void);
+void Amiga_SynthOff(void);
+int Amiga_SynthActive(void);
+void Amiga_SynthSong(unsigned char *song, int len);
+void Amiga_SynthPause(int pause);
+void Amiga_SynthVolume(int volume);
+void Amiga_SynthReport(void);
+int Amiga_SynthMix(int *acc, int frames, int rate);
 /* z_zone.c: the kept small blocks' use (with Doom64Phases), at -quitafter */
 void Amiga_ZoneReport(void);
 int Amiga_RewrapOnBind(void);

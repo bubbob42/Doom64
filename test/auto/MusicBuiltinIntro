@@ -1,0 +1,30 @@
+; MusicBuiltinIntro -- the built-in music (amiga/music_dls.c) on the normal
+; start: legal screen, then the intro (MAP33) with MUSINTRO -- the busiest
+; song (16 notes held, 24 voices, ~1,450 CC7/CC10). Through AHI, Music
+; Volume 100; Doom64MusicDump writes its first 45 s. Check with
+; tools/synth_dump_check.py dist/Test/music-dump-intro.wav
+; build/synth/synth_test DOOMSND.DLS DOOM64.WAD MUSINTRO.
+; Needs: gmake, gmake gog-data, gmake synth-check, DEV:Libs/RadeonGL014.
+; LIMIT 700
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"3*"" >>DEV:Test/music.cfg
+Echo "seta *"s_musvol*" *"100*"" >>DEV:Test/music.cfg
+Echo "seta *"s_driver*" *"ahi*"" >>DEV:Test/music.cfg
+Echo "=== the normal start, the intro's first 1800 tics, built-in music ===" >>DEV:Test/auto.log
+SetEnv Doom64MusicDump DEV:Test/music-dump-intro.wav,45
+CD DEV:Doom64
+DEV:Doom64/Doom64 -quitafter 1800 -config DEV:Test/music.cfg >DEV:Test/music.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music.log
+UnSetEnv Doom64MusicDump
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Search DEV:Test/music.log "[music]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/music.log "[sound]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/music.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

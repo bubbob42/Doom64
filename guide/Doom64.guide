@@ -246,12 +246,22 @@ ran.
 @prev Video
 @next Shell
 
-@{b}Music through MIDI@{ub}
+@{b}Music@{ub}
 
 Doom 64's music is 24 MIDI songs that play the remaster's own sounds from
-DOOMSND.DLS. Doom 64 for AmigaOS sends them through @{b}camd.library@{ub}
-to a MIDI interface, for an @{b}mt32-pi@{ub} that plays them with those
-sounds: it loads DOOMSND.DLS made into a SoundFont.
+DOOMSND.DLS. Doom 64 for AmigaOS plays them two ways.
+
+@{b}Built-in@{ub} (Options > Sound > @{b}Music@{ub}: Built-in): the game
+plays DOOMSND.DLS itself, through Paula or AHI along with the sound
+effects. It needs DOOMSND.DLS beside the program (the Installer and
+GOGExtract put it there) and about 3.5 MB of memory more while it plays.
+The line shows "No DLS" when DOOMSND.DLS is not there or no sound output
+opened. It costs processor time: on a 68060 a few percent of each second,
+more in the busiest songs.
+
+@{b}Through MIDI@{ub}: the songs go through @{b}camd.library@{ub} to a MIDI
+interface, for an @{b}mt32-pi@{ub} that plays them with those sounds: it
+loads DOOMSND.DLS made into a SoundFont.
 
 @{b}What it takes@{ub}
 
@@ -278,7 +288,8 @@ it no faster; afterwards switch the mt32-pi off and on, as it reads its
 SoundFonts only at startup. A file of the same size already there is not
 sent again.
 
-@{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub}: mt32-pi. The
+@{b}Turning it on@{ub}: Options > Sound > @{b}Music@{ub} (Off, Built-in,
+mt32-pi, General MIDI): mt32-pi. The
 mt32-pi loads DOOMSND.SF2 and switches to its SoundFont mode; the music
 starts about 4 seconds later. Switch the mt32-pi on a little before the
 game: when it starts, it first loads its own SoundFont, which takes a

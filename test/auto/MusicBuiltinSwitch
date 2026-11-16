@@ -1,0 +1,31 @@
+; MusicBuiltinSwitch -- the built-in music (amiga/music_dls.c) switched while
+; the game runs, without key presses (Doom64MidiAt): MAP01 with sound and
+; s_midi 3 from the start; tic 400: Sound Output to the other output (the
+; synthesizer and the song from their start at the new rate); 800: mt32-pi
+; (DOOMSND.DLS freed, camd started); 1200: built-in again (read again, the
+; song from its start); 1600: off. The log: each step, the cost lines, rc 0.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd.
+; LIMIT 700
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/camd ADD
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"3*"" >>DEV:Test/music.cfg
+Echo "seta *"s_driver*" *"ahi*"" >>DEV:Test/music.cfg
+Echo "=== MAP01, 2000 tics: built-in, Paula, mt32-pi, built-in, off ===" >>DEV:Test/auto.log
+SetEnv Doom64MidiAt "400:s_driver=paula,800:1,1200:3,1600:0"
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 2000 -config DEV:Test/music.cfg >DEV:Test/music.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music.log
+UnSetEnv Doom64MidiAt
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Assign LIBS: DEV:Libs/camd REMOVE
+Search DEV:Test/music.log "[music]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/music.log "[sound]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/music.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

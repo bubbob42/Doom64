@@ -17,8 +17,10 @@ FS-UAE on RadeonGL's null card. The remaster's sound effects play through
 Paula or AHI. The music goes out as MIDI through camd.library to an
 mt32-pi playing the player's own DOOMSND.DLS made into a SoundFont (the
 `midi-m1`..`midi-m4` branches, not yet merged; played on the PiStorm
-2026-11-16). Not yet: music through Paula or AHI, joysticks and pads, the
-remaster's demos (Nintendo 64 format), network play.
+2026-11-16), or -- Music: Built-in, branches `synth-s1`/`synth-s2` --
+the game plays DOOMSND.DLS itself in the effects mixer. Not yet:
+joysticks and pads, the remaster's demos (Nintendo 64 format), network
+play.
 
 ## Game data
 
@@ -273,6 +275,20 @@ the serial port (`SERIAL_RAW=1 gmake autotest T=...`, camd.library 37.x in
 songs played by a reference: identical, timing within 23 ms in FS-UAE.
 `-config <file>` now reads that file (upstream set the name and read
 config.cfg all the same).
+
+Music: Built-in (`amiga/music_dls.c`, `amiga/dls_synth.c`,
+`amiga/smf_seq.c`, docs/concept-dls-synth.md; `s_midi` 3): DOOMSND.DLS
+read whole and played in the effects mixer -- 24 voices, FluidSynth's
+volume envelope and default modulators as for the converted SoundFont,
+linear interpolation, envelopes every 32 frames; the sequencer in samples
+inside the mixer. Integer only with the curves from `amiga/synth_tables.h`,
+so the game and the host give the same bytes: `gmake synth-check` checks
+the sequencer against `tools/midi_check.py`'s reference for all 24 songs
+and renders them; FS-UAE's `MusicBuiltin` (AHI 22,050 Hz and Paula
+22,168 Hz, MUSAMB04) and `MusicBuiltinIntro` (MUSINTRO, 24 voices) dump
+the game's music (`Doom64MusicDump`), byte for byte the host's render
+(`tools/synth_dump_check.py`). Against FluidSynth 2.6.2's render of the
+SoundFont: the 100 ms loudness curves correlate at 0.996-1.000.
 
 General MIDI (`s_midi 2`): GM System On, 100 ms later the songs, their
 program changes through `gm_program` in `music_camd.c` -- a FIRST table

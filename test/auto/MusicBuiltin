@@ -1,0 +1,43 @@
+; MusicBuiltin -- the music through the mixer (amiga/music_dls.c, Music:
+; Built-in, s_midi 3): MAP01 with sound for 1500 tics, Music Volume 100,
+; twice: through AHI (22,050 Hz) and through Paula (22,168 Hz); each time
+; Doom64MusicDump writes the first song's first 30 s as the mixer made them.
+; Check each with tools/synth_dump_check.py dist/Test/music-dump-ahi.wav
+; (and -paula.wav) build/synth/synth_test DOOMSND.DLS DOOM64.WAD MUSAMB04:
+; byte for byte the host's render. The log has the music's cost per buffer.
+; Needs: gmake, gmake gog-data (DOOMSND.DLS in dist/Doom64), gmake
+; synth-check (the host's synth_test), DEV:Libs/RadeonGL014.
+; LIMIT 600
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+Lab next
+If NOT "$out" EQ "paula"
+  If "$out" EQ "ahi"
+    Set out paula
+  Else
+    Set out ahi
+  EndIf
+  Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+  Echo "seta *"s_midi*" *"3*"" >>DEV:Test/music.cfg
+  Echo "seta *"s_musvol*" *"100*"" >>DEV:Test/music.cfg
+  Echo "seta *"s_driver*" *"$out*"" >>DEV:Test/music.cfg
+  Echo "=== MAP01, 1500 tics, the built-in music through $out ===" >>DEV:Test/auto.log
+  SetEnv Doom64MusicDump DEV:Test/music-dump-$out.wav,30
+  DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 1500 -config DEV:Test/music.cfg >DEV:Test/music-$out.log
+  Echo "Doom64 rc=$RC" >>DEV:Test/music-$out.log
+  UnSetEnv Doom64MusicDump
+  Search DEV:Test/music-$out.log "[music]" NONUM >>DEV:Test/auto.log
+  Search DEV:Test/music-$out.log "[sound]" NONUM >>DEV:Test/auto.log
+  Search DEV:Test/music-$out.log "rc=" NONUM >>DEV:Test/auto.log
+  List DEV:Test/music-dump-$out.wav >>DEV:Test/auto.log
+  Skip next BACK
+EndIf
+UnSet out
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

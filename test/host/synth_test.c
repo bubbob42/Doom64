@@ -11,6 +11,8 @@
  *       DLS_SEGMENT frames, the messages due at its first frame, then the
  *       voices; 16-bit stereo, clipped as the mixer clips. Prints the peak
  *       (before clipping), the clipped samples, the RMS, the most voices.
+ *       [frames <n>]: exactly n frames instead of the seconds (the length
+ *       of a Doom64MusicDump from the game).
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -95,7 +97,7 @@ int main(int argc, char **argv)
 	struct Smf smf;
 	struct SmfEvent ev;
 	unsigned char *dls, *wad, *song;
-	int dlen, wlen, slen, rate = 22050, master = 65536, i;
+	int dlen, wlen, slen, rate = 22050, master = 65536, i, nframes = 0;
 	unsigned int frames, at, seg;
 	double seconds, sum = 0.0;
 	int acc[DLS_SEGMENT * 2];
@@ -112,6 +114,8 @@ int main(int argc, char **argv)
 			master = atoi(argv[++i]);
 		else if (strcmp(argv[i], "rate") == 0)
 			rate = atoi(argv[++i]);
+		else if (strcmp(argv[i], "frames") == 0)
+			nframes = atoi(argv[++i]);
 	}
 	dls = ReadFile(argv[1], &dlen);
 	wad = ReadFile(argv[2], &wlen);
@@ -120,7 +124,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "synth_test: %s is not a MIDI file\n", argv[3]);
 		return 1;
 	}
-	frames = (unsigned int) (seconds * rate);
+	frames = nframes > 0 ? (unsigned int) nframes : (unsigned int) (seconds * rate);
 
 	if (strcmp(argv[5], "events") == 0) {
 		while (Smf_Next(&smf, frames, &ev))

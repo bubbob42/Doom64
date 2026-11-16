@@ -146,7 +146,8 @@ static const UBYTE gm_program[54] = {
 
 static void Amiga_MusicApply(void);
 
-/* the music device: 0 off, 1 an mt32-pi in SoundFont mode, 2 General MIDI */
+/* the music device: 0 off, 1 an mt32-pi in SoundFont mode, 2 General MIDI,
+ * 3 built-in (music_dls.c: DOOMSND.DLS through Paula or AHI) */
 CVAR_CMD(s_midi, 0) {
 	(void) cvar;
 	Amiga_MusicApply();
@@ -788,6 +789,23 @@ static void Amiga_MusicApply(void)
 
 	if (!mus_inited || mus_stuck)
 		return;
+	if (s_midi.value >= 3.0f) {
+		/* built-in: no camd; DOOMSND.DLS read and given to the mixer */
+		if (mus_proc != NULL)
+			StopMusicProc();
+		if (!Amiga_SynthActive() && Amiga_SynthOn()) {
+			Amiga_SynthVolume(cmd_volume);
+			Amiga_SynthPause(cmd_paused);
+			if (mus_cur >= 0) {
+				int cur = mus_cur;
+
+				Amiga_MusicStart(cur);
+			}
+		}
+		return;
+	}
+	if (Amiga_SynthActive())
+		Amiga_SynthOff();
 	want = s_midi.value >= 1.0f;
 	if (want && mus_proc != NULL && (int) s_midi.value != mus_mode)
 		StopMusicProc();
@@ -812,6 +830,7 @@ void Amiga_MusicInit(void)
 	if (mus_done_sig == -1)
 		return;
 	mus_parent = FindTask(NULL);
+	Amiga_SynthInit();
 	mus_inited = 1;
 	if (M_CheckParm("-nomusic")) {
 		I_Printf("[music] -nomusic: no music\n");
@@ -828,6 +847,7 @@ void Amiga_MusicShutdown(void)
 		return;
 	if (!mus_stuck)
 		StopMusicProc();
+	Amiga_SynthOff();
 	if (mus_done_sig != -1)
 		FreeSignal(mus_done_sig);
 	mus_done_sig = -1;
@@ -869,7 +889,7 @@ int Amiga_MusicStart(int mus_id)
 	UBYTE *buf;
 
 	mus_cur = mus_id;
-	if (mus_proc == NULL)
+	if (mus_proc == NULL && !Amiga_SynthActive())
 		return mus_id;
 	lump = SongLump(mus_id);
 	if (lump < 0) {
@@ -890,6 +910,10 @@ int Amiga_MusicStart(int mus_id)
 	if (buf == NULL)
 		return mus_id;
 	W_ReadLump(lump, buf);
+	if (Amiga_SynthActive()) {
+		Amiga_SynthSong(buf, len);      /* music_dls.c owns it now */
+		return mus_id;
+	}
 	ObtainSemaphore(&mus_sem);
 	if (cmd_song != NULL)
 		FreeVec(cmd_song);
@@ -904,6 +928,8 @@ int Amiga_MusicStart(int mus_id)
 void Amiga_MusicStop(void)
 {
 	mus_cur = -1;
+	if (Amiga_SynthActive())
+		Amiga_SynthSong(NULL, 0);
 	if (mus_proc == NULL)
 		return;
 	ObtainSemaphore(&mus_sem);
@@ -917,6 +943,7 @@ void Amiga_MusicStop(void)
 
 void Amiga_MusicPause(int pause)
 {
+	Amiga_SynthPause(pause);
 	ObtainSemaphore(&mus_sem);
 	cmd_paused = pause ? 1 : 0;
 	ReleaseSemaphore(&mus_sem);
@@ -932,6 +959,7 @@ void Amiga_MusicVolume(float volume)
 		v = 0;
 	if (v > 100)
 		v = 100;
+	Amiga_SynthVolume(v);
 	if (!mus_inited) {
 		cmd_volume = v;
 		return;
@@ -947,11 +975,14 @@ void Amiga_MusicVolume(float volume)
  * set at those tics of the level, as Options > Sound > Music sets it -- the
  * process started and ended while the game runs, without key presses
  * (test/auto/MusicSwitch; the menu's fades swallow keys when FS-UAE runs
- * slowly). P_Ticker calls it every tic. */
+ * slowly). An entry <tic>:<cvar>=<value> sets that variable instead (e.g.
+ * s_driver=ahi: Sound Output; quote the SetEnv value, or ReadArgs makes
+ * the '=' a space -- taken too). P_Ticker calls it every tic. */
 void Amiga_MusicTest(int tic)
 {
 	static int parsed, n, next;
 	static int at[8], val[8];
+	static char name[8][16], sval[8][16];
 
 	if (!parsed) {
 		char buf[128];
@@ -961,14 +992,29 @@ void Amiga_MusicTest(int tic)
 		if (GetVar((CONST_STRPTR) "Doom64MidiAt", (STRPTR) buf, sizeof(buf), 0) <= 0)
 			return;
 		while (*p && n < 8) {
-			int t = 0, v = 0;
+			int t = 0, v = 0, k = 0;
 
 			while (*p >= '0' && *p <= '9')
 				t = t * 10 + (*p++ - '0');
 			if (*p++ != ':')
 				break;
-			while (*p >= '0' && *p <= '9')
-				v = v * 10 + (*p++ - '0');
+			name[n][0] = sval[n][0] = 0;
+			if (*p < '0' || *p > '9') {
+				/* '=' or a space: an unquoted SetEnv's ReadArgs
+				 * turns the '=' into a space */
+				while (*p && *p != '=' && *p != ' ' && *p != ',' && k < 15)
+					name[n][k++] = *p++;
+				name[n][k] = 0;
+				k = 0;
+				if (*p == '=' || *p == ' ')
+					p++;
+				while (*p && *p != ',' && k < 15)
+					sval[n][k++] = *p++;
+				sval[n][k] = 0;
+			} else {
+				while (*p >= '0' && *p <= '9')
+					v = v * 10 + (*p++ - '0');
+			}
 			at[n] = t;
 			val[n++] = v;
 			if (*p == ',')
@@ -976,18 +1022,26 @@ void Amiga_MusicTest(int tic)
 		}
 	}
 	while (next < n && tic >= at[next]) {
-		I_Printf("[music] Doom64MidiAt: s_midi %d at tic %d\n", val[next], tic);
-		CON_CvarSetValue(s_midi.name, (float) val[next]);
+		if (name[next][0]) {
+			I_Printf("[music] Doom64MidiAt: %s %s at tic %d\n", name[next], sval[next], tic);
+			CON_CvarSet(name[next], sval[next]);
+		} else {
+			I_Printf("[music] Doom64MidiAt: s_midi %d at tic %d\n", val[next], tic);
+			CON_CvarSetValue(s_midi.name, (float) val[next]);
+		}
 		next++;
 	}
 }
 
-/* Options > Sound: 0 off, 1 mt32-pi, 2 General MIDI, -1 asked for but
- * camd.library or its link did not open */
+/* Options > Sound: 0 off, 1 mt32-pi, 2 General MIDI, 3 built-in, -1 asked
+ * for but camd.library or its link did not open, -2 built-in asked for but
+ * no DOOMSND.DLS or no sound output */
 int Amiga_MusicDevice(void)
 {
 	if (s_midi.value < 1.0f)
 		return 0;
+	if (s_midi.value >= 3.0f)
+		return Amiga_SynthActive() && Amiga_AudioOutput() >= 0 ? 3 : -2;
 	if (mus_proc == NULL || !mus_heard)
 		return -1;
 	return s_midi.value >= 2.0f ? 2 : 1;
