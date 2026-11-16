@@ -137,6 +137,7 @@ void Amiga_MusicStop(void);
 void Amiga_MusicPause(int pause);
 void Amiga_MusicVolume(float volume);
 int Amiga_MusicDevice(void);
+void Amiga_MusicTest(int tic);
 /* z_zone.c: the kept small blocks' use (with Doom64Phases), at -quitafter */
 void Amiga_ZoneReport(void);
 int Amiga_RewrapOnBind(void);

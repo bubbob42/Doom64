@@ -1,0 +1,35 @@
+; MusicSwitch -- the music device switched while the game runs, as
+; Options > Sound > Music switches it (amiga/music_camd.c: the process
+; started and ended at once, the current song handed on), without key
+; presses: Doom64MidiAt sets s_midi at level tics -- 300: mt32-pi, 1500:
+; General MIDI (the mt32-pi session ends: notes off, MT-32 mode; a
+; General MIDI one starts with the current song), 2400: off (notes off).
+; MAP01, 3000 tics, s_midi 0 at the start. With SERIAL_RAW=1; check with
+; tools/midi_check.py <capture> DOOM64.WAD MUSAMB04 --switch. Its times are
+; the host's: on a loaded host FS-UAE's emulated clock falls behind
+; (2026-11-16, load average 40-130: the font 61 s after the mode, on the
+; Amiga's clock 12 s), so judge the order and the songs then, not the
+; seconds.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Libs/camd with
+; camd.library 37.x.
+; LIMIT 700
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/music#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/camd ADD
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Copy DEV:Doom64/config.cfg DEV:Test/music.cfg
+Echo "seta *"s_midi*" *"0*"" >>DEV:Test/music.cfg
+Echo "=== MAP01, s_midi 1 at tic 300, 2 at 1500, 0 at 2400 ===" >>DEV:Test/auto.log
+SetEnv Doom64MidiAt 300:1,1500:2,2400:0
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 3000 -nosound -config DEV:Test/music.cfg >DEV:Test/music.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music.log
+UnSetEnv Doom64MidiAt
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Assign LIBS: DEV:Libs/camd REMOVE
+Type DEV:Test/music.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

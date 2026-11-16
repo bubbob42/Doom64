@@ -258,7 +258,14 @@ for 6 s during MAP01 (`midi_check.py --pause`): every CC7 to 0, nothing
 sent during it, each channel's volume back as the song left it, the song
 on as the reference; the times after a menu or a level start can be
 ~65 ms later per stall in FS-UAE (its emulated clock against the host's;
-the order is exact).
+the order is exact). `test/auto/MusicSwitch` switches the device while
+the game runs with the test aid `Doom64MidiAt=300:1,1500:2,2400:0` (s_midi
+at level tics, as the menu sets it; the menu's fades swallow keys when
+FS-UAE runs slowly): the mt32-pi session, its end (notes off, MT-32
+mode), a General MIDI session with the current song from its start, its
+end -- `midi_check.py --switch`: both songs as the reference. It found
+that another device while one played kept the old session; a different
+s_midi now ends the process and starts it again.
 
 Test aids: `Doom64Phases=1` times the frame's phases with the EClock (the
 game between frames, the view's setup, the BSP walk, walls, flats, the

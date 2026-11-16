@@ -603,6 +603,7 @@ int P_Ticker(void) {
 
 #ifdef DOOM64_AMIGA
 	Amiga_WorldHash();
+	Amiga_MusicTest(leveltime);
 #endif
 
 	return gameaction;

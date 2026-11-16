@@ -487,6 +487,13 @@ static void MusicProc(void)
 	p_playing = p_paused = 0;
 	p_volume = cmd_volume;
 	p_clock_us = 0.0;
+	{
+		int ch;
+
+		/* until a song sets its own: the MIDI default */
+		for (ch = 0; ch < 16; ch++)
+			p_cc7[ch] = 100;
+	}
 
 	CamdBase = OpenLibrary((CONST_STRPTR) "camd.library", 37);
 	if (CamdBase == NULL) {
@@ -754,8 +761,11 @@ static void StartMusicProc(void)
 		I_Printf("[music] camd.library %d.%d, cluster %s\n", mus_camdver, mus_camdrev, mus_cluster);
 }
 
-/* the music process as s_midi asks: started or ended (the console, the
- * menu, the configuration); the song the game asked for carries on */
+/* the music process as s_midi asks: started, ended, or -- another device
+ * while one plays -- ended and started again (the console, the menu, the
+ * configuration); the song the game asked for carries on, from its start.
+ * (MEASURED 2026-11-16, test/auto/MusicSwitch: mt32-pi to General MIDI
+ * while playing used to keep the mt32-pi session.) */
 static void Amiga_MusicApply(void)
 {
 	int want;
@@ -763,6 +773,8 @@ static void Amiga_MusicApply(void)
 	if (!mus_inited || mus_stuck)
 		return;
 	want = s_midi.value >= 1.0f;
+	if (want && mus_proc != NULL && (int) s_midi.value != mus_mode)
+		StopMusicProc();
 	if (want && mus_proc == NULL) {
 		StartMusicProc();
 		if (mus_proc != NULL && mus_cur >= 0) {
@@ -913,6 +925,45 @@ void Amiga_MusicVolume(float volume)
 	ReleaseSemaphore(&mus_sem);
 	if (mus_proc != NULL)
 		Signal((struct Task *) mus_proc, SIGBREAKF_CTRL_F);
+}
+
+/* Doom64MidiAt=<tic>:<s_midi>[,<tic>:<s_midi>...] (a test aid): s_midi
+ * set at those tics of the level, as Options > Sound > Music sets it -- the
+ * process started and ended while the game runs, without key presses
+ * (test/auto/MusicSwitch; the menu's fades swallow keys when FS-UAE runs
+ * slowly). P_Ticker calls it every tic. */
+void Amiga_MusicTest(int tic)
+{
+	static int parsed, n, next;
+	static int at[8], val[8];
+
+	if (!parsed) {
+		char buf[128];
+		const char *p = buf;
+
+		parsed = 1;
+		if (GetVar((CONST_STRPTR) "Doom64MidiAt", (STRPTR) buf, sizeof(buf), 0) <= 0)
+			return;
+		while (*p && n < 8) {
+			int t = 0, v = 0;
+
+			while (*p >= '0' && *p <= '9')
+				t = t * 10 + (*p++ - '0');
+			if (*p++ != ':')
+				break;
+			while (*p >= '0' && *p <= '9')
+				v = v * 10 + (*p++ - '0');
+			at[n] = t;
+			val[n++] = v;
+			if (*p == ',')
+				p++;
+		}
+	}
+	while (next < n && tic >= at[next]) {
+		I_Printf("[music] Doom64MidiAt: s_midi %d at tic %d\n", val[next], tic);
+		CON_CvarSetValue(s_midi.name, (float) val[next]);
+		next++;
+	}
 }
 
 /* Options > Sound: 0 off, 1 mt32-pi, 2 General MIDI, -1 asked for but

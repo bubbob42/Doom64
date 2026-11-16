@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi | --gm] [--pause]
+"""midi_check.py <capture> <DOOM64.WAD> <SONG>[,<SONG>...] [--volume 80] [--font 1] [--mt32pi | --gm] [--pause] [--switch]
 
 Checks the MIDI Doom 64 sent through camd.library (tools/serial_capture.py's
 capture of FS-UAE's serial port, test/auto/MusicCamd) against the song as
@@ -21,6 +21,12 @@ With --pause (test/auto/MusicPause): in the song, 16 x CC7 = 0 (the
 pause), no song event until the next 16 x CC7 (the resume), which gives
 each channel its volume as the song left it (scaled); the song's times
 after it later by the pause.
+
+With --switch (test/auto/MusicSwitch: s_midi 1, then 2, then 0 while the
+game runs): an mt32-pi session (mode, font 12 s later, the song 4 s
+later), its end (notes off, MT-32 mode), a General MIDI session (GM
+System On, the same song from its start with the table's programs), its
+end (notes off); each song part against the reference.
 
 Several songs (the game switched): the capture is split where all 16
 channels get All Notes Off and reset controllers, and each part is checked
@@ -195,6 +201,65 @@ def reference(d, volume, seconds, gm=None):
     return out
 
 
+def check_switch(a, msgs):
+    off = [bytes([0xb0 | ch, c, 0]) for ch in range(16) for c in (123, 121)]
+    mode = bytes([0xf0, 0x7d, 0x03, 0x01, 0xf7])
+    font = bytes([0xf0, 0x7d, 0x02, a.font, 0xf7])
+    mt32 = bytes([0xf0, 0x7d, 0x03, 0x00, 0xf7])
+    gmon = bytes([0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7])
+    bad = 0
+
+    def find(seq, start):
+        for j in range(start, len(msgs) - len(seq) + 1):
+            if [m for _, m in msgs[j:j + len(seq)]] == seq:
+                return j
+        return None
+
+    j_mode = find([mode], 0)
+    j_font = find([font], (j_mode or 0) + 1)
+    j_off1 = find(off, (j_font or 0) + 1)
+    if None in (j_mode, j_font, j_off1) or j_off1 + 32 >= len(msgs) or msgs[j_off1 + 32][1] != mt32:
+        print('FAIL: the mt32-pi session (mode, font, notes off + MT-32 mode) not found')
+        return 1
+    j_gm = j_off1 + 33
+    if j_gm >= len(msgs) or msgs[j_gm][1] != gmon:
+        print('FAIL: no GM System On after the mt32-pi session')
+        return 1
+    j_off2 = find(off, j_gm + 1)
+    if j_off2 is None:
+        print('FAIL: the General MIDI session has no end')
+        return 1
+    print('mt32-pi session: mode at %.2f s, font %.2f s later, ended at %.2f s (notes off, MT-32 mode)'
+          % (msgs[j_mode][0], msgs[j_font][0] - msgs[j_mode][0], msgs[j_off1][0]))
+    print('General MIDI session: GM System On %.2f s after that, ended at %.2f s (notes off)'
+          % (msgs[j_gm][0] - msgs[j_off1 + 32][0], msgs[j_off2][0]))
+    if not 11.0 <= msgs[j_font][0] - msgs[j_mode][0] <= 13.5:
+        print('FAIL: the font should follow the mode by ~12 s')
+        bad += 1
+    if j_off2 + 32 != len(msgs):
+        print('FAIL: %d messages after the General MIDI session' % (len(msgs) - j_off2 - 32))
+        bad += 1
+    wad_song = song(a.wad, a.song)
+    for name, part, gm, start_after in (('mt32-pi', msgs[j_font + 1:j_off1], None, msgs[j_font][0]),
+                                        ('General MIDI', msgs[j_gm + 1:j_off2], gm_table(), msgs[j_gm][0])):
+        if not part:
+            print('FAIL: the %s session played nothing' % name)
+            bad += 1
+            continue
+        t0 = part[0][0]
+        ref = reference(wad_song, a.volume, part[-1][0] - t0 + 1.0, gm)
+        n = min(len(part), len(ref))
+        diff = next((k for k in range(n) if part[k][1] != ref[k][1]), None)
+        if diff is not None:
+            print('FAIL: %s message %d: got %s, want %s' % (name, diff, part[diff][1].hex(), ref[diff][1].hex()))
+            bad += 1
+        else:
+            print('%s: the song from its start %.2f s after the %s, %d messages as the reference'
+                  % (name, t0 - start_after, 'font' if gm is None else 'GM System On', n))
+    print('RESULT: %s' % ('ok' if bad == 0 else '%d failure(s)' % bad))
+    return 1 if bad else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('capture')
@@ -205,10 +270,13 @@ def main():
     ap.add_argument('--mt32pi', action='store_true')
     ap.add_argument('--gm', action='store_true')
     ap.add_argument('--pause', action='store_true')
+    ap.add_argument('--switch', action='store_true')
     a = ap.parse_args()
 
     msgs = decode(read_capture(a.capture))
     print('%d messages captured' % len(msgs))
+    if a.switch:
+        return check_switch(a, msgs)
     bad = 0
     i = 0
     if a.mt32pi:
