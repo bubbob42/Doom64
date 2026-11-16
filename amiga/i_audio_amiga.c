@@ -129,6 +129,7 @@ static struct Process *mix_proc;
 static struct Task *mix_parent;
 static BYTE mix_done_sig = -1;
 static volatile int mix_opened;
+static volatile int mix_gone;     /* the mixer past its last line of ours (under Forbid) */
 static WORD *mix_buf[2];
 static LONG *mix_acc;
 static int mix_want;
@@ -457,6 +458,7 @@ static void MixerProc(void)
 	}
 	/* gone before the parent runs on: this code is in its seglist */
 	Forbid();
+	mix_gone = 1;
 	Signal(mix_parent, 1UL << mix_done_sig);
 }
 
@@ -481,10 +483,31 @@ static int WaitMixer(int ticks)
 	return 0;
 }
 
+/* the mixer's end after an output that did not open: its flag, not its
+ * signal. The process signals twice in a row then (the open's answer, its
+ * end) before this task runs again -- priority 10 against the game's -- and
+ * two signals of one bit are one: waiting for a second one took the whole
+ * 5 s every time (on the PiStorm "Opening AHI" took 12 s for an
+ * ahi.device that answers error -1, 2026-11-16) */
+static void WaitMixerGone(int ticks)
+{
+	int n;
+
+	for (n = 0; n < ticks && !mix_gone; n++) {
+		Delay(1);
+		Amiga_LoadTick();
+	}
+	SetSignal(0, 1UL << mix_done_sig);
+}
+
 static int StartMixer(void)
 {
+	unsigned long t0, ms;
+
 	mix_opened = 0;
+	mix_gone = 0;
 	SetSignal(0, 1UL << mix_done_sig);
+	t0 = Amiga_Ticks();
 	mix_proc = CreateNewProcTags(NP_Entry, (ULONG) MixerProc,
 				     NP_Name, (ULONG) "Doom64 sound",
 				     NP_Priority, 10,
@@ -503,19 +526,20 @@ static int StartMixer(void)
 		mix_proc = NULL;
 		return 0;
 	}
+	ms = Amiga_Ticks() - t0;
 	if (mix_opened != 1) {
-		WaitMixer(250);
+		WaitMixerGone(250);
 		mix_proc = NULL;
-		I_Printf("[sound] %sahi.device (unit 0) did not open (error %d): no sound\n",
-			 mix_want == OUT_PAULA ? "Paula did not open and " : "", ahi_err);
+		I_Printf("[sound] %sahi.device (unit 0) did not open (error %d, %lu ms): no sound\n",
+			 mix_want == OUT_PAULA ? "Paula did not open and " : "", ahi_err, ms);
 		return 0;
 	}
 	if (mix_out == OUT_PAULA)
-		I_Printf("[sound] Paula, %lu Hz 8-bit stereo (Frank Wille's driver)\n",
-			 (unsigned long) mix_rate);
+		I_Printf("[sound] Paula, %lu Hz 8-bit stereo (Frank Wille's driver; %lu ms)\n",
+			 (unsigned long) mix_rate, ms);
 	else
-		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo\n",
-			 mix_want == OUT_PAULA ? "Paula did not open: " : "", MIX_RATE);
+		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo (%lu ms)\n",
+			 mix_want == OUT_PAULA ? "Paula did not open: " : "", MIX_RATE, ms);
 	return 1;
 }
 
