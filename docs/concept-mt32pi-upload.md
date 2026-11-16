@@ -7,6 +7,21 @@ pi and manuel ip input as fallback"; the day's standing word: continue the
 MIDI milestones without asking back). The questions below carry the
 recommendation taken; the user reviews the branch.
 
+## Tried on the real mt32-pi (2026-11-16, the user at it)
+
+GOGExtract (this branch) on the PiStorm (Roadshow), `MT32PI AUTO`:
+
+1. `DLS Work:Doom64/DOOMSND.DLS TO RAM:GXTest MT32PI AUTO`: the SoundFont
+   made, the mt32-pi found by its name (`mt32-pi` -> 192.168.2.43 through
+   the PiStorm's resolver), login, LIST: the same size there -- nothing
+   sent. The mt32-pi answered on afterwards.
+2. The card's copy deleted from the Mac (one FTP DELE, the user's word).
+3. `UPLOAD RAM:GXTest/zz_DOOMSND.SF2 MT32PI AUTO`: found again, 3.0 MB sent
+   in under two minutes (the full paced 32 KB/s -- the Mac's upload the
+   same morning had needed 11 minutes), the size afterwards right, RC 0;
+   the mt32-pi answered on afterwards (no off-and-on needed for the
+   network this time; for its SoundFont list it is).
+
 ## What mt32-pi's FTP server does (MEASURED 2026-11-16, the user's mt32-pi)
 
 - mt32-pi v0.12.1, `mt32-pi.cfg` `[network] ftp = on`, default login
