@@ -1,6 +1,26 @@
 # Concept: music through camd.library (MIDI out, MT-32 first)
 
-Status: concept, 2026-11-15; route decided 2026-11-16 (below).
+Status: concept, 2026-11-15; route decided 2026-11-16 (below); built
+2026-11-16 on three branches, waiting for the user's review and the first
+run on the PiStorm with the mt32-pi.
+
+## Built (2026-11-16, one branch a milestone, unmerged)
+
+- `midi-m1`: `amiga/music_camd.c` -- Options > Sound > Music (s_midi):
+  the songs through camd.library, the mt32-pi switching (12 s + 4 s),
+  CC7 x Music Volume, the pause holding the song, notes off and MT-32 mode
+  at the end; `-config` fixed. FS-UAE: MusicCamd, MusicCamdTitle (with a
+  song switch and MUSFINAL's loops) identical to the reference player.
+- `midi-m2`: GOGExtract `SF2` / `DLS` (`gx_dls2sf2.c`, byte for byte as
+  `tools/dls2sf2.py`), the Installer's mt32-pi question. FS-UAE:
+  GOGExtractSF2, InstallGOG, InstallRun, GOGExtractRun.
+- `midi-m3`: General MIDI (s_midi 2, a first table from the samples, not
+  yet by ear), `tools/midi_udp.py` (a song on the mt32-pi from the host),
+  MusicPause, MusicSwitch (which found and now covers the device switch
+  while playing).
+
+Open: the first run on the real Amiga (the user at the mt32-pi), the
+General MIDI table by ear, an MT-32 timbre table only on request.
 
 ## Decided (the user, 2026-11-16)
 
