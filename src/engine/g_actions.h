@@ -36,6 +36,9 @@ void        G_AddCommand(char* name, actionproc_t proc, int64_t data);
 void        G_ActionTicker(void);
 void        G_ExecuteCommand(char* action);
 void        G_BindActionByName(char* key, char* action);
+#ifdef DOOM64_AMIGA
+void        G_BindGamepadButton(int button, char* action);
+#endif
 boolean    G_BindActionByEvent(event_t* ev, char* action);
 void        G_ShowBinding(char* key);
 void        G_GetActionBindings(char* buff, char* action);

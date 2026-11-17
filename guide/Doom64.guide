@@ -388,7 +388,14 @@ from DOOM64.WAD.
 The remaster's @{b}demos@{ub} are in the Nintendo 64's format, which the
 engine cannot play: the title stays on screen until you press a key.
 
-@{b}Joysticks and pads@{ub} are not supported yet.
+@{b}Joysticks and pads@{ub}: one in the joystick port (port 1; the mouse
+port is left to the mouse) through lowlevel.library. The stick walks and
+turns as the cursor keys do, red fires, blue uses; a CD32 pad's green and
+yellow change the weapon, its shoulder buttons strafe, Play opens the
+menu. In the menus the stick moves the cursor, red selects, blue goes
+back. The variables i_joyup, i_joydown, i_joyleft, i_joyright, i_joyred,
+i_joyblue, i_joygreen, i_joyyellow, i_joyreverse and i_joyforward hold
+the actions (e.g. in the console: i_joyblue "+jump").
 
 @{b}RadeonGL@{ub} has no GL_MIRRORED_REPEAT: walls that mirror their
 texture repeat it instead.

@@ -1,0 +1,31 @@
+; JoyFake -- the joystick port (amiga/i_joy_amiga.c) through the engine's
+; gamepad path, with a made-up CD32 pad (Doom64JoyFake: ReadJoyPort bits by
+; game tic): MAP01 twice, 220 tics each -- once the pad idle, once red
+; (fire) tics 35-70, right (turn) 100-120, up (walk) 150-170. At the end
+; each run logs where the player is: the second must have fewer bullets,
+; face further clockwise (a smaller angle) and stand elsewhere, alive.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/joy#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+Echo "=== the pad idle ===" >>DEV:Test/auto.log
+SetEnv Doom64JoyFake "1:0"
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 220 -nosound >DEV:Test/joy-idle.log
+Echo "Doom64 rc=$RC" >>DEV:Test/joy-idle.log
+Search DEV:Test/joy-idle.log "[joy]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/joy-idle.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== fire, turn, walk ===" >>DEV:Test/auto.log
+SetEnv Doom64JoyFake "35:400000,70:0,100:1,120:0,150:8,170:0"
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 220 -nosound >DEV:Test/joy-move.log
+Echo "Doom64 rc=$RC" >>DEV:Test/joy-move.log
+UnSetEnv Doom64JoyFake
+Search DEV:Test/joy-move.log "[joy]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/joy-move.log "rc=" NONUM >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

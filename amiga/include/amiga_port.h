@@ -172,6 +172,8 @@ void Amiga_EnvReport(void);
 void Amiga_PNGReport(void);
 /* i_audio_amiga.c: the output in use (0 Paula, 1 AHI, -1 none) */
 int Amiga_AudioOutput(void);
+/* i_joy_amiga.c: the joystick port back as it was (Shutdown) */
+void I_ShutdownJoystick(void);
 /* i_video_amiga.c: frames presented so far (RadeonGLDump's count) */
 unsigned long Amiga_VideoFrames(void);
 /* r_lights.c: the kept light HSV's comparison (Doom64Tune=K) */

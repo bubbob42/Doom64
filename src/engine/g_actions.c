@@ -660,6 +660,17 @@ void G_BindActionByName(char* key, char* action) {
 	G_BindAction(G_FindKeyByName(key), action);
 }
 
+#ifdef DOOM64_AMIGA
+/* amiga/i_joy_amiga.c: an action for a gamepad button (upstream's gamepad
+ * buttons have no names a bind command could use) */
+void G_BindGamepadButton(int button, char* action) {
+	if (GamepadActions == NULL || button < 0 || button >= NUMGAMEPADBTNS) {
+		return;
+	}
+	G_BindAction(&GamepadActions[button], action);
+}
+#endif
+
 //
 // G_OutputBindings
 //

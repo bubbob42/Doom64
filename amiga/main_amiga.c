@@ -87,6 +87,7 @@ static void Shutdown(void)
 		return;
 	shut_done = 1;
 	Amiga_ProfStop();       /* before the task goes: the sampler reads it */
+	I_ShutdownJoystick();   /* port 1 to autosense, port 0 to the mouse */
 	Amiga_AudioShutdown();
 	Amiga_InputShutdown();
 	Amiga_VideoShutdown();
