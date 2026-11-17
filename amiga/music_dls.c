@@ -70,6 +70,7 @@ static int cmd_len;
 static int cmd_new;             /* cmd_song (or a stop, NULL) waits */
 static int cmd_paused;
 static int cmd_volume = 80;
+static int cmd_voices = DLS_VOICES;
 
 /* the mixer's (under syn_sem) */
 static UBYTE *p_song;
@@ -362,6 +363,23 @@ void Amiga_SynthPause(int pause)
 	ReleaseSemaphore(&syn_sem);
 }
 
+/* s_synthvoices: the voices new notes may take, 8..DLS_VOICES (fewer cost
+ * less on a slow machine; the busiest song, MUSINTRO, wants 24) */
+void Amiga_SynthVoices(int voices)
+{
+	if (voices < 8)
+		voices = 8;
+	if (voices > DLS_VOICES)
+		voices = DLS_VOICES;
+	if (!syn_inited) {
+		cmd_voices = voices;
+		return;
+	}
+	ObtainSemaphore(&syn_sem);
+	cmd_voices = voices;
+	ReleaseSemaphore(&syn_sem);
+}
+
 void Amiga_SynthVolume(int volume)
 {
 	if (!syn_inited) {
@@ -420,6 +438,7 @@ int Amiga_SynthMix(int *acc, int frames, int rate)
 		return 0;
 	}
 	syn->master = (int) ((long) SYN_MASTER * cmd_volume / 100);
+	syn->maxvoices = cmd_voices;
 	for (f = 0; f + DLS_SEGMENT <= frames; f += DLS_SEGMENT) {
 		if (p_playing) {
 			while (Smf_Next(&p_smf, p_pos, &ev))

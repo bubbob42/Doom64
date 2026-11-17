@@ -464,21 +464,26 @@ static void Release(struct DlsVoice *v)
 	v->held = 0;
 }
 
+/* a voice for a new note among the first maxvoices: a free one, else the
+ * quietest releasing one, else the oldest (voices beyond a lowered limit
+ * end on their own) */
 static struct DlsVoice *Alloc(struct DlsSynth *s)
 {
 	struct DlsVoice *best = NULL;
-	int i;
+	int i, n = s->maxvoices;
 
-	for (i = 0; i < DLS_VOICES; i++)
+	if (n < 1 || n > DLS_VOICES)
+		n = DLS_VOICES;
+	for (i = 0; i < n; i++)
 		if (!s->v[i].on)
 			return &s->v[i];
-	for (i = 0; i < DLS_VOICES; i++)
+	for (i = 0; i < n; i++)
 		if (s->v[i].stage == ST_RELEASE && (best == NULL || s->v[i].cb > best->cb))
 			best = &s->v[i];
 	if (best != NULL)
 		return best;
 	best = &s->v[0];
-	for (i = 1; i < DLS_VOICES; i++)
+	for (i = 1; i < n; i++)
 		if (s->v[i].age < best->age)
 			best = &s->v[i];
 	return best;
@@ -630,6 +635,7 @@ void Dls_Init(struct DlsSynth *s, const struct DlsBank *bank, int rate)
 	s->bank = bank;
 	s->rate = rate > 0 ? rate : 22050;
 	s->master = 65536;
+	s->maxvoices = DLS_VOICES;
 	for (i = 0; i < 16; i++) {
 		s->ch[i].cc7 = 100;
 		s->ch[i].cc10 = 64;

@@ -84,6 +84,7 @@ struct DlsSynth {
 	const struct DlsBank *bank;
 	int rate;
 	int master;                     /* Q16: the whole music's gain */
+	int maxvoices;                  /* voices a new note may take (<= DLS_VOICES) */
 	struct DlsVoice v[DLS_VOICES];
 	struct DlsChannel ch[16];
 	unsigned int age;

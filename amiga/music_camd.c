@@ -152,6 +152,10 @@ CVAR_CMD(s_midi, 0) {
 	(void) cvar;
 	Amiga_MusicApply();
 }
+/* the built-in music's voices (music_dls.c): 8..24 */
+CVAR_CMD(s_synthvoices, 24) {
+	Amiga_SynthVoices((int) cvar->value);
+}
 /* the camd cluster the songs go to */
 CVAR(s_midicluster, out.0);
 /* the mt32-pi's SoundFont index of DOOMSND.SF2 (its sorted soundfonts
@@ -161,6 +165,7 @@ CVAR(s_midisoundfont, 1);
 void Amiga_MusicRegisterCvars(void)
 {
 	CON_CvarRegister(&s_midi);
+	CON_CvarRegister(&s_synthvoices);
 	CON_CvarRegister(&s_midicluster);
 	CON_CvarRegister(&s_midisoundfont);
 }

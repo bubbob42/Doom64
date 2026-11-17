@@ -146,6 +146,7 @@ int Amiga_SynthActive(void);
 void Amiga_SynthSong(unsigned char *song, int len);
 void Amiga_SynthPause(int pause);
 void Amiga_SynthVolume(int volume);
+void Amiga_SynthVoices(int voices);
 void Amiga_SynthReport(void);
 int Amiga_SynthMix(int *acc, int frames, int rate);
 /* z_zone.c: the kept small blocks' use (with Doom64Phases), at -quitafter */

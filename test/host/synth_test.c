@@ -12,7 +12,8 @@
  *       voices; 16-bit stereo, clipped as the mixer clips. Prints the peak
  *       (before clipping), the clipped samples, the RMS, the most voices.
  *       [frames <n>]: exactly n frames instead of the seconds (the length
- *       of a Doom64MusicDump from the game).
+ *       of a Doom64MusicDump from the game). [voices <n>]: the voices new
+ *       notes may take (s_synthvoices).
  *
  * Copyright (C) 2026 Marcus Gerards. Part of Doom 64 for AmigaOS; licensed
  * like Doom 64 EX+ itself: GNU GPL version 2 or later (see COPYING).
@@ -97,7 +98,7 @@ int main(int argc, char **argv)
 	struct Smf smf;
 	struct SmfEvent ev;
 	unsigned char *dls, *wad, *song;
-	int dlen, wlen, slen, rate = 22050, master = 65536, i, nframes = 0;
+	int dlen, wlen, slen, rate = 22050, master = 65536, i, nframes = 0, voices = DLS_VOICES;
 	unsigned int frames, at, seg;
 	double seconds, sum = 0.0;
 	int acc[DLS_SEGMENT * 2];
@@ -116,6 +117,8 @@ int main(int argc, char **argv)
 			rate = atoi(argv[++i]);
 		else if (strcmp(argv[i], "frames") == 0)
 			nframes = atoi(argv[++i]);
+		else if (strcmp(argv[i], "voices") == 0)
+			voices = atoi(argv[++i]);
 	}
 	dls = ReadFile(argv[1], &dlen);
 	wad = ReadFile(argv[2], &wlen);
@@ -141,6 +144,7 @@ int main(int argc, char **argv)
 	}
 	Dls_Init(&syn, &bank, rate);
 	syn.master = master;
+	syn.maxvoices = voices;
 	out = fopen(argv[6], "wb");
 	if (out == NULL) {
 		fprintf(stderr, "synth_test: cannot write %s\n", argv[6]);
