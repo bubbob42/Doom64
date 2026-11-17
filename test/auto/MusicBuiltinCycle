@@ -1,0 +1,35 @@
+; MusicBuiltinCycle -- Music: Built-in switched on and off four times while
+; the game runs (Doom64MidiAt: DOOMSND.DLS read and freed each time): MAP01's
+; camera tour (-tour, no deaths, no level restarts) for 8000 tics, then the
+; same tour without music. The "[mem] at -quitafter" of both must match
+; (music off at the end): nothing left behind by the four cycles.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 1800
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/cyc#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+Copy DEV:Doom64/config.cfg DEV:Test/cyc.cfg
+Echo "seta *"s_midi*" *"0*"" >>DEV:Test/cyc.cfg
+Echo "seta *"s_musvol*" *"0*"" >>DEV:Test/cyc.cfg
+Echo "=== four on/off cycles ===" >>DEV:Test/auto.log
+SetEnv Doom64MidiAt "500:3/1500:0/2500:3/3500:0/4500:3/5500:0/6500:3/7500:0"
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 8000 -tour -config DEV:Test/cyc.cfg >DEV:Test/cyc-on.log
+Echo "Doom64 rc=$RC" >>DEV:Test/cyc-on.log
+UnSetEnv Doom64MidiAt
+Search DEV:Test/cyc-on.log "[mem]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/cyc-on.log "built-in:" NONUM >>DEV:Test/auto.log
+Search DEV:Test/cyc-on.log "rc=" NONUM >>DEV:Test/auto.log
+Echo "=== without music ===" >>DEV:Test/auto.log
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 8000 -tour -config DEV:Test/cyc.cfg >DEV:Test/cyc-off.log
+Echo "Doom64 rc=$RC" >>DEV:Test/cyc-off.log
+Search DEV:Test/cyc-off.log "[mem]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/cyc-off.log "rc=" NONUM >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
+; MEASURED 2026-11-17: FS-UAE both runs end at "fast free 63577 KB"; the
+; PiStorm (tools/hw/doom64_run.py, DENV Doom64MidiAt with '/') +786 KB with
+; the cycles, +785 KB without (the tour's own textures): nothing left behind.

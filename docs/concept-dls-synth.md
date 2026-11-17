@@ -90,6 +90,23 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
 7. Level: the master volume set so the loudest song at Music Volume 100
    peaks about 3 dB below full scale on the host renders. *Taken.*
 
+## Measured (2026-11-17)
+
+- The PiStorm (Emu68), the normal start's MUSINTRO (24 voices): 404 us
+  per 46 ms buffer on average (0.9%), 2.5 ms at most -- 780 us before the
+  mix loop lost its per-sample checks. MAP01's song (4 voices): 116 us;
+  the MAP01 camera tour without sync ran 111.4/112.4 frames a second
+  without the music and 111.1/112.1 with it (the noise).
+- FS-UAE (not a real 68060): MUSINTRO 2.05 ms, MUSAMB04 0.55 ms.
+- The A4000D (68060/50): not yet -- it decides the default.
+- Memory: DOOMSND.DLS and its tables 3.2 MB while Built-in is on; four
+  on/off cycles leave nothing behind (FS-UAE MusicBuiltinCycle: the same
+  free memory at the end as without music; the PiStorm: +786 KB against
+  +785 KB, the tour's own). 4.5 minutes of music on the PiStorm: rc 0.
+- Exactness: the game's music in FS-UAE byte for byte the host's render
+  (AHI 22,050 Hz, Paula 22,168 Hz, MUSINTRO 45 s); the world hash of the
+  intro unchanged against the reference of 2026-11-15.
+
 ## Steps (one branch each)
 
 - `synth-s1`: this concept; `amiga/smf_seq.c` and `amiga/dls_synth.c`
