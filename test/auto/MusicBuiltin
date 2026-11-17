@@ -5,6 +5,7 @@
 ; Check each with tools/synth_dump_check.py dist/Test/music-dump-ahi.wav
 ; (and -paula.wav) build/synth/synth_test DOOMSND.DLS DOOM64.WAD MUSAMB04:
 ; byte for byte the host's render. The log has the music's cost per buffer.
+; Last a run with -nosound: the music says so and DOOMSND.DLS is not read.
 ; Needs: gmake, gmake gog-data (DOOMSND.DLS in dist/Doom64), gmake
 ; synth-check (the host's synth_test), DEV:Libs/RadeonGL014.
 ; LIMIT 600
@@ -38,6 +39,11 @@ If NOT "$out" EQ "paula"
   Skip next BACK
 EndIf
 UnSet out
+Echo "=== -nosound: DOOMSND.DLS not read ===" >>DEV:Test/auto.log
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 100 -nosound -config DEV:Test/music.cfg >DEV:Test/music-nosound.log
+Echo "Doom64 rc=$RC" >>DEV:Test/music-nosound.log
+Search DEV:Test/music-nosound.log "[music]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/music-nosound.log "rc=" NONUM >>DEV:Test/auto.log
 Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
 Echo "=== done ===" >>DEV:Test/auto.log
 Echo >DEV:Test/AutoDone done

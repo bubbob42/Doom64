@@ -793,6 +793,11 @@ static void Amiga_MusicApply(void)
 		/* built-in: no camd; DOOMSND.DLS read and given to the mixer */
 		if (mus_proc != NULL)
 			StopMusicProc();
+		if (M_CheckParm("-nosound")) {
+			/* no mixer will run: DOOMSND.DLS is not read */
+			I_Printf("[music] built-in: -nosound, so no music\n");
+			return;
+		}
 		if (!Amiga_SynthActive() && Amiga_SynthOn()) {
 			Amiga_SynthVolume(cmd_volume);
 			Amiga_SynthPause(cmd_paused);
