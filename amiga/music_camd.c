@@ -976,7 +976,9 @@ void Amiga_MusicVolume(float volume)
 		Signal((struct Task *) mus_proc, SIGBREAKF_CTRL_F);
 }
 
-/* Doom64MidiAt=<tic>:<s_midi>[,<tic>:<s_midi>...] (a test aid): s_midi
+/* Doom64MidiAt=<tic>:<s_midi>[,<tic>:<s_midi>...] (a test aid; up to 16,
+ * ',' or ';' between them -- the hardware runner's DENV splits at commas):
+ * s_midi
  * set at those tics of the level, as Options > Sound > Music sets it -- the
  * process started and ended while the game runs, without key presses
  * (test/auto/MusicSwitch; the menu's fades swallow keys when FS-UAE runs
@@ -986,8 +988,8 @@ void Amiga_MusicVolume(float volume)
 void Amiga_MusicTest(int tic)
 {
 	static int parsed, n, next;
-	static int at[8], val[8];
-	static char name[8][16], sval[8][16];
+	static int at[16], val[16];
+	static char name[16][16], sval[16][16];
 
 	if (!parsed) {
 		char buf[128];
@@ -996,7 +998,7 @@ void Amiga_MusicTest(int tic)
 		parsed = 1;
 		if (GetVar((CONST_STRPTR) "Doom64MidiAt", (STRPTR) buf, sizeof(buf), 0) <= 0)
 			return;
-		while (*p && n < 8) {
+		while (*p && n < 16) {
 			int t = 0, v = 0, k = 0;
 
 			while (*p >= '0' && *p <= '9')
@@ -1007,13 +1009,13 @@ void Amiga_MusicTest(int tic)
 			if (*p < '0' || *p > '9') {
 				/* '=' or a space: an unquoted SetEnv's ReadArgs
 				 * turns the '=' into a space */
-				while (*p && *p != '=' && *p != ' ' && *p != ',' && k < 15)
+				while (*p && *p != '=' && *p != ' ' && *p != ',' && *p != ';' && k < 15)
 					name[n][k++] = *p++;
 				name[n][k] = 0;
 				k = 0;
 				if (*p == '=' || *p == ' ')
 					p++;
-				while (*p && *p != ',' && k < 15)
+				while (*p && *p != ',' && *p != ';' && k < 15)
 					sval[n][k++] = *p++;
 				sval[n][k] = 0;
 			} else {
@@ -1022,7 +1024,7 @@ void Amiga_MusicTest(int tic)
 			}
 			at[n] = t;
 			val[n++] = v;
-			if (*p == ',')
+			if (*p == ',' || *p == ';')
 				p++;
 		}
 	}
