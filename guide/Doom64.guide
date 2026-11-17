@@ -22,7 +22,7 @@ own copy of the 2020 remaster (GOG, Steam or Epic).
     @{" Playing                               " link Playing}
     @{" Keys                                  " link Keys}
     @{" The Video options                     " link Video}
-    @{" Music through MIDI                    " link Music}
+    @{" Music                                 " link Music}
     @{" Starting it from a Shell              " link Shell}
     @{" Speed                                 " link Speed}
     @{" Known limits                          " link Limits}
@@ -241,7 +241,7 @@ five on an A4000D). A mode that does not open falls back to the one that
 ran.
 @endnode
 
-@node Music "Music through MIDI"
+@node Music "Music"
 @toc Main
 @prev Video
 @next Shell
@@ -363,10 +363,11 @@ to give exactly the results of the original code.
 
 @{b}Known limits@{ub}
 
-@{b}Music@{ub} plays only through MIDI, to an mt32-pi with DOOMSND.DLS
-made into a SoundFont (see @{"Music through MIDI" link Music}); not yet
-through Paula or AHI. The sound effects are the remaster's own, from
-DOOM64.WAD.
+@{b}Music@{ub}: Built-in costs processor time and about 3.5 MB of memory;
+through MIDI it needs an mt32-pi with DOOMSND.DLS made into a SoundFont,
+or a General MIDI module with a first, not yet tuned choice of sounds
+(see @{"Music" link Music}). The sound effects are the remaster's own,
+from DOOM64.WAD.
 
 The remaster's @{b}demos@{ub} are in the Nintendo 64's format, which the
 engine cannot play: the title stays on screen until you press a key.
