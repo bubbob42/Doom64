@@ -256,8 +256,9 @@ plays DOOMSND.DLS itself, through Paula or AHI along with the sound
 effects. It needs DOOMSND.DLS beside the program (the Installer and
 GOGExtract put it there) and about 3.5 MB of memory more while it plays.
 The line shows "No DLS" when DOOMSND.DLS is not there or no sound output
-opened. It costs processor time: on a 68060 a few percent of each second,
-more in the busiest songs.
+opened. It costs processor time, most in the busiest songs; on a slow
+machine the console's s_synthvoices 12 (of 24) makes it cheaper, with
+the longest note endings cut a little sooner.
 
 @{b}Through MIDI@{ub}: the songs go through @{b}camd.library@{ub} to a MIDI
 interface, for an @{b}mt32-pi@{ub} that plays them with those sounds: it
