@@ -1,0 +1,24 @@
+; MemCreep -- memory in use over many level restarts: MAP01 with -autopilot
+; for 6000 tics (the player dies and the level starts again, over and
+; over), no sound; every "[mem] level loaded" and the one at the end go to
+; the log. On the PiStorm (PiStorm3D) the use grew ~110 KB over 13 restarts
+; (2026-11-17); here RadeonGL's null card stands in -- the same growth
+; means the engine, none means the library.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 1800
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/mem#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 6000 -autopilot -nosound >DEV:Test/mem.log
+Echo "Doom64 rc=$RC" >>DEV:Test/mem.log
+Search DEV:Test/mem.log "[mem]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/mem.log "rc=" NONUM >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
+; MEASURED 2026-11-17: 38731 KB after the first load, 39085 after the first
+; restart, then 39085 <-> 39130 for every further one: no creep here -- the
+; PiStorm's is PiStorm3D's (memory pistorm3d-defects, 2).
