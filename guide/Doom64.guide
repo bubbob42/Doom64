@@ -350,6 +350,11 @@ MAP01 at 640 x 480, a camera tour through the level:
       own present, 60 Hz      58 to 59 (the display's limit)
       without sync            about 110
 
+@{b}Music: Built-in@{ub} on the PiStorm: MAP01's song takes 0.3% of the
+time (the tour without sync 111-112 frames a second with it and without
+it), the intro's busiest one about 1%. On the A4000D it is not measured
+yet.
+
 The port draws the same picture as Doom 64 EX+ with less work -- the
 sight checks, the floors and ceilings, the numbers on the status bar, the
 frame interpolation and the texture loading each made faster and checked
