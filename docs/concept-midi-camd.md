@@ -34,8 +34,11 @@ camd's built-in driver could not take the port; after a reboot the music
 played (MUSINTRO, MUSTITLE, the levels' songs). A normal start (legal
 screen, title, intro) with music and effects ran clean.
 
-Open: the 4 s order heard on the mt32-pi, the General MIDI table by ear,
-an MT-32 timbre table only on request.
+The 4 s order (font, then mode) on the mt32-pi: "timing was perfect"
+(the user, 2026-11-17).
+
+Open: the General MIDI table by ear, an MT-32 timbre table only on
+request.
 
 ## Decided (the user, 2026-11-16)
 
