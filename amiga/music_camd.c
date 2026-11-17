@@ -977,7 +977,8 @@ void Amiga_MusicVolume(float volume)
 }
 
 /* Doom64MidiAt=<tic>:<s_midi>[,<tic>:<s_midi>...] (a test aid; up to 16,
- * ',' or ';' between them -- the hardware runner's DENV splits at commas):
+ * ',' or '/' between them -- the hardware runner's DENV splits at commas,
+ * and in a Shell line ';' starts a comment):
  * s_midi
  * set at those tics of the level, as Options > Sound > Music sets it -- the
  * process started and ended while the game runs, without key presses
@@ -1009,13 +1010,13 @@ void Amiga_MusicTest(int tic)
 			if (*p < '0' || *p > '9') {
 				/* '=' or a space: an unquoted SetEnv's ReadArgs
 				 * turns the '=' into a space */
-				while (*p && *p != '=' && *p != ' ' && *p != ',' && *p != ';' && k < 15)
+				while (*p && *p != '=' && *p != ' ' && *p != ',' && *p != '/' && k < 15)
 					name[n][k++] = *p++;
 				name[n][k] = 0;
 				k = 0;
 				if (*p == '=' || *p == ' ')
 					p++;
-				while (*p && *p != ',' && *p != ';' && k < 15)
+				while (*p && *p != ',' && *p != '/' && k < 15)
 					sval[n][k++] = *p++;
 				sval[n][k] = 0;
 			} else {
@@ -1024,7 +1025,7 @@ void Amiga_MusicTest(int tic)
 			}
 			at[n] = t;
 			val[n++] = v;
-			if (*p == ',' || *p == ';')
+			if (*p == ',' || *p == '/')
 				p++;
 		}
 	}
