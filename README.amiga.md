@@ -450,7 +450,9 @@ engine compile as it is. Changes inside the engine are marked
 | `amiga/i_video_amiga.c` | `i_video.c` | the MiniGL context: a screen or a window, size fallbacks, frame shots |
 | `amiga/i_input_amiga.c` | `i_sdlinput.c` | keyboard (the user's keymap for the main block), mouse (deltas while playing), wheel, Ctrl-C |
 | `amiga/i_joy_amiga.c` | `i_xinput.c` | joystick: not yet |
-| `amiga/i_audio_amiga.c` | `i_audio.c`, `i_fmod_sfx.c` | the remaster's WAV effects mixed in a process of its own, to Paula or AHI; music not yet |
+| `amiga/i_audio_amiga.c` | `i_audio.c`, `i_fmod_sfx.c` | the remaster's WAV effects mixed in a process of its own, to Paula or AHI (the built-in music mixed into the same buffers) |
+| `amiga/music_camd.c` | `i_audio.c` (FluidSynth) | the music's hub (Options > Sound > Music, `s_midi`): MIDI through camd.library to an mt32-pi or a General MIDI module (docs/concept-midi-camd.md) |
+| `amiga/music_dls.c`, `amiga/dls_synth.c`, `amiga/smf_seq.c` | | Music: Built-in -- DOOMSND.DLS played in the effects mixer, the songs in samples (docs/concept-dls-synth.md; `gmake synth-check`) |
 | `amiga/i_png_amiga.c` | `i_png.c` | PNG lumps without libpng (zlib's inflate, stb_image's as a fallback), byte-order safe |
 | `amiga/gl_proc_amiga.c` | | extension entry points from minigl.library |
 | `amiga/sys_amiga.c`, `amiga/libgcc64.c` | | clock, sleep; the 64-bit helpers `-m68060` needs |
