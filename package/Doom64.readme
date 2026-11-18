@@ -18,8 +18,9 @@ it back -- in 3D on an Amiga. This is Doom 64 EX+, the PC engine for the
 remaster's data, ported to AmigaOS 3.x as a minigl.library 29.1 program:
 the same binary runs with RadeonGL on an R200 Radeon and with PiStorm3D on
 a PiStorm. Paula sound by default (the remaster's own effects), AHI as an
-option; the screen mode, depth and display sync change from the menu at
-once.
+option; the music played by the game itself from the remaster's own
+DOOMSND.DLS, or as MIDI to an mt32-pi; a joystick or CD32 pad; the screen
+mode, depth and display sync change from the menu at once.
 
 THE GAME IS NOT IN THIS ARCHIVE. Doom 64 plays the files of your own copy
 of the 2020 remaster of DOOM 64 (GOG, Steam or Epic): DOOM64.WAD,
@@ -35,11 +36,13 @@ REQUIREMENTS
 - minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later
   (driver/video/RadeonGL) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
   PiStorm3D 30.0 on a PiStorm
-- about 30 MB of fast memory (a PiStorm uses about 56 MB)
+- about 30 MB of fast memory, 3.5 MB more for the built-in music (a
+  PiStorm uses about 56 MB)
 - the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf, or GOG's
   offline installer of it (GOGExtract's window needs ReAction, AmigaOS
   3.5+; on 3.1 it works from the Shell; about 46 MB free on the disk)
-- sound: Paula (the default) or AHI
+- sound: Paula (the default) or AHI; music: built-in (the default) or
+  MIDI through camd.library to an mt32-pi
 
 
 INSTALLATION
@@ -64,10 +67,11 @@ display's limit), about 110 without sync.
 
 KNOWN LIMITS
 
-- The music plays only through MIDI (camd.library) to an mt32-pi with
-  DOOMSND.DLS converted to a SoundFont; not yet through Paula or AHI.
+- The built-in music costs processor time: on a 68060/50 about 7% in a
+  level, 16% in the intro (Options > Sound > Music: Off saves it).
 - The remaster's demos (Nintendo 64 format) are not played.
-- No joystick or pad yet; no network play.
+- Joysticks and pads only in the joystick port, as a digital stick; no
+  network play.
 - RadeonGL has no mirrored texture repeat: such walls repeat their texture.
 
 
@@ -103,6 +107,10 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.10 the music: played by the game itself from DOOMSND.DLS through Paula
+     or AHI (the default), or as MIDI to an mt32-pi (GOGExtract makes and
+     sends its SoundFont); a joystick or CD32 pad; AHI on both sides in
+     modes without panning; the intro's effects quieter
 0.9  the monsters' other palettes load with the level again (no decoding
      in play; the intro's load 1.5 s longer), the game logic faster with
      the same results (the intro on the A4000D 15.5 -> 17.4 fps)

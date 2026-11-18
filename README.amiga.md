@@ -11,16 +11,15 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. The upstream `README.md` is the
 engine's own documentation.
 
-Status: 0.9 released (Aminet). Plays on real hardware -- an A4000D with
+Status: 0.10 released. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
 FS-UAE on RadeonGL's null card. The remaster's sound effects play through
-Paula or AHI. The music goes out as MIDI through camd.library to an
-mt32-pi playing the player's own DOOMSND.DLS made into a SoundFont (the
-`midi-m1`..`midi-m4` branches, not yet merged; played on the PiStorm
-2026-11-16), or -- Music: Built-in, branches `synth-s1`/`synth-s2` --
-the game plays DOOMSND.DLS itself in the effects mixer. Not yet:
-joysticks and pads, the remaster's demos (Nintendo 64 format), network
-play.
+Paula or AHI; the music by default in the same mixer (Music: Built-in,
+the game plays DOOMSND.DLS itself), or as MIDI through camd.library to an
+mt32-pi playing the player's own DOOMSND.DLS made into a SoundFont, or to
+a General MIDI module. A joystick or CD32 pad in the joystick port
+(tested in FS-UAE with a made-up pad; a real one not yet). Not yet: the
+remaster's demos (Nintendo 64 format), network play.
 
 ## Game data
 
