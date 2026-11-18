@@ -119,6 +119,7 @@ void Amiga_LoadStep(const char *what);
 void Amiga_LoadProgress(int done, int total);
 void Amiga_LoadTick(void);
 void Amiga_LoadEnd(void);
+int Amiga_TitleNewGame(void);
 void Amiga_PNGInfo(int lump, int alpha, int *w, int *h, int *offset);
 void Amiga_WadPrefetch(int first, int last);
 unsigned long Amiga_EClock(unsigned long *freq);

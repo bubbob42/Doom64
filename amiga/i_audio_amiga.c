@@ -91,8 +91,10 @@ CVAR_EXTERNAL(s_sfxvol);
  * against MAP01's -20.0, the busiest tenth -7.1 against -14.5, clipping),
  * and neither the mt32-pi nor the built-in music came through (the user:
  * "neither MT-32 nor Paula-music can compete against sheer effects' volume
- * in intro. It's ok in game though") -- 45% is the game's balance */
-CVAR(s_sfxintro, 45);
+ * in intro. It's ok in game though") -- 45% is the game's balance, and
+ * the user wanted them lower still ("FX in intro could be come lower in
+ * volume still"): 30% */
+CVAR(s_sfxintro, 30);
 
 /* a sample: mono, 16 bit, native byte order, one guard frame at the end */
 struct Sample {

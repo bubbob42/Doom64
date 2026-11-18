@@ -463,6 +463,11 @@ static void Title_Drawer(void) {
 //
 
 static int Title_Ticker(void) {
+#ifdef DOOM64_AMIGA
+	if (Amiga_TitleNewGame()) {     /* Doom64NewGameAt (a test aid) */
+		G_DeferedInitNew(sk_medium, 1);
+	}
+#endif
 	if (mainmenuactive) {
 		if ((gametic - pagetic) >= (TICRATE * 30)) {
 			return 1;

@@ -1,0 +1,25 @@
+; LoadAfterIntro -- the loading screen of a game started after the intro
+; (the user, 2026-11-18: "when I start a game afterwards, the text around
+; the progress bar is replaced by uniform blocks"): the normal start (legal
+; screen, the intro MAP33, the title screen), then Doom64NewGameAt starts
+; MAP01 three seconds into the title. Every "[load]" line must be without
+; "TEXTURING WAS OFF" (the loading screen checks GL_TEXTURE_2D before it
+; draws its text). RadeonGL 0.14's null card, no sound.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/lai#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+SetEnv Doom64NewGameAt 3
+Echo "=== the normal start, a new game from the title ===" >>DEV:Test/auto.log
+DEV:Doom64/Doom64 -quitafter 4000 -nosound >DEV:Test/lai.log
+Echo "Doom64 rc=$RC" >>DEV:Test/lai.log
+UnSetEnv Doom64NewGameAt
+Search DEV:Test/lai.log "[load]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/lai.log "rc=" NONUM >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

@@ -304,7 +304,7 @@ while. When Doom 64 quits, the mt32-pi is an MT-32 again. The line shows
 Music Volume sets the songs' channel volumes; the pause and the menus
 quieten the music and hold it, and it goes on where it was.
 
-In the intro the effects play at 45% of Sound Volume (the console's
+In the intro the effects play at 30% of Sound Volume (the console's
 s_sfxintro): its fights are far louder than the game, and the music
 would not come through.
 

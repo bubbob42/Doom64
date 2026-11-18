@@ -61,6 +61,7 @@ static char ls_step[64];
 static int ls_done, ls_total;   /* ls_total 0: not known */
 static unsigned long ls_frames, ls_draw_ms, ls_font_ms;
 static dtexture ls_font;
+static int ls_texoff;           /* frames drawn with texturing found off */
 static struct {
 	char name[40];
 	unsigned long ms;
@@ -186,13 +187,27 @@ static int ls_depth, ls_scissor, ls_fog, ls_alphatest, ls_bits;
 static void LS_StateBegin(void) {
 	if (amiga_gl_ready) {
 		ls_bits = Amiga_GLStateBits();
+		/* unit 0 first, then 1 off, then 0 again (as r_wipe.c): the
+		 * call returns at once -- enable and all -- for the unit it
+		 * takes for current. In the other order a game started after
+		 * the intro, whose last frame left unit 1 current with its env
+		 * texture and combiner on, drew the text through unit 1:
+		 * "the text around the progress bar is replaced by uniform
+		 * blocks" (the user, 2026-11-18) */
+		GL_SetTextureUnit(0, true);
 		if (has_GL_ARB_multitexture) {
 			GL_SetTextureUnit(1, false);
+			GL_SetTextureUnit(0, true);
 		}
-		GL_SetTextureUnit(0, true);
+		/* texturing on unit 0 and its mode set for certain, through the
+		 * caches (off-on, other-modulate: each a real GL call, and the
+		 * caches agree with GL afterwards) */
+		GL_SetState(GLSTATE_TEXTURE0, 0);
+		GL_SetState(GLSTATE_TEXTURE0, 1);
+		GL_SetTextureMode(GL_REPLACE);
+		GL_SetTextureMode(GL_MODULATE);
 		GL_SetState(GLSTATE_BLEND, 1);
 		GL_SetState(GLSTATE_CULL, 0);
-		GL_SetTextureMode(GL_MODULATE);
 	}
 	else {
 		dglEnable(GL_TEXTURE_2D);
@@ -272,6 +287,9 @@ static void LS_Draw(unsigned long now) {
 	}
 	cx = video_width / 2;
 	LS_StateBegin();
+	if (!dglIsEnabled(GL_TEXTURE_2D)) {
+		ls_texoff++;
+	}
 	dglClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	dglClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	dglBindTexture(GL_TEXTURE_2D, ls_font);
@@ -334,6 +352,26 @@ static void LS_CloseStep(unsigned long now) {
 		ls_log[ls_nlog].ms = now - ls_step_start;
 		ls_nlog++;
 	}
+}
+
+/* Doom64NewGameAt=<seconds> (a test aid): that long on the title screen,
+ * a new game starts (MAP01, medium) -- as Options' New Game, without the
+ * menu's keys (test/auto/LoadAfterIntro) */
+int Amiga_TitleNewGame(void) {
+	static int at = -1, tics, done;
+
+	if (at < 0) {
+		at = Amiga_EnvInt("Doom64NewGameAt", 0) * TICRATE;
+	}
+	if (at == 0 || done) {
+		return 0;
+	}
+	if (++tics < at) {
+		return 0;
+	}
+	done = 1;
+	I_Printf("[load] Doom64NewGameAt: a new game from the title screen\n");
+	return 1;
 }
 
 void Amiga_LoadBegin(const char* title) {
@@ -411,8 +449,10 @@ void Amiga_LoadEnd(void) {
 			GL_ResetTextures();
 		}
 	}
-	n = snprintf(line, sizeof(line), "[load] %s: %lu ms (%lu frames shown, drawn in %lu ms, the font %lu)",
-		ls_title, now - ls_start, ls_frames, ls_draw_ms, ls_font_ms);
+	n = snprintf(line, sizeof(line), "[load] %s: %lu ms (%lu frames shown, drawn in %lu ms, the font %lu%s)",
+		ls_title, now - ls_start, ls_frames, ls_draw_ms, ls_font_ms,
+		ls_texoff ? "; TEXTURING WAS OFF" : "");
+	ls_texoff = 0;
 	for (i = 0; i < ls_nlog && n < (int)sizeof(line) - 1; i++) {
 		n += snprintf(line + n, sizeof(line) - n, "%s %s %lu ms", i ? ";" : " --", ls_log[i].name,
 			ls_log[i].ms);
