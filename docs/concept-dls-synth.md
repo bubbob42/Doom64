@@ -98,7 +98,15 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
   the MAP01 camera tour without sync ran 111.4/112.4 frames a second
   without the music and 111.1/112.1 with it (the noise).
 - FS-UAE (not a real 68060): MUSINTRO 2.05 ms, MUSAMB04 0.55 ms.
-- The A4000D (68060/50): not yet -- it decides the default.
+- The A4000D (68060/50, 2026-11-18, the normal start's intro, silent:
+  Music and Sound Volume 0): 7629 us per buffer on average (16.5%),
+  19858 us at most, 24 voices at most, 25.1 frames a second. MUSINTRO
+  plays 12.3 voices on average in its first 45 s (the host's count), so
+  about 30 cycles per voice and sample. The M68060 User's Manual
+  (section 10) explains them: BFEXTU (the fraction) 6 cycles in the
+  primary pipeline only, the index shifted right before its use as
+  Xi.l*2 a 3-cycle stall, the base register 2 more, three MULS.L of 2.
+  Hence `synth-s3` below.
 - Memory: DOOMSND.DLS and its tables 3.2 MB while Built-in is on; four
   on/off cycles leave nothing behind (FS-UAE MusicBuiltinCycle: the same
   free memory at the end as without music; the PiStorm: +786 KB against
@@ -119,10 +127,28 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
   mixer made to a file, byte for byte the host's render of the same song;
   the cost per buffer in the log; the PiStorm (and the A4000D when the
   user frees it).
+- `synth-s3`: the samples' loop for the 68060 (`Run` in
+  `amiga/dls_synth.c`): the same arithmetic in inline assembly, scheduled
+  by the manual's tables -- the fraction from MOVEQ/MOVE.W/LSR.W (both
+  pipelines), the next sample's index computed long before its loads, one
+  pointer through the buffer, the shifts in pairs, one product for both
+  sides when the voice is in the middle (the intro: 72% of its voices;
+  the levels' songs: almost none). About 17 cycles a sample instead of
+  30 by the tables; the C stays the reference (the host). Exactness and
+  time: `gmake synth-bench` (below).
 
 ## Tests
 
 - `gmake synth-check`: the host build of both files; the sequencer against
   the reference, the renders, their peaks.
+- `gmake synth-bench`: the host harness's `bench` mode -- the song rendered
+  in the game's buffers of 1024 frames, only the synthesizer timed, an
+  FNV-1a checksum of the clipped output -- built for the host and, with the
+  game's code generation, for the Amiga (`build/synth/SynthBench`, copied
+  to `dist/Test/`). The checksum must be the same everywhere (MUSINTRO 45 s
+  `eb3240df`, with 16 voices `fbd11a28`, MUSAMB10 60 s `305220d2`); the
+  time counts on the A4000D. `test/auto/SynthBench` runs it in FS-UAE; a
+  `SynthBench-C` beside it (the harness built by hand with the synthesizer
+  from before `synth-s3`) gives the old loop's time on the same machine.
 - FS-UAE: the music dump of a level's song against the host render.
 - By ear: the user (the WAVs from the host first, then the game).

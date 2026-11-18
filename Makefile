@@ -81,7 +81,7 @@ EXE      := $(OUT)/$(PROJECT_NAME)
 ICON_EXE    := $(OUT)/$(PROJECT_NAME).info
 ICON_DRAWER := dist/$(PROJECT_NAME).info
 
-.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check gogextract-ftpcheck synth-check
+.PHONY: all clean gog-data gogextract gogextract-host gogextract-check gogextract-sf2check gogextract-ftpcheck synth-check synth-bench
 all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dist/Test/VBlank dist/Test/FlipProbe dist/Test/PanProbe dist/Test/WbCheck
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
@@ -232,6 +232,20 @@ $(SYNTH_HOST): test/host/synth_test.c $(SYNTH_SRC) $(wildcard amiga/smf_seq.h am
 synth-check: $(SYNTH_HOST)
 	@test -f $(OUT)/DOOMSND.DLS -a -f $(OUT)/DOOM64.WAD || { echo "no $(OUT)/DOOMSND.DLS or DOOM64.WAD: gmake gog-data"; exit 2; }
 	python3 -I tools/synth_check.py $(SYNTH_HOST) $(OUT)/DOOMSND.DLS $(OUT)/DOOM64.WAD --render build/synth --master $(SYNTH_MASTER)
+
+# the same harness for the Amiga, the synthesizer compiled with the game's
+# code generation (CPUFLAGS, OPT; not its includes: they only add the
+# port's prototypes): SynthBench DOOMSND.DLS DOOM64.WAD MUSINTRO 45 bench
+# (its "bench" mode times the render; the checksum must match the host's)
+SYNTH_BENCH := build/synth/SynthBench
+$(SYNTH_BENCH): test/host/synth_test.c $(SYNTH_SRC) $(wildcard amiga/smf_seq.h amiga/dls_synth.h amiga/synth_tables.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) $(OPT) -Wall -Wno-pointer-sign -Iamiga -o $@ \
+	    test/host/synth_test.c $(SYNTH_SRC) amiga/libgcc64.c -lm -lamiga
+
+synth-bench: $(SYNTH_HOST) $(SYNTH_BENCH)
+	@mkdir -p dist/Test
+	cp -X $(SYNTH_BENCH) dist/Test/SynthBench
 
 # the music's master gain at Music Volume 100 (Q16): the loudest song
 # (MUSAMB20) peaks at -3 dBFS (MEASURED 2026-11-17 on the host renders)

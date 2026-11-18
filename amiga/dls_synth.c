@@ -769,16 +769,127 @@ static void Gains(struct DlsSynth *s, struct DlsVoice *v)
 	v->rg_ = (int) ((gain * (unsigned int) synth_pan_q15[500 + pan]) >> 16);
 }
 
+/* n (>= 1) samples whose next one is inside the wave, from base at the
+ * 16.16 position pos, into acc (stereo); the position after them.
+ *
+ * The C is the reference (the host's renders). On a 68060 the same
+ * arithmetic, scheduled by hand from the M68060 User's Manual (section 10):
+ * GCC's loop took about 30 cycles a sample (MEASURED 2026-11-18 on the
+ * A4000D: 7.6 ms per 46 ms buffer, 12 voices on average) -- BFEXTU for the
+ * fraction is 6 cycles in the primary pipeline only, and the index shifted
+ * right before its use as Xi.l*2 stalls 3 more. Here the fraction comes from
+ * MOVEQ/MOVE.W/LSR.W (both pipelines), the next sample's index is ready long
+ * before the loads, one pointer runs through acc, the shifts pair: about 17
+ * cycles by the manual's tables. The checksums of gmake synth-bench prove
+ * the bytes (SynthBench on the Amiga against synth_test on the host). */
+#if defined(__GNUC__) && defined(__mc68060__)
+#define DLS_RUN_060 1
+#endif
+
+static unsigned int Run(const short *base, unsigned int pos, unsigned int step, int *acc, int n,
+			int lg, int rg)
+{
+#ifdef DLS_RUN_060
+	int *end = acc + 2 * n;
+	unsigned int idx;
+	int f, t;
+	const short *sa, *sb;
+
+	if (lg == rg) {
+		/* in the middle: one product for both sides */
+		__asm__ volatile (
+			"	move.l	%[pos],%[idx]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"1:	movea.w	(%[base],%[idx].l*2),%[sa]\n"
+			"	moveq	#0,%[f]\n"
+			"	movea.w	(2,%[base],%[idx].l*2),%[sb]\n"
+			"	move.w	%[pos],%[f]\n"
+			"	lsr.w	#8,%[f]\n"
+			"	move.l	%[sb],%[t]\n"
+			"	sub.l	%[sa],%[t]\n"
+			"	add.l	%[step],%[pos]\n"
+			"	muls.l	%[f],%[t]\n"
+			"	move.l	%[pos],%[idx]\n"
+			"	asr.l	#8,%[t]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	add.l	%[sa],%[t]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	muls.l	%[lg],%[t]\n"
+			"	asr.l	#8,%[t]\n"
+			"	asr.l	#7,%[t]\n"
+			"	add.l	%[t],(%[acc])+\n"
+			"	add.l	%[t],(%[acc])+\n"
+			"	cmpa.l	%[acc],%[end]\n"
+			"	bne.s	1b\n"
+			: [pos] "+d" (pos), [acc] "+a" (acc), [idx] "=&d" (idx), [f] "=&d" (f),
+			  [t] "=&d" (t), [sa] "=&a" (sa), [sb] "=&a" (sb)
+			: [base] "a" (base), [step] "d" (step), [lg] "d" (lg), [end] "a" (end)
+			: "cc", "memory");
+	} else {
+		__asm__ volatile (
+			"	move.l	%[pos],%[idx]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"1:	movea.w	(%[base],%[idx].l*2),%[sa]\n"
+			"	moveq	#0,%[f]\n"
+			"	movea.w	(2,%[base],%[idx].l*2),%[sb]\n"
+			"	move.w	%[pos],%[f]\n"
+			"	lsr.w	#8,%[f]\n"
+			"	move.l	%[sb],%[t]\n"
+			"	sub.l	%[sa],%[t]\n"
+			"	add.l	%[step],%[pos]\n"
+			"	muls.l	%[f],%[t]\n"
+			"	move.l	%[pos],%[idx]\n"
+			"	asr.l	#8,%[t]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	add.l	%[sa],%[t]\n"
+			"	lsr.l	#8,%[idx]\n"
+			"	move.l	%[t],%[f]\n"
+			"	muls.l	%[lg],%[f]\n"
+			"	muls.l	%[rg],%[t]\n"
+			"	asr.l	#8,%[f]\n"
+			"	asr.l	#8,%[t]\n"
+			"	asr.l	#7,%[f]\n"
+			"	asr.l	#7,%[t]\n"
+			"	add.l	%[f],(%[acc])+\n"
+			"	add.l	%[t],(%[acc])+\n"
+			"	cmpa.l	%[acc],%[end]\n"
+			"	bne.s	1b\n"
+			: [pos] "+d" (pos), [acc] "+a" (acc), [idx] "=&d" (idx), [f] "=&d" (f),
+			  [t] "=&d" (t), [sa] "=&a" (sa), [sb] "=&a" (sb)
+			: [base] "a" (base), [step] "d" (step), [lg] "d" (lg), [rg] "d" (rg),
+			  [end] "a" (end)
+			: "cc", "memory");
+	}
+	return pos;
+#else
+	const short *q;
+	int k, a, x;
+
+	for (k = 0; k < n; k++) {
+		q = base + (pos >> 16);
+		a = q[0];
+		x = a + (((q[1] - a) * (int) ((pos >> 8) & 0xff)) >> 8);
+		acc[0] += (x * lg) >> 15;
+		acc[1] += (x * rg) >> 15;
+		acc += 2;
+		pos += step;
+	}
+	return pos;
+#endif
+}
+
 /* one segment of a voice into acc; 0: a wave played once has ended.
  * The samples whose next one (for the interpolation) is still inside the
- * wave run without checks; the one at the loop's end or the wave's end
- * takes the careful way -- the same numbers as one loop that checks every
- * sample (gmake synth-check's renders, byte for byte). */
+ * wave run without checks (Run); the one at the loop's end or the wave's
+ * end takes the careful way -- the same numbers as one loop that checks
+ * every sample (gmake synth-check's renders, byte for byte). */
 static int Mix(struct DlsVoice *v, int *acc)
 {
-	const short *d = v->pcm, *base, *q;
+	const short *d = v->pcm;
 	unsigned int idx = v->idx, frac = v->frac, end = v->end, step = v->step;
-	unsigned int n, k, pos, room;
+	unsigned int n, pos, room;
 	int lg = v->lg, rg = v->rg_;
 	int left = DLS_SEGMENT, a, b, x;
 
@@ -795,17 +906,8 @@ static int Mix(struct DlsVoice *v, int *acc)
 				n = (unsigned int) left;
 		}
 		if (n > 0) {
-			base = d + idx;
-			pos = frac;
-			for (k = 0; k < n; k++) {
-				q = base + (pos >> 16);
-				a = q[0];
-				x = a + (((q[1] - a) * (int) ((pos >> 8) & 0xff)) >> 8);
-				acc[0] += (x * lg) >> 15;
-				acc[1] += (x * rg) >> 15;
-				acc += 2;
-				pos += step;
-			}
+			pos = Run(d + idx, frac, step, acc, (int) n, lg, rg);
+			acc += 2 * n;
 			idx += pos >> 16;
 			frac = pos & 0xffff;
 			left -= (int) n;

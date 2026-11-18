@@ -1,0 +1,36 @@
+; SynthBench -- the built-in music's synthesizer timed outside the game
+; (test/host/synth_test.c "bench", built with the game's code generation by
+; gmake synth-bench, which copies it to DEV:Test/SynthBench), at 22,050 Hz,
+; Music Volume 100 (master 28672): MUSINTRO 45 s (the intro: mostly centred
+; voices) with 24 and 16 voices, MUSAMB10 60 s (a level: none centred).
+; DEV:Test/SynthBench-C, if there, is the same harness with the synthesizer's
+; plain C loop (the one before the 68060 loop; built by hand from git, see
+; docs/concept-dls-synth.md) for the comparison.
+; Every checksum must be the host's (build/synth/synth_test, the same
+; arguments): the same bytes. FS-UAE's time is not a real 060's -- the
+; A4000D's is the one that counts (the same commands there).
+; Needs: gmake synth-bench, gmake gog-data.
+; LIMIT 900
+FailAt 1000
+Wait 5
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Stack 20000
+If EXISTS DEV:Test/SynthBench-C
+  Echo "=== the C loop: MUSINTRO 45 s, MUSAMB10 60 s ===" >>DEV:Test/auto.log
+  DEV:Test/SynthBench-C DEV:Doom64/DOOMSND.DLS DEV:Doom64/DOOM64.WAD MUSINTRO 45 bench master 28672 >>DEV:Test/auto.log
+  DEV:Test/SynthBench-C DEV:Doom64/DOOMSND.DLS DEV:Doom64/DOOM64.WAD MUSAMB10 60 bench master 28672 >>DEV:Test/auto.log
+EndIf
+Echo "=== MUSINTRO 45 s, 24 voices ===" >>DEV:Test/auto.log
+DEV:Test/SynthBench DEV:Doom64/DOOMSND.DLS DEV:Doom64/DOOM64.WAD MUSINTRO 45 bench master 28672 >>DEV:Test/auto.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Echo "=== MUSINTRO 45 s, 16 voices ===" >>DEV:Test/auto.log
+DEV:Test/SynthBench DEV:Doom64/DOOMSND.DLS DEV:Doom64/DOOM64.WAD MUSINTRO 45 bench master 28672 voices 16 >>DEV:Test/auto.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Echo "=== MUSAMB10 60 s ===" >>DEV:Test/auto.log
+DEV:Test/SynthBench DEV:Doom64/DOOMSND.DLS DEV:Doom64/DOOM64.WAD MUSAMB10 60 bench master 28672 >>DEV:Test/auto.log
+Echo "  rc=$RC" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
+; MEASURED 2026-11-18 on the host (the checksums every machine must give):
+; MUSINTRO 45 s eb3240df, with 16 voices fbd11a28, MUSAMB10 60 s 305220d2.
