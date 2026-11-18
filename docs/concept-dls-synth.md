@@ -98,8 +98,8 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
   the MAP01 camera tour without sync ran 111.4/112.4 frames a second
   without the music and 111.1/112.1 with it (the noise).
 - FS-UAE (not a real 68060): MUSINTRO 2.05 ms, MUSAMB04 0.55 ms.
-- The A4000D (68060/50, 2026-11-18, the normal start's intro, silent:
-  Music and Sound Volume 0): 7629 us per buffer on average (16.5%),
+- The A4000D (68060/50, 2026-11-18, the normal start's intro and then the
+  title, silent: Music and Sound Volume 0): 7629 us per buffer on average (16.5%),
   19858 us at most, 24 voices at most, 25.1 frames a second. MUSINTRO
   plays 12.3 voices on average in its first 45 s (the host's count), so
   about 30 cycles per voice and sample. The M68060 User's Manual
@@ -113,10 +113,14 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
   (24.8%), 7298/7272 us with the 68060 loop (15.7%): -37%; MUSAMB10 60 s
   4470/4463 us (9.6%) against 2998/3072 us (6.6%): -33%. Every checksum
   the host's. The longest buffers (13-54 ms) jump in both programs alike
-  (other tasks). Not yet explained: SynthBench's C loop costs 1.5 times
-  the game's own figure for the intro above (11.5 against 7.6 ms) -- the
-  comparison holds (the same machine, the same minute), the absolute
-  numbers wait for a game run with the new loop.
+  (other tasks). SynthBench's C loop on MUSINTRO costs 1.5 times the
+  game's figure above (11.5 against 7.6 ms) because that figure is two
+  songs: the run's log has MUSINTRO and then MUSTITLE over its 1770
+  buffers (82 s), and MUSTITLE plays 2.1 voices on average in its first
+  40 s against MUSINTRO's 12.3 (the host's count). About 48 s of the one
+  and 34 s of the other at SynthBench's cost per voice give 7.6 ms. So
+  MUSINTRO alone: 24.8% of the A4000D with the C loop, 15.7% with the
+  68060 loop; a level's song (MUSAMB10, 10 voices at most) 6.6%.
 - Memory: DOOMSND.DLS and its tables 3.2 MB while Built-in is on; four
   on/off cycles leave nothing behind (FS-UAE MusicBuiltinCycle: the same
   free memory at the end as without music; the PiStorm: +786 KB against
