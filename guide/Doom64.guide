@@ -52,7 +52,11 @@ or 68882 does not have; it runs on a 68040 too, and on a PiStorm's Emu68.
 about 56 MB, PiStorm3D's own buffers included).
 
 @{b}Sound@{ub}: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
-sound card.
+sound card. Give AHI's unit 0 two channels or more (AHI's preferences):
+the game then sends the left and the right side each on its own, which
+every AHI mode plays right. With one channel, a stereo mode without
+panning (a name without "++", e.g. "Paula:DMA 8 bit stereo") plays only
+one side.
 
 @{b}The game's files@{ub} from your copy of the 2020 remaster: see
 @{"The game's files" link GameData}.

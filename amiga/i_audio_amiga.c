@@ -438,85 +438,175 @@ static void MixBuffer(WORD *out)
 	MixDumpAdd(out);
 }
 
-static void SendBuffer(struct AHIRequest *req, WORD *buf, struct AHIRequest *link)
+static void SendAhi(struct AHIRequest *req, WORD *buf, ULONG bytes, ULONG type, LONG position,
+		    struct AHIRequest *link)
 {
 	req->ahir_Std.io_Command = CMD_WRITE;
 	req->ahir_Std.io_Data = buf;
-	req->ahir_Std.io_Length = MIX_BYTES;
+	req->ahir_Std.io_Length = bytes;
 	req->ahir_Std.io_Offset = 0;
-	req->ahir_Type = AHIST_S16S;
+	req->ahir_Type = type;
 	req->ahir_Frequency = MIX_RATE;
 	req->ahir_Volume = 0x10000;
-	req->ahir_Position = 0x8000;
+	req->ahir_Position = position;
 	req->ahir_Link = link;
 	SendIO((struct IORequest *) req);
 }
 
+/* the channels of AHI's unit from ENV:Sys/ahi.prefs (FORM PREF, one AHIU
+ * chunk a unit: UBYTE unit, UBYTE -, UWORD channels, ...); 0: not known */
+static int AhiUnitChannels(int unit)
+{
+	UBYTE buf[512];
+	BPTR fh;
+	LONG n, p;
+	ULONG len;
+	int ch = 0;
+
+	fh = Open((CONST_STRPTR) "ENV:Sys/ahi.prefs", MODE_OLDFILE);
+	if (fh == 0)
+		return 0;
+	n = Read(fh, buf, sizeof(buf));
+	Close(fh);
+	if (n < 12 || memcmp(buf, "FORM", 4) != 0 || memcmp(buf + 8, "PREF", 4) != 0)
+		return 0;
+	for (p = 12; p + 12 <= n; p += 8 + len + (len & 1)) {
+		len = ((ULONG) buf[p + 4] << 24) | ((ULONG) buf[p + 5] << 16) |
+		      ((ULONG) buf[p + 6] << 8) | buf[p + 7];
+		if (memcmp(buf + p, "AHIU", 4) == 0 && len >= 4 && buf[p + 8] == unit)
+			ch = (buf[p + 10] << 8) | buf[p + 11];
+	}
+	return ch;
+}
+
+/* AHI's output: two buffers in turn, linked (double buffering).
+ * Stereo goes as two mono streams, the left one placed hard left (0), the
+ * right one hard right (0x10000), when the unit has two channels or more:
+ * a stereo mode without panning places a sound only hard left or hard
+ * right, so one stereo stream at the centre played on one side (the
+ * user's A4000D, unit 0 "Paula:DMA 8 bit stereo", 2026-11-18: "with AHI,
+ * sound only comes from the right speaker"). With one channel: one stereo
+ * stream at the centre, as before. */
+static int ahi_sides;           /* what the mixer chose: 1 or 2 streams */
+static ULONG ahi_played;        /* buffers AHI has played back (for the log) */
+static int ahi_channels;        /* the unit's channels from its prefs, 0 unknown */
+
 static void AhiLoop(void)
 {
 	struct MsgPort *port;
-	struct AHIRequest *req[2] = { NULL, NULL };
-	int opened = 0, sent[2] = { 0, 0 }, cur, quit = 0;
+	struct AHIRequest *req[2][2] = { { NULL, NULL }, { NULL, NULL } };   /* [stream][buffer] */
+	WORD *mono = NULL, *half[2][2];
+	int opened = 0, sent[2] = { 0, 0 }, cur, quit = 0, sides = 1, s, b, i;
 	ULONG sigs;
 
 	port = CreateMsgPort();
 	if (port != NULL)
-		req[0] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
-	if (req[0] != NULL) {
+		req[0][0] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
+	if (req[0][0] != NULL) {
 		BYTE err;
 
-		req[0]->ahir_Version = 4;
-		err = OpenDevice((CONST_STRPTR) AHINAME, AHI_DEFAULT_UNIT, (struct IORequest *) req[0], 0);
+		req[0][0]->ahir_Version = 4;
+		err = OpenDevice((CONST_STRPTR) AHINAME, AHI_DEFAULT_UNIT, (struct IORequest *) req[0][0], 0);
 		if (err == 0)
 			opened = 1;
 		else
 			ahi_err = err;
 	}
 	if (opened) {
-		req[1] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
-		if (req[1] != NULL) {
-			CopyMem(req[0], req[1], sizeof(struct AHIRequest));
-			req[1]->ahir_Std.io_Message.mn_ReplyPort = port;
+		ahi_channels = AhiUnitChannels(AHI_DEFAULT_UNIT);
+		if (ahi_channels >= 2) {
+			mono = AllocVec(4 * MIX_FRAMES * sizeof(WORD), MEMF_ANY | MEMF_CLEAR);
+			if (mono != NULL)
+				sides = 2;
 		}
+		for (s = 0; s < sides; s++) {
+			for (b = 0; b < 2; b++) {
+				if (s == 0 && b == 0)
+					continue;
+				req[s][b] = (struct AHIRequest *) CreateIORequest(port, sizeof(struct AHIRequest));
+				if (req[s][b] != NULL) {
+					CopyMem(req[0][0], req[s][b], sizeof(struct AHIRequest));
+					req[s][b]->ahir_Std.io_Message.mn_ReplyPort = port;
+				}
+			}
+		}
+		if (mono != NULL)
+			for (s = 0; s < 2; s++)
+				for (b = 0; b < 2; b++)
+					half[s][b] = mono + (s * 2 + b) * MIX_FRAMES;
 	}
+	ahi_sides = sides;
 	mix_rate = MIX_RATE;
 	mix_out = OUT_AHI;
-	mix_opened = (opened && req[1] != NULL) ? 1 : -1;
+	mix_opened = (opened && req[0][1] != NULL && (sides == 1 || (req[1][0] != NULL && req[1][1] != NULL)))
+		     ? 1 : -1;
 	Signal(mix_parent, 1UL << mix_done_sig);
 
 	if (mix_opened == 1) {
-		MixBuffer(mix_buf[0]);
-		SendBuffer(req[0], mix_buf[0], NULL);
-		sent[0] = 1;
-		MixBuffer(mix_buf[1]);
-		SendBuffer(req[1], mix_buf[1], req[0]);
-		sent[1] = 1;
+		for (cur = 0; cur < 2; cur++) {
+			MixBuffer(mix_buf[cur]);
+			if (sides == 1) {
+				SendAhi(req[0][cur], mix_buf[cur], MIX_BYTES, AHIST_S16S, 0x8000,
+					cur ? req[0][0] : NULL);
+			} else {
+				for (i = 0; i < MIX_FRAMES; i++) {
+					half[0][cur][i] = mix_buf[cur][2 * i];
+					half[1][cur][i] = mix_buf[cur][2 * i + 1];
+				}
+				SendAhi(req[0][cur], half[0][cur], MIX_FRAMES * sizeof(WORD), AHIST_M16S, 0,
+					cur ? req[0][0] : NULL);
+				SendAhi(req[1][cur], half[1][cur], MIX_FRAMES * sizeof(WORD), AHIST_M16S, 0x10000,
+					cur ? req[1][0] : NULL);
+			}
+			sent[cur] = 1;
+		}
 		cur = 0;
 		while (!quit) {
 			sigs = Wait((1UL << port->mp_SigBit) | SIGBREAKF_CTRL_C);
 			if (sigs & SIGBREAKF_CTRL_C)
 				quit = 1;
-			while (!quit && CheckIO((struct IORequest *) req[cur])) {
-				WaitIO((struct IORequest *) req[cur]);
+			while (!quit && CheckIO((struct IORequest *) req[0][cur]) &&
+			       (sides == 1 || CheckIO((struct IORequest *) req[1][cur]))) {
+				for (s = 0; s < sides; s++)
+					WaitIO((struct IORequest *) req[s][cur]);
+				ahi_played++;
 				MixBuffer(mix_buf[cur]);
-				SendBuffer(req[cur], mix_buf[cur], req[cur ^ 1]);
+				if (sides == 1) {
+					SendAhi(req[0][cur], mix_buf[cur], MIX_BYTES, AHIST_S16S, 0x8000,
+						req[0][cur ^ 1]);
+				} else {
+					for (i = 0; i < MIX_FRAMES; i++) {
+						half[0][cur][i] = mix_buf[cur][2 * i];
+						half[1][cur][i] = mix_buf[cur][2 * i + 1];
+					}
+					SendAhi(req[0][cur], half[0][cur], MIX_FRAMES * sizeof(WORD), AHIST_M16S, 0,
+						req[0][cur ^ 1]);
+					SendAhi(req[1][cur], half[1][cur], MIX_FRAMES * sizeof(WORD), AHIST_M16S,
+						0x10000, req[1][cur ^ 1]);
+				}
 				cur ^= 1;
 			}
 		}
-		for (cur = 0; cur < 2; cur++) {
-			if (sent[cur]) {
-				if (!CheckIO((struct IORequest *) req[cur]))
-					AbortIO((struct IORequest *) req[cur]);
-				WaitIO((struct IORequest *) req[cur]);
+		for (b = 0; b < 2; b++) {
+			if (!sent[b])
+				continue;
+			for (s = 0; s < sides; s++) {
+				if (!CheckIO((struct IORequest *) req[s][b]))
+					AbortIO((struct IORequest *) req[s][b]);
+				WaitIO((struct IORequest *) req[s][b]);
 			}
 		}
 	}
-	if (req[1] != NULL)
-		DeleteIORequest((struct IORequest *) req[1]);
+	for (s = 0; s < 2; s++)
+		for (b = 0; b < 2; b++)
+			if ((s || b) && req[s][b] != NULL)
+				DeleteIORequest((struct IORequest *) req[s][b]);
 	if (opened)
-		CloseDevice((struct IORequest *) req[0]);
-	if (req[0] != NULL)
-		DeleteIORequest((struct IORequest *) req[0]);
+		CloseDevice((struct IORequest *) req[0][0]);
+	if (req[0][0] != NULL)
+		DeleteIORequest((struct IORequest *) req[0][0]);
+	if (mono != NULL)
+		FreeVec(mono);
 	if (port != NULL)
 		DeleteMsgPort(port);
 }
@@ -635,8 +725,10 @@ static int StartMixer(void)
 		I_Printf("[sound] Paula, %lu Hz 8-bit stereo (Frank Wille's driver; %lu ms)\n",
 			 (unsigned long) mix_rate, ms);
 	else
-		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo (%lu ms)\n",
-			 mix_want == OUT_PAULA ? "Paula did not open: " : "", MIX_RATE, ms);
+		I_Printf("[sound] %sAHI, %d Hz 16-bit stereo, %s (unit 0: %d channels; %lu ms)\n",
+			 mix_want == OUT_PAULA ? "Paula did not open: " : "", MIX_RATE,
+			 ahi_sides == 2 ? "two mono streams, hard left and right" : "one stereo stream",
+			 ahi_channels, ms);
 	return 1;
 }
 
@@ -803,6 +895,11 @@ void I_ShutdownSound(void)
 		mix_proc = NULL;
 	}
 	MixDumpWrite();
+	if (ahi_played) {
+		I_Printf("[sound] AHI played %lu buffers (%lu s)\n", (unsigned long) ahi_played,
+			 (unsigned long) (ahi_played * MIX_FRAMES / MIX_RATE));
+		ahi_played = 0;
+	}
 	audio_ok = 0;
 	snd_ready = 0;
 	if (mix_done_sig != -1) {

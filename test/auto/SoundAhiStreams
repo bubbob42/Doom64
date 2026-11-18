@@ -1,0 +1,28 @@
+; SoundAhiStreams -- AHI's output as two mono streams, hard left and right
+; (i_audio_amiga.c AhiLoop), when AHI's unit 0 has two channels or more:
+; DEV:Test/ahi.prefs (an ahi.prefs whose unit 0 has 2+ channels, e.g. one
+; saved on a real machine -- the user's A4000D: "Paula:DMA 8 bit stereo",
+; 2 channels) goes to ENV:Sys for the run and is deleted after it. MAP01
+; with sound through AHI for 600 tics: the log must say "two mono
+; streams", the game must run on and end (rc 0) -- the four requests
+; aborted and returned at the end.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014, DEV:Test/ahi.prefs.
+; LIMIT 400
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/ahis#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+Copy DEV:Test/ahi.prefs ENV:Sys/ahi.prefs
+Copy DEV:Doom64/config.cfg DEV:Test/ahis.cfg
+Echo "seta *"s_driver*" *"ahi*"" >>DEV:Test/ahis.cfg
+CD DEV:Doom64
+Echo "=== MAP01 through AHI, unit 0 with 2 channels ===" >>DEV:Test/auto.log
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 600 -config DEV:Test/ahis.cfg >DEV:Test/ahis.log
+Echo "Doom64 rc=$RC" >>DEV:Test/ahis.log
+Delete >NIL: ENV:Sys/ahi.prefs
+Search DEV:Test/ahis.log "[sound]" NONUM >>DEV:Test/auto.log
+Search DEV:Test/ahis.log "rc=" NONUM >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
