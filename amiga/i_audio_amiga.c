@@ -85,6 +85,15 @@ CVAR_CMD(s_driver, paula) {
 
 CVAR_EXTERNAL(s_sfxvol);
 
+/* the effects in the intro (the title map, a demo playing), as a share of
+ * Sound Volume in percent: its fights sum up 6-7 dB louder than the game
+ * (MEASURED 2026-11-18, test/auto/MixLevels: 100 ms RMS median -14.1 dBFS
+ * against MAP01's -20.0, the busiest tenth -7.1 against -14.5, clipping),
+ * and neither the mt32-pi nor the built-in music came through (the user:
+ * "neither MT-32 nor Paula-music can compete against sheer effects' volume
+ * in intro. It's ok in game though") -- 45% is the game's balance */
+CVAR(s_sfxintro, 45);
+
 /* a sample: mono, 16 bit, native byte order, one guard frame at the end */
 struct Sample {
 	WORD *data;
@@ -296,6 +305,88 @@ static int MixVoice(int *acc, const struct Sample *s, struct VoiceMix *v, LONG l
 	return 1;
 }
 
+/* Doom64MixDump=<file>,<seconds> (a test aid): the mix as it goes out
+ * (16-bit stereo, the effects and the built-in music, before Paula's 8
+ * bits), from the mixer's start, written when the sound shuts down -- for
+ * measuring how loud the effects are against the music */
+static UBYTE *mixdump;
+static ULONG mixdump_len, mixdump_max;
+static char mixdump_path[128];
+
+static void MixDumpOpen(void)
+{
+	char var[160];
+	char *comma;
+	int secs;
+
+	if (GetVar((CONST_STRPTR) "Doom64MixDump", (STRPTR) var, sizeof(var), 0) <= 0)
+		return;
+	comma = strchr(var, ',');
+	secs = comma != NULL ? atoi(comma + 1) : 30;
+	if (comma != NULL)
+		*comma = 0;
+	if (secs < 1 || secs > 300)
+		secs = 30;
+	strncpy(mixdump_path, var, sizeof(mixdump_path) - 1);
+	mixdump_path[sizeof(mixdump_path) - 1] = 0;
+	mixdump_max = (ULONG) secs * 22168 * 4;
+	mixdump = AllocVec(mixdump_max, MEMF_ANY);
+	mixdump_len = 0;
+	I_Printf("[sound] Doom64MixDump: %d s into %s%s\n", secs, mixdump_path,
+		 mixdump == NULL ? " -- no memory" : "");
+}
+
+static void MixDumpAdd(const WORD *out)
+{
+	UBYTE *p;
+	int i;
+
+	if (mixdump == NULL || mixdump_len + MIX_BYTES > mixdump_max)
+		return;
+	p = mixdump + mixdump_len;
+	for (i = 0; i < MIX_FRAMES * 2; i++) {
+		*p++ = (UBYTE) out[i];
+		*p++ = (UBYTE) (out[i] >> 8);
+	}
+	mixdump_len += MIX_BYTES;
+}
+
+static void MixDumpWrite(void)
+{
+	UBYTE h[44];
+	ULONG rate = mix_rate;
+	BPTR fh;
+	int i;
+	static const UBYTE fmt[16] = { 16, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+	if (mixdump == NULL)
+		return;
+	memcpy(h, "RIFF", 4);
+	memcpy(h + 8, "WAVEfmt ", 8);
+	memcpy(h + 16, fmt, 16);
+	memcpy(h + 36, "data", 4);
+	for (i = 0; i < 4; i++) {
+		h[4 + i] = (UBYTE) ((36 + mixdump_len) >> (8 * i));
+		h[24 + i] = (UBYTE) (rate >> (8 * i));
+		h[28 + i] = (UBYTE) ((rate * 4) >> (8 * i));
+		h[40 + i] = (UBYTE) (mixdump_len >> (8 * i));
+	}
+	h[32] = 4;
+	h[33] = 0;
+	h[34] = 16;
+	h[35] = 0;
+	fh = Open((CONST_STRPTR) mixdump_path, MODE_NEWFILE);
+	if (fh != 0) {
+		Write(fh, h, 44);
+		Write(fh, mixdump, (LONG) mixdump_len);
+		Close(fh);
+		I_Printf("[sound] Doom64MixDump: %lu frames at %lu Hz written to %s\n",
+			 (unsigned long) (mixdump_len / 4), (unsigned long) rate, mixdump_path);
+	}
+	FreeVec(mixdump);
+	mixdump = NULL;
+}
+
 static void MixBuffer(WORD *out)
 {
 	struct VoiceParm p[ALL_VOICES];
@@ -325,6 +416,7 @@ static void MixBuffer(WORD *out)
 	music = Amiga_SynthMix(mix_acc, MIX_FRAMES, (int) mix_rate);
 	if ((!any || paused) && !music) {
 		memset(out, 0, MIX_BYTES);
+		MixDumpAdd(out);
 		return;
 	}
 	for (i = 0; i < ALL_VOICES && !paused; i++) {
@@ -343,6 +435,7 @@ static void MixBuffer(WORD *out)
 			x = -32768;
 		out[i] = (WORD) x;
 	}
+	MixDumpAdd(out);
 }
 
 static void SendBuffer(struct AHIRequest *req, WORD *buf, struct AHIRequest *link)
@@ -614,6 +707,15 @@ static void SetVolumes(int c)
 	sep -= 257;
 	r = vol - ((vol * sep * sep) >> 16);
 	g = (LONG) (sfx_volume * 2.56f);        /* 0..256 */
+	if (demoplayback) {
+		LONG pc = (LONG) s_sfxintro.value;
+
+		if (pc < 0)
+			pc = 0;
+		if (pc > 100)
+			pc = 100;
+		g = g * pc / 100;
+	}
 	parm[c].lvol = (l * 2 * g) >> 8;        /* 127 * 2 = 254 ~ VOL_ONE */
 	parm[c].rvol = (r * 2 * g) >> 8;
 }
@@ -660,6 +762,7 @@ void I_InitSequencer(void)
 	LoadSounds();
 	if (num_sfx == 0)
 		return;
+	MixDumpOpen();
 	mix_buf[0] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_buf[1] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(int), MEMF_ANY);
@@ -699,6 +802,7 @@ void I_ShutdownSound(void)
 		Wait(1UL << mix_done_sig);
 		mix_proc = NULL;
 	}
+	MixDumpWrite();
 	audio_ok = 0;
 	snd_ready = 0;
 	if (mix_done_sig != -1) {

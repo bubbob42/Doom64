@@ -491,6 +491,9 @@ int S_AdjustSoundParams(fixed_t x, fixed_t y, int* vol, int* sep) {
 //
 
 CVAR_EXTERNAL(s_driver);
+#ifdef DOOM64_AMIGA
+CVAR_EXTERNAL(s_sfxintro);
+#endif
 
 void S_RegisterCvars(void) {
     CON_CvarRegister(&s_sfxvol);
@@ -498,6 +501,7 @@ void S_RegisterCvars(void) {
     CON_CvarRegister(&s_gain);
     CON_CvarRegister(&s_driver);
 #ifdef DOOM64_AMIGA
+    CON_CvarRegister(&s_sfxintro);
     Amiga_MusicRegisterCvars();
 #endif
 }

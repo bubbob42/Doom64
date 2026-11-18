@@ -1,0 +1,40 @@
+; MixLevels -- how loud the effects are in the intro against the game
+; (Doom64MixDump: the mix as it goes out): the normal start (legal screen,
+; the intro MAP33) and MAP01 with -autopilot, 40 s each, Sound Volume 56,
+; no music, through AHI (16 bits); then the intro with only the built-in
+; music (Music Volume 80). tools/mix_levels.py compares the dumps.
+; Needs: gmake, gmake gog-data, DEV:Libs/RadeonGL014.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/mix#? DEV:Test/heartbeat.log
+Assign LIBS: DEV:Libs/RadeonGL014 ADD
+CD DEV:Doom64
+Copy DEV:Doom64/config.cfg DEV:Test/mix.cfg
+Echo "seta *"s_sfxvol*" *"56*"" >>DEV:Test/mix.cfg
+Echo "seta *"s_musvol*" *"80*"" >>DEV:Test/mix.cfg
+Echo "seta *"s_driver*" *"ahi*"" >>DEV:Test/mix.cfg
+Echo "seta *"s_midi*" *"0*"" >>DEV:Test/mix.cfg
+Echo "=== the intro, effects ===" >>DEV:Test/auto.log
+SetEnv Doom64MixDump DEV:Test/mix-intro.wav,40
+DEV:Doom64/Doom64 -quitafter 1500 -config DEV:Test/mix.cfg >DEV:Test/mix-intro.log
+Search DEV:Test/mix-intro.log "Doom64MixDump" NONUM >>DEV:Test/auto.log
+Echo "=== MAP01 -autopilot, effects ===" >>DEV:Test/auto.log
+SetEnv Doom64MixDump DEV:Test/mix-map01.wav,40
+DEV:Doom64/Doom64 -warp 1 -skill 2 -quitafter 1500 -autopilot -config DEV:Test/mix.cfg >DEV:Test/mix-map01.log
+Search DEV:Test/mix-map01.log "Doom64MixDump" NONUM >>DEV:Test/auto.log
+Echo "=== the intro, built-in music only ===" >>DEV:Test/auto.log
+Echo "seta *"s_sfxvol*" *"0*"" >>DEV:Test/mix.cfg
+Echo "seta *"s_midi*" *"3*"" >>DEV:Test/mix.cfg
+SetEnv Doom64MixDump DEV:Test/mix-music.wav,40
+DEV:Doom64/Doom64 -quitafter 1500 -config DEV:Test/mix.cfg >DEV:Test/mix-music.log
+Search DEV:Test/mix-music.log "Doom64MixDump" NONUM >>DEV:Test/auto.log
+UnSetEnv Doom64MixDump
+Assign LIBS: DEV:Libs/RadeonGL014 REMOVE
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done
+; MEASURED 2026-11-18 (python3 tools/mix_levels.py dist/Test/mix-*.wav):
+; before s_sfxintro the intro's effects median -14.1 dBFS, 90th -7.1, 14216
+; samples clipped; MAP01 -20.0 / -14.5; the music -27.3 / -24.5. With
+; s_sfxintro 45: the intro -21.3 / -13.9, 18 clipped.
