@@ -85,7 +85,10 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
    DLS itself has none, and the mixer runs at 22 kHz. No reverb or chorus
    (the songs send no CC91/93). *Taken.*
 5. The default: Off until the cost on the A4000D is measured; then Built-in
-   when DOOMSND.DLS is there, if it is cheap enough. *Taken (Off for now).*
+   when DOOMSND.DLS is there, if it is cheap enough. *Taken: Built-in is
+   the default since 2026-11-18 (the user, after the A4000D's numbers with
+   `synth-s3`: about 7% in a level, 16% in the intro); without DOOMSND.DLS
+   the music stays silent and the menu says "No DLS".*
 6. Memory: DOOMSND.DLS whole (3.4 MB) while Built-in is chosen. *Taken.*
 7. Level: the master volume set so the loudest song at Music Volume 100
    peaks about 3 dB below full scale on the host renders. *Taken.*

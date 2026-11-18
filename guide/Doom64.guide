@@ -255,9 +255,9 @@ ran.
 Doom 64's music is 24 MIDI songs that play the remaster's own sounds from
 DOOMSND.DLS. Doom 64 for AmigaOS plays them two ways.
 
-@{b}Built-in@{ub} (Options > Sound > @{b}Music@{ub}: Built-in): the game
-plays DOOMSND.DLS itself, through Paula or AHI along with the sound
-effects. It needs DOOMSND.DLS beside the program (the Installer and
+@{b}Built-in@{ub} (Options > Sound > @{b}Music@{ub}: Built-in, the
+default): the game plays DOOMSND.DLS itself, through Paula or AHI along
+with the sound effects. It needs DOOMSND.DLS beside the program (the Installer and
 GOGExtract put it there) and about 3.5 MB of memory more while it plays.
 The line shows "No DLS" when DOOMSND.DLS is not there or no sound output
 opened. It costs processor time, most in the busiest songs; on a slow
@@ -317,7 +317,7 @@ original, and an mt32-pi with zz_DOOMSND.SF2 comes much closer.
 
 The settings, for the console or the Shell (-setvars s_midi 1):
 
-    s_midi            0 off, 1 an mt32-pi, 2 General MIDI
+    s_midi            0 off, 1 an mt32-pi, 2 General MIDI, 3 built-in (3)
     s_midisoundfont   DOOMSND.SF2's number on the mt32-pi (1)
     s_midicluster     the camd.library cluster (out.0: the serial port)
 
@@ -361,8 +361,10 @@ MAP01 at 640 x 480, a camera tour through the level:
 
 @{b}Music: Built-in@{ub} on the PiStorm: MAP01's song takes 0.3% of the
 time (the tour without sync 111-112 frames a second with it and without
-it), the intro's busiest one about 1%. On the A4000D it is not measured
-yet.
+it), the intro's busiest one about 1%. On the A4000D (68060/50) a
+level's song takes about 7%, the intro's about 16%; s_synthvoices 12
+makes the busiest songs cheaper, Options > Sound > Music: Off saves it
+all.
 
 The port draws the same picture as Doom 64 EX+ with less work -- the
 sight checks, the floors and ceilings, the numbers on the status bar, the

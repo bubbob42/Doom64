@@ -147,8 +147,11 @@ static const UBYTE gm_program[54] = {
 static void Amiga_MusicApply(void);
 
 /* the music device: 0 off, 1 an mt32-pi in SoundFont mode, 2 General MIDI,
- * 3 built-in (music_dls.c: DOOMSND.DLS through Paula or AHI) */
-CVAR_CMD(s_midi, 0) {
+ * 3 built-in (music_dls.c: DOOMSND.DLS through Paula or AHI) -- the default
+ * (the user, 2026-11-18, after the A4000D's numbers: about 7% of a 68060/50
+ * in a level, 16% in the intro); without DOOMSND.DLS it stays silent and
+ * the menu says "No DLS" */
+CVAR_CMD(s_midi, 3) {
 	(void) cvar;
 	Amiga_MusicApply();
 }

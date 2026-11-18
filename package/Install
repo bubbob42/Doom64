@@ -134,8 +134,8 @@
 )
 
 ; --- the game's files (the player's own) ----------------------------------
-; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments: the MIDI
-; music on an mt32-pi plays them) and Doom64.kpf (the remaster's strings) go
+; DOOM64.WAD is the game; DOOMSND.DLS (the music's instruments: the built-in
+; music and an mt32-pi play them) and Doom64.kpf (the remaster's strings) go
 ; with it. Above NOVICE,
 ; when the drawer has no DOOM64.WAD yet, the user chooses where they come
 ; from (askchoice answers the 0-based number of the choice):
