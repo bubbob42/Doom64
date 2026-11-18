@@ -107,6 +107,16 @@ CC11, CC91/93, aftertouch or SysEx. At most 16 notes held at once
   primary pipeline only, the index shifted right before its use as
   Xi.l*2 a 3-cycle stall, the base register 2 more, three MULS.L of 2.
   Hence `synth-s3` below.
+- `synth-s3` on the A4000D (2026-11-18, `tools/hw/synth_bench_run.py`,
+  SynthBench against SynthBench-C in turns, two rounds, 20 minutes after
+  a reboot): MUSINTRO 45 s 11495/11585 us per buffer with the C loop
+  (24.8%), 7298/7272 us with the 68060 loop (15.7%): -37%; MUSAMB10 60 s
+  4470/4463 us (9.6%) against 2998/3072 us (6.6%): -33%. Every checksum
+  the host's. The longest buffers (13-54 ms) jump in both programs alike
+  (other tasks). Not yet explained: SynthBench's C loop costs 1.5 times
+  the game's own figure for the intro above (11.5 against 7.6 ms) -- the
+  comparison holds (the same machine, the same minute), the absolute
+  numbers wait for a game run with the new loop.
 - Memory: DOOMSND.DLS and its tables 3.2 MB while Built-in is on; four
   on/off cycles leave nothing behind (FS-UAE MusicBuiltinCycle: the same
   free memory at the end as without music; the PiStorm: +786 KB against

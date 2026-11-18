@@ -34,3 +34,7 @@ Echo "=== done ===" >>DEV:Test/auto.log
 Echo >DEV:Test/AutoDone done
 ; MEASURED 2026-11-18 on the host (the checksums every machine must give):
 ; MUSINTRO 45 s eb3240df, with 16 voices fbd11a28, MUSAMB10 60 s 305220d2.
+; FS-UAE (68040 JIT) the same day: all checksums right for both loops; its
+; times say nothing about a 68060 (the C and the 68060 loop cost the same
+; there). The A4000D (tools/hw/synth_bench_run.py): the 68060 loop -37% on
+; MUSINTRO, -33% on MUSAMB10 (docs/concept-dls-synth.md, Measured).
