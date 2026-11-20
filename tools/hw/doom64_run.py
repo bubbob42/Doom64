@@ -39,14 +39,15 @@ The program and data go to Work:Doom64; everything the run writes (log,
 library log, profile, shot) goes to RAM:Doom64Log while Doom64 runs and is
 copied to Work:Doom64 after it, before the done file. The game data
 (DOOM64.WAD) comes from dist/, where `gmake gog-data` put the player's own
-GOG copy; DOOM64.WAD goes up in
-4 MB pieces joined on the Amiga (a single 15 MB AmiAgent put dies with a
-broken pipe). Before a run NewMode/Blanker/DPMSManager get CTRL-C (CxBreak);
+GOG copy; every file goes up and comes back
+in segments of at most 50 KB (tools/hw/xfer.py; the user's standing rule of
+2026-11-20: whole transfers took Hamiller's network and the PiStorm down),
+the bigger ones joined on the Amiga. Before a run NewMode/Blanker/DPMSManager get CTRL-C (CxBreak);
 the run refuses to start while a blank screen is up or a GL program runs.
 The program's text ends up in Work:Doom64/<tag>.out, fetched to build/hw/;
 RadeonGL's own log (RadeonGLLog, the library's statistics) in <tag>-lib.log
-beside it (PiStorm3D ignores the variable). Files over 64 KB come back in
-64 KB parts (dist/Test/FileSplit on the Amiga, pauses between the parts).
+beside it (PiStorm3D ignores the variable). Files over 50 KB come back in
+50 KB parts (dist/Test/FileSplit on the Amiga, pauses between the parts).
 
 Uses RadeonGL's AmiAgent helper (docs/hw/a4000d/a4k.py; the token comes from
 ~/.claude.json and is never printed).
@@ -58,16 +59,17 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, '..', 'RadeonGL', 'docs', 'hw', 'a4000d'))
+sys.path.insert(0, HERE)     # xfer.py (python3 -I leaves the script's folder out)
 os.environ.setdefault('A4K_HOST', '192.168.2.69')
-from a4k import connect, libs_dirs, token, put_program, lib_drawer  # noqa: E402
+from a4k import connect, libs_dirs, token  # noqa: E402
 import amiga  # noqa: E402  (a4k put its folder on the path)
+from xfer import put, get, put_program, lib_drawer  # noqa: E402  (50 KB segments)
 
 DEST = 'Work:Doom64'
 LOG = 'RAM:Doom64Log'       # the run's output while it runs; copied to DEST after
 OUT = os.path.join(ROOT, 'build', 'hw')
 DIST = os.path.join(ROOT, 'dist', 'Doom64')
 BIN = os.environ.get('DBIN') or os.path.join(DIST, 'Doom64')
-PIECE = 4 * 1024 * 1024
 
 
 def connect_slow():
@@ -75,21 +77,8 @@ def connect_slow():
 
 
 def fetch_big(a, path):
-    """A file of the Amiga's in 64 KB parts with pauses (GLTron's runner: one
-    long read_file coincided with the A4000D's network dropping)."""
-    tool = os.path.join(ROOT, 'dist', 'Test', 'FileSplit')
-    a.write_file(DEST + '/FileSplit', open(tool, 'rb').read())
-    a.exec_command('Protect %s/FileSplit +rwed' % DEST, timeout=20)
-    rc, out = a.exec_command('%s/FileSplit "%s" 65536' % (DEST, path), timeout=60)
-    if rc != 0:
-        raise RuntimeError('FileSplit: %s' % out.strip())
-    n = int(out.strip().splitlines()[-1])
-    data = b''
-    for i in range(n):
-        data += a.read_file('%s.p%02d' % (path, i))
-        time.sleep(2)
-    a.exec_command('Delete >NIL: "%s.p#?"' % path, timeout=30)
-    return data
+    """a file of the Amiga's, in 50 KB segments (xfer.get; FileSplit kept in DEST)"""
+    return get(a, path, DEST + '/FileSplit')
 
 
 def amiga_size(a, path):
@@ -101,24 +90,14 @@ def amiga_size(a, path):
 
 
 def put_big(a, name):
-    """dist file -> DEST/name in PIECE-sized parts, joined by a short script"""
+    """dist file -> DEST/name, in 50 KB segments joined on the Amiga (xfer.put)"""
     data = open(os.path.join(DIST, name), 'rb').read()
     if amiga_size(a, '%s/%s' % (DEST, name)) == len(data):
         print('%s already there (%d bytes)' % (name, len(data)))
         return
-    parts = []
-    for i in range(0, len(data), PIECE):
-        p = '%s/up.p%02d' % (DEST, len(parts))
-        a.write_file(p, data[i:i + PIECE])
-        parts.append(p)
-        print('  %s part %d: %d bytes' % (name, len(parts), len(data[i:i + PIECE])))
-    script = 'Join %s AS "%s/%s"\nDelete >NIL: %s/up.p#?\n' % (' '.join(parts), DEST, name, DEST)
-    a.write_file(DEST + '/join', script.encode('latin-1'))
-    a.exec_command('Execute %s/join' % DEST, timeout=120)
-    got = amiga_size(a, '%s/%s' % (DEST, name))
-    if got != len(data):
-        raise SystemExit('%s: %d bytes on the Amiga, %d expected' % (name, got, len(data)))
-    print('%s joined (%d bytes)' % (name, got))
+    print('%s: %d bytes in %d segments' % (name, len(data), (len(data) + 51199) // 51200))
+    put(a, data, '%s/%s' % (DEST, name))
+    print('%s joined (%d bytes)' % (name, len(data)))
 
 
 def still_running(cx):
@@ -196,8 +175,8 @@ def main():
 
     a.exec_command('MakeDir >NIL: %s' % DEST, timeout=20)
     if os.environ.get('DUPLOAD', '1') != '0':
-        # sent once, kept under its checksum in DEST/bin and copied on the
-        # Amiga (RadeonGL's a4k.py, 2026-11-15: the A4000D's USB network
+        # sent once (in 50 KB segments), kept under its checksum in DEST/bin
+        # and copied on the Amiga (2026-11-15: the A4000D's USB network
         # dropped while runs sent their files)
         put_program(a, open(BIN, 'rb').read(), DEST + '/Doom64', DEST + '/bin')
         print('program in place')
@@ -294,14 +273,14 @@ def main():
             print('no screenshot', e)
     try:
         # not done: the log is still in RAM: (the copy comes after the program)
-        data = a.read_file('%s/%s.out' % (DEST if done else LOG, tag))
+        data = fetch_big(a, '%s/%s.out' % (DEST if done else LOG, tag))
         open(os.path.join(OUT, tag + '.out'), 'wb').write(data)
         print('=== %s.out' % tag)
         print(data.decode('latin-1').replace('\r', '\n'))
     except Exception as e:
         print('no output', e)
     try:
-        data = connect_slow().read_file('%s/%s-lib.log' % (DEST, tag))
+        data = fetch_big(connect_slow(), '%s/%s-lib.log' % (DEST, tag))
         open(os.path.join(OUT, tag + '-lib.log'), 'wb').write(data)
         print('=== %s-lib.log (%d bytes)' % (tag, len(data)))
         print(data.decode('latin-1').replace('\r', '\n')[-3000:])

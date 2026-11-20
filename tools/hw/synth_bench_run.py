@@ -28,6 +28,7 @@ if 'A4K_HOST' not in os.environ:
     raise SystemExit(__doc__)
 sys.path.insert(0, HERE)
 import doom64_run  # noqa: E402  (puts a4k on the path; quit_blankers)
+from xfer import put, get  # noqa: E402  (50 KB segments)
 from a4k import connect  # noqa: E402
 
 DIR = 'RAM:SynthBench'
@@ -59,7 +60,7 @@ def main():
 
     a.exec_command('MakeDir >NIL: %s' % DIR, timeout=20)
     for p in progs:
-        a.write_file('%s/%s' % (DIR, p), open(os.path.join(ROOT, 'dist', 'Test', p), 'rb').read())
+        put(a, open(os.path.join(ROOT, 'dist', 'Test', p), 'rb').read(), '%s/%s' % (DIR, p))
         a.exec_command('Protect %s/%s +rwed' % (DIR, p), timeout=20)
     script = ['Stack 20000', 'Delete >NIL: %s/out' % DIR]
     for r in range(rounds):
@@ -71,7 +72,7 @@ def main():
     a.write_file('%s/run' % DIR, ('\n'.join(script) + '\n').encode('latin-1'))
     try:
         rc, out = a.exec_command('Execute %s/run' % DIR, timeout=900)
-        text = a.read_file('%s/out' % DIR)
+        text = get(a, '%s/out' % DIR, '%s/FileSplit' % DIR)
         if isinstance(text, bytes):
             text = text.decode('latin-1')
     finally:
