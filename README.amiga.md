@@ -11,7 +11,7 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. The upstream `README.md` is the
 engine's own documentation.
 
-Status: 0.10 released. Plays on real hardware -- an A4000D with
+Status: 0.11 released. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
 FS-UAE on RadeonGL's null card. The remaster's sound effects play through
 Paula or AHI; the music by default in the same mixer (Music: Built-in,
