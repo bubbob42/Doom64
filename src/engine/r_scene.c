@@ -37,6 +37,9 @@ CVAR_EXTERNAL(i_interpolateframes);
 CVAR_EXTERNAL(r_fog);
 CVAR_EXTERNAL(r_rendersprites);
 CVAR_EXTERNAL(st_flashoverlay);
+#ifdef DOOM64_AMIGA
+CVAR_EXTERNAL(r_nearclip);
+#endif
 
 //
 // ProcessWalls
@@ -484,7 +487,14 @@ static void SetupFog(void) {
 void R_SetViewMatrix(void) {
 	dglMatrixMode(GL_PROJECTION);
 	dglLoadIdentity();
+#ifdef DOOM64_AMIGA
+	/* the world only: the sky draws without the depth test (r_nearclip,
+	 * r_main.c) */
+	dglViewFrustum(video_width, video_height, r_fov.value,
+		r_nearclip.value >= 0.1f && r_nearclip.value <= 16.0f ? r_nearclip.value : 5.0f);
+#else
 	dglViewFrustum(video_width, video_height, r_fov.value, 0.1f);
+#endif
 	dglMatrixMode(GL_MODELVIEW);
 	dglLoadIdentity();
 	dglRotatef(-TRUEANGLES(viewpitch), 1.0f, 0.0f, 0.0f);

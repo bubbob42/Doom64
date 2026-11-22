@@ -81,6 +81,15 @@ unsigned int    glBindCalls = 0;
 boolean        bRenderSky = false;
 
 CVAR(r_fov, 74.0);
+#ifdef DOOM64_AMIGA
+/* the near clipping plane in map units. Upstream's 0.1 leaves a 16-bit depth
+ * buffer (RadeonGL, every MiniGL) a step of d*d/6554 units at distance d: a
+ * switch quad 2 units in front of its wall fought the wall from ~115 units on
+ * (the user's flicker on Hamiller, 2026-11-22). At 5 a step at 500 units is
+ * 0.8; the player's radius keeps walls more than 12 units from the eye.
+ * 0.1 = upstream (A/B) */
+CVAR(r_nearclip, 5.0);
+#endif
 CVAR(r_fillmode, 1);
 CVAR(r_fog, 1);
 CVAR(r_wipe, 1);
@@ -1069,6 +1078,9 @@ void R_RenderPlayerView(player_t* player) {
 
 void R_RegisterCvars(void) {
 	CON_CvarRegister(&r_fov);
+#ifdef DOOM64_AMIGA
+	CON_CvarRegister(&r_nearclip);
+#endif
     CON_CvarRegister(&r_fillmode);
 	CON_CvarRegister(&r_fog);
 	CON_CvarRegister(&r_filter);
