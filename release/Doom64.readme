@@ -2,13 +2,13 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      0.10
+Version:      0.11
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  0.10  --  18.11.2026
+Doom 64 for AmigaOS  --  0.11  --  22.11.2026
 
 
 WHAT IT IS
@@ -107,6 +107,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.11 switches on walls no longer flicker on RadeonGL
 0.10 the music: played by the game itself from DOOMSND.DLS through Paula
      or AHI (the default), or as MIDI to an mt32-pi (GOGExtract makes and
      sends its SoundFont); a joystick or CD32 pad; AHI on both sides in
