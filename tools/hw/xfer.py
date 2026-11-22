@@ -74,8 +74,11 @@ def put(a, data, path):
         for g in range(0, len(parts), FANIN):
             src = parts[g:g + FANIN]
             dst = '"%s"' % base if last else 'xfer.g%d_%03d' % (level, g // FANIN)
-            lines.append('Join %s AS %s' % (' '.join(src), dst))
-            lines.append('Delete >NIL: %s QUIET' % ' '.join(src))
+            # C: by name: after the CD the shell tries the drawer first, and
+            # Hamiller's Work:Doom64 holds an old script called "join" (shell:
+            # "Join: file is not executable", nothing joined; 2026-11-22)
+            lines.append('C:Join %s AS %s' % (' '.join(src), dst))
+            lines.append('C:Delete >NIL: %s QUIET' % ' '.join(src))
             out.append(dst)
         a.write_file(d + 'xfer.join', ('\n'.join(lines) + '\n').encode('latin-1'))
         a.exec_command('Execute "%sxfer.join"' % d, timeout=60 + len(data) // 100000)
