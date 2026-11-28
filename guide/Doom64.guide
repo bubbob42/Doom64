@@ -1,12 +1,12 @@
 @database "Doom64.guide"
-@$VER: Doom64.guide 0.11 (22.11.2026)
+@$VER: Doom64.guide 1.0 (28.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); Doom 64 EX+ by Samuel Villarreal, Adam Bilbrough and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "Doom 64 for AmigaOS"
 
-@{b}Doom 64 for AmigaOS 0.11@{ub} -- DOOM 64 in 3D, on minigl.library
+@{b}Doom 64 for AmigaOS 1.0@{ub} -- DOOM 64 in 3D, on minigl.library
 
 DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought
 it back. This is Doom 64 EX+, the PC engine for the remaster's data, ported
@@ -44,12 +44,15 @@ or 68882 does not have; it runs on a 68040 too, and on a PiStorm's Emu68.
 
   @{b}RadeonGL@{ub} 0.11 or later, for an ATI Radeon 8500 to 9250 (R200)
   behind a PCI bridge (Mediator, Prometheus, G-REX). RadeonGL 0.12 adds
-  vertical sync without a torn wedge at the top of the picture.
+  vertical sync without a torn wedge at the top of the picture, 0.14 the
+  default Display Sync at full speed, 0.17 the walls that mirror their
+  texture.
 
   @{b}PiStorm3D@{ub} 30.0, the PiStorm's library for its VideoCore.
 
-@{b}Memory@{ub}: about 30 MB of fast memory in a level (a PiStorm uses
-about 56 MB, PiStorm3D's own buffers included).
+@{b}Memory@{ub}: about 33 MB of fast memory in a level, 3.5 MB more with
+the built-in music (a PiStorm uses about 70 MB, PiStorm3D's own buffers
+included).
 
 @{b}Sound@{ub}: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
 sound card. Give AHI's unit 0 two channels or more (AHI's preferences):
@@ -335,7 +338,8 @@ The settings, for the console or the Shell (-setvars s_midi 1):
 
     s_midi            0 off, 1 an mt32-pi, 2 General MIDI, 3 built-in (3)
     s_midisoundfont   DOOMSND.SF2's number on the mt32-pi (1)
-    s_midicluster     the camd.library cluster (out.0: the serial port)
+    s_midicluster     the camd.library cluster (out.0: the serial port; a
+                      sound card's MIDI synth has a cluster of its own)
 
 The serial port then belongs to the music: Doom64Trace=1, the serial
 trace, cannot share it.
@@ -407,8 +411,8 @@ engine cannot play: the title stays on screen until you press a key.
 @{b}Joysticks and pads@{ub}: only in the joystick port, and only as a
 digital stick (see @{"Keys" link Keys}).
 
-@{b}RadeonGL@{ub} has no GL_MIRRORED_REPEAT: walls that mirror their
-texture repeat it instead.
+@{b}RadeonGL@{ub} before 0.17 has no GL_MIRRORED_REPEAT: walls that
+mirror their texture repeat it instead.
 
 There is no network play.
 @endnode
@@ -462,6 +466,9 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+1.0 (28.11.2026)  the first full release: the game as in 0.11, this guide
+                  brought up to date (RadeonGL 0.17 or later mirrors the
+                  walls that mirror their texture; the memory it takes)
 0.11 (22.11.2026) switches on walls no longer flicker on RadeonGL (the
                   near plane further out, r_nearclip 5)
 0.10 (18.11.2026) the music: played by the game itself from DOOMSND.DLS

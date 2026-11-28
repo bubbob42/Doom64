@@ -11,7 +11,7 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. The upstream `README.md` is the
 engine's own documentation.
 
-Status: 0.11 released. Plays on real hardware -- an A4000D with
+Status: 1.0 released. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
 FS-UAE on RadeonGL's null card. The remaster's sound effects play through
 Paula or AHI; the music by default in the same mixer (Music: Built-in,
@@ -119,7 +119,8 @@ Amiga program against it on 127.0.0.1:2121 -- never the real mt32-pi.
   wedge; 0.13 adds GL_ARB_multitexture, and Doom 64 then lights the world
   with a second texture unit as on the PC (one small env texture per light
   colour, no mid-frame texture updates: 48 fps against 42 with upstream's
-  update on the A4000D)
+  update on the A4000D); 0.17 takes GL_MIRRORED_REPEAT, which the port
+  probes per context (`amiga_mirror_wrap`; GL_REPEAT before)
 - Sound: Paula (the default) or AHI (unit 0)
 
 ## Running
@@ -160,9 +161,13 @@ they cost the next 10-15 s of play a third of the frame rate). Measured:
 the screen 0.17-0.22 s on the PiStorm, 0.23-0.25 s on the A4000D, the
 textures ~0.45 s more on the PiStorm, ~5.6 s on the A4000D (its 68060
 decodes the remaster's PNGs). The log has `[mem]` lines: memory in
-use at the start, the level, a screen change and `-quitafter` (A4000D:
-about 27 MB in a level; PiStorm: about 56 MB, PiStorm3D's own buffers
-included).
+use at the start, the level, a screen change and `-quitafter` -- the
+whole system's AvailMem since the start, the library's allocations
+included (A4000D: about 33 MB in a level, 36.5 MB in the intro with the
+built-in music's 3.1 MB bank; PiStorm: about 70 MB, PiStorm3D's own
+buffers included). Over many restarts of a level it stays flat with
+RadeonGL (`test/auto/MemCreep`); the PiStorm's small growth (~1 KB a
+restart after the first few) is PiStorm3D's.
 
 Display sync (no tearing by default):
 
