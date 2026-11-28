@@ -466,9 +466,11 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
-1.0 (28.11.2026)  the first full release: the game as in 0.11, this guide
-                  brought up to date (RadeonGL 0.17 or later mirrors the
-                  walls that mirror their texture; the memory it takes)
+1.0 (28.11.2026)  the first full release: Options > Sound shows Sound
+                  Output and Music in full (they ran off the screen);
+                  this guide brought up to date (RadeonGL 0.17 or later
+                  mirrors the walls that mirror their texture; the
+                  memory it takes)
 0.11 (22.11.2026) switches on walls no longer flicker on RadeonGL (the
                   near plane further out, r_nearclip 5)
 0.10 (18.11.2026) the music: played by the game itself from DOOMSND.DLS

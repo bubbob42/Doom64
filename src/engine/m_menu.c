@@ -2695,13 +2695,26 @@ menu_t SoundDef = {
 	SoundMenu,
 	M_DrawSound,
 	"Sound",
+#ifdef DOOM64_AMIGA
+	/* Video's place and scale: at upstream's 96,60 and 1.0 (a 320-unit
+	 * wide menu) the values of the Amiga's lines at x + 176 ran off the
+	 * right edge ("Paula" cut, "General MIDI" as "Gene"; the user on
+	 * Hamiller, 2026-11-28). At 0.65 the menu is 492 units wide and
+	 * "General MIDI" ends near 456. */
+	136,80,
+#else
 	96,60,
+#endif
 	0,
 	false,
 	SoundDefault,
 	-1,
 	0,
+#ifdef DOOM64_AMIGA
+	0.65f,
+#else
 	1.0f,
+#endif
 	NULL,
 	SoundBars
 };
