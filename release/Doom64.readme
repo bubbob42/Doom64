@@ -2,13 +2,13 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      0.11
+Version:      1.0
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  0.11  --  22.11.2026
+Doom 64 for AmigaOS  --  1.0  --  28.11.2026
 
 
 WHAT IT IS
@@ -19,8 +19,9 @@ remaster's data, ported to AmigaOS 3.x as a minigl.library 29.1 program:
 the same binary runs with RadeonGL on an R200 Radeon and with PiStorm3D on
 a PiStorm. Paula sound by default (the remaster's own effects), AHI as an
 option; the music played by the game itself from the remaster's own
-DOOMSND.DLS, or as MIDI to an mt32-pi; a joystick or CD32 pad; the screen
-mode, depth and display sync change from the menu at once.
+DOOMSND.DLS, or as MIDI to an mt32-pi or a General MIDI module; a
+joystick or CD32 pad; the screen mode, depth and display sync change from
+the menu at once.
 
 THE GAME IS NOT IN THIS ARCHIVE. Doom 64 plays the files of your own copy
 of the 2020 remaster of DOOM 64 (GOG, Steam or Epic): DOOM64.WAD,
@@ -33,16 +34,16 @@ REQUIREMENTS
 
 - AmigaOS 3.1 or newer; a 68040 or 68060 with FPU (the program is 68060
   code; it also runs on a PiStorm's Emu68)
-- minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later
-  (driver/video/RadeonGL) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
-  PiStorm3D 30.0 on a PiStorm
-- about 30 MB of fast memory, 3.5 MB more for the built-in music (a
-  PiStorm uses about 56 MB)
+- minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later, 0.17 or
+  later recommended (driver/video/RadeonGL) for a Radeon 8500, 9000,
+  9100, 9200 or 9250, or PiStorm3D 30.0 on a PiStorm
+- about 33 MB of fast memory, 3.5 MB more for the built-in music (a
+  PiStorm uses about 70 MB)
 - the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf, or GOG's
   offline installer of it (GOGExtract's window needs ReAction, AmigaOS
   3.5+; on 3.1 it works from the Shell; about 46 MB free on the disk)
 - sound: Paula (the default) or AHI; music: built-in (the default) or
-  MIDI through camd.library to an mt32-pi
+  MIDI through camd.library to an mt32-pi or a General MIDI module
 
 
 INSTALLATION
@@ -60,7 +61,7 @@ Doom64.guide is the manual.
 SPEED
 
 MAP01, 640 x 480, a camera tour: A4000D (68060/50, Radeon 9200, RadeonGL
-0.12) about 50 frames a second with vertical sync; A1200 with a PiStorm
+0.14) about 53 frames a second without tearing; A1200 with a PiStorm
 CM4 and PiStorm3D 58 to 59 with its own present on a 60 Hz display (the
 display's limit), about 110 without sync.
 
@@ -72,7 +73,10 @@ KNOWN LIMITS
 - The remaster's demos (Nintendo 64 format) are not played.
 - Joysticks and pads only in the joystick port, as a digital stick; no
   network play.
-- RadeonGL has no mirrored texture repeat: such walls repeat their texture.
+- General MIDI: the remaster's sounds replaced by a first, not yet tuned
+  choice of GM instruments; an mt32-pi with the SoundFont comes closer.
+- RadeonGL before 0.17 has no mirrored texture repeat: such walls repeat
+  their texture.
 
 
 CREDITS
@@ -107,6 +111,8 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+1.0  the first full release: the game as in 0.11, the manual brought up
+     to date
 0.11 switches on walls no longer flicker on RadeonGL
 0.10 the music: played by the game itself from DOOMSND.DLS through Paula
      or AHI (the default), or as MIDI to an mt32-pi (GOGExtract makes and
