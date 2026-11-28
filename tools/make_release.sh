@@ -22,11 +22,15 @@
 # staged tree is checked for them before anything is packed.
 #
 # Layout (GLTron's grid, which follows GLQuake's release that the user had
-# aligned): columns centred on x 72, 184, 316, images bottom-aligned on y 68
-# (the size Workbench 3.2 shows: the GlowIcon's), so the labels share a line.
-#   release drawer Doom64:    Install        Doom64.guide   COPYING
-#   installed drawer Doom64:  Doom64         Doom64.guide
-# Windows: inner 408 (three columns) or 252 (two) x 108, plus the borders;
+# aligned): columns centred on x 72, 184, 296, 408 (112 apart), images
+# bottom-aligned on y 68 (the size Workbench 3.2 shows: the GlowIcon's), so
+# the labels share a line.
+#   release drawer Doom64:    Install   Doom64.guide   Doom64.readme   COPYING
+#   installed drawer Doom64:  Doom64    Doom64.guide
+# The Aminet readme sits in the release drawer as RadeonGL's does: readable
+# before anything is installed (the user, 2026-11-28: "doom64 lacks an
+# aminet readme inside the archive").
+# Windows: inner 480 (four columns) or 252 (two) x 108, plus the borders;
 # both fit a 640 x 256 PAL screen; "show only icons" (the drawers Files,
 # Icons and Source have none).
 set -e
@@ -59,6 +63,8 @@ cp package/Install "$D/Install"
 cp amiga/icons/Install.info "$D/Install.info"
 cp guide/Doom64.guide "$D/Doom64.guide"
 cp amiga/icons/guide.info "$D/Doom64.guide.info"
+sed -e "s/@VERSION@/$VER/g" -e "s/@DATE@/$VDATE/g" package/Doom64.readme > "$D/Doom64.readme"
+cp amiga/icons/text.info "$D/Doom64.readme.info"
 cp COPYING "$D/COPYING"
 cp amiga/icons/text.info "$D/COPYING.info"
 cp amiga/icons/Doom64Drawer.info "$D/Icons/Doom64Drawer.info"   # the installed drawer's
@@ -82,9 +88,10 @@ chmod 755 "$F/Doom64" "$F/GOGExtract"
 P="python3 -I tools/set_icon_pos.py"
 $P "$D/Install.info"        --center-x  72 23     # glow 45 x 45
 $P "$D/Doom64.guide.info"   --center-x 184 26     # glow 38 x 42
-$P "$D/COPYING.info"        --center-x 316 26     # glow 38 x 42
+$P "$D/Doom64.readme.info"  --center-x 296 26     # glow 38 x 42
+$P "$D/COPYING.info"        --center-x 408 26     # glow 38 x 42
 $P "$F/Doom64.info"         --center-x  72 22     # glow 46 x 46 (Mason's)
-$P "$STAGE/Doom64.info"     --no-pos --window  80 40 430 142 --show-icons
+$P "$STAGE/Doom64.info"     --no-pos --window  60 40 502 142 --show-icons
 $P "$D/Icons/Doom64Drawer.info" --no-pos --window 120 70 274 142 --show-icons
 
 if [ $STAGEONLY = 1 ]; then
@@ -148,5 +155,5 @@ if [ $TESTARC = 1 ]; then
 fi
 mkdir -p release
 cp "$STAGE/Doom64.lha" release/Doom64.lha
-sed -e "s/@VERSION@/$VER/g" -e "s/@DATE@/$VDATE/g" package/Doom64.readme > release/Doom64.readme
+cp "$D/Doom64.readme" release/Doom64.readme   # the same file as in the archive
 echo "make_release: release/Doom64.lha, Doom64 $VER ($(ls -l release/Doom64.lha | awk '{print $5}') bytes), release/Doom64.readme"
