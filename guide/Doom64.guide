@@ -468,6 +468,9 @@ The Amiga port: Marcus Gerards.
 
 1.0 (28.11.2026)  the first full release: Options > Sound shows Sound
                   Output and Music in full (they ran off the screen);
+                  no mouse pointer on the game's screen (the menus go
+                  by the keys or a joystick); the archive's icons
+                  spaced for larger fonts;
                   this guide brought up to date (RadeonGL 0.17 or later
                   mirrors the walls that mirror their texture; the
                   memory it takes)

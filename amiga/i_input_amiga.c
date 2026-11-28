@@ -14,9 +14,10 @@
  * The mouse wheel arrives as raw keys 0x7A/0x7B (NewMouse).
  *
  * Mouse: while the game grabs it (I_UpdateGrab: a level, no menu, no
- * demo) the pointer is hidden and the window reports deltas
- * (IDCMP_DELTAMOVE); otherwise the pointer is shown and its position in
- * the window feeds mouse_x/mouse_y for the menu mouse.
+ * demo) the window reports deltas (IDCMP_DELTAMOVE); otherwise the
+ * pointer's position in the window feeds mouse_x/mouse_y for the menu
+ * mouse. On a screen of its own the pointer never shows; in a window
+ * except in play (PointerWanted).
  *
  * Ctrl-C to the program and the window's close gadget quit through
  * I_Quit, which saves the configuration and closes the GL screen
@@ -77,7 +78,8 @@ void Amiga_VideoSwap(void);
 
 static struct Window *win;
 static int grabbed;
-static int buttons;             /* 1 left, 2 middle, 4 right (upstream's order) */
+static int ptr_shown = -1;      /* the window's pointer: 1 Intuition's, 0 none, -1 not set yet */
+static int buttons;            /* 1 left, 2 middle, 4 right (upstream's order) */
 static int last_buttons;
 static long acc_dx, acc_dy;     /* deltas since the last tic */
 static unsigned int wheel_up_tic, wheel_down_tic;
@@ -174,6 +176,28 @@ static void SetIdcmp(void)
 		ModifyIDCMP(win, BASE_IDCMP | (grabbed ? IDCMP_DELTAMOVE : 0));
 }
 
+/* On a screen of its own never a pointer: not while the game loads, on
+ * the title, in the intro, in play or in the menus (the user, 2026-11-28:
+ * "mouse pointer is still showing during load and in intro", then "the
+ * mouse does not work in menus at all, hide the damn pointer"). In a
+ * window on the Workbench it shows except in play, as before (the mouse
+ * also leaves the window there). The own present (PiStorm) pans only
+ * while it is hidden. */
+static int PointerWanted(void)
+{
+	if (grabbed)
+		return 0;
+	return Amiga_VideoInWindow();
+}
+
+static void SetPointerShown(int show)
+{
+	if (win == NULL || show == ptr_shown)
+		return;
+	ptr_shown = show;
+	Amiga_VideoPointer(!show);
+}
+
 void Amiga_InputAttach(struct Window *w)
 {
 	if (KeymapBase == NULL)
@@ -187,14 +211,19 @@ void Amiga_InputAttach(struct Window *w)
 	win->Flags |= WFLG_RMBTRAP;
 	Permit();
 	window_focused = true;
+	/* a new window shows Intuition's pointer: hidden at once, before the
+	 * loading screen's first frame */
+	ptr_shown = -1;
+	SetPointerShown(PointerWanted());
 }
 
 void Amiga_InputDetach(void)
 {
 	if (win == NULL)
 		return;
-	if (grabbed)
+	if (ptr_shown == 0)
 		Amiga_VideoPointer(0);
+	ptr_shown = -1;
 	grabbed = 0;
 	ModifyIDCMP(win, 0);
 	win = NULL;
@@ -479,14 +508,13 @@ boolean I_UpdateGrab(void)
 		return false;
 	if (grab && !grabbed) {
 		grabbed = 1;
-		Amiga_VideoPointer(1);  /* no pointer while playing */
 		SetIdcmp();
 		acc_dx = acc_dy = 0;
 	} else if (!grab && grabbed) {
 		grabbed = 0;
-		Amiga_VideoPointer(0);
 		SetIdcmp();
 	}
+	SetPointerShown(PointerWanted());       /* no pointer while playing */
 	return grabbed ? true : false;
 }
 

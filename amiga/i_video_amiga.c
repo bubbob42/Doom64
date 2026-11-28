@@ -285,6 +285,12 @@ void Amiga_VideoPointer(int hide)
 		mglClearPointer();
 }
 
+/* in a window on the Workbench (not a screen of its own) */
+int Amiga_VideoInWindow(void)
+{
+	return InWindow;
+}
+
 static void SetFlipVar(void)
 {
 	if (flip_had < 0)

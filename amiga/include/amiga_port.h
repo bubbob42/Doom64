@@ -61,6 +61,8 @@ void Amiga_VideoShutdown(void);
 /* the game's pointer: hidden while playing (MiniGL's empty pointer, or
  * the own present's on PiStorm3D) */
 void Amiga_VideoPointer(int hide);
+/* in a window on the Workbench (i_input_amiga.c: the pointer stays there) */
+int Amiga_VideoInWindow(void);
 /* Options > Video (m_menu.c): the library's screen modes, sorted (returns
  * how many); Display Sync as one choice of four (0 off, 1 vsync, 2 steady,
  * 3 three buffers); the size and depth running now */

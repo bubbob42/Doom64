@@ -189,9 +189,12 @@ newest there is: it draws straight into the screen on display. There Doom
 64 renders into a bitmap of its own, copies each frame into the hidden half
 of a screen twice as tall and pans the display onto it
 (`amiga/panflip_amiga.c`): 58-59 fps on a 60 Hz output, no tearing. While
-Intuition's pointer is shown (menus, the title) it does not pan but copies
-into the half on display: VideoCore.card 1.5's hardware pointer stays in
-the screen while the view jumps, and it flickered across the screen. Where
+Intuition's pointer is shown it does not pan but copies into the half on
+display: VideoCore.card 1.5's hardware pointer stays in the screen while
+the view jumps, and it flickered across the screen. Since 1.0 Doom 64's
+own screen shows no pointer at all (no menu mouse: Show Cursor and Cursor
+Scale are out of Options > Setup, `m_menumouse` stays 0), so it pans
+throughout; only a window on the Workbench shows the pointer outside play. Where
 Picasso96API.library is there the screen opens without the mouse sprite
 (P96SA_NoSprite) -- the card's pointer ignored the blank pointer while
 playing -- and then pans in the menus too. Its mode is the display

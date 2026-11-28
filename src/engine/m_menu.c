@@ -237,11 +237,21 @@ CVAR_CMD(m_menufadetime, 0) {
 	}
 }
 
+#ifdef DOOM64_AMIGA
+/* Amiga: no menu mouse (the user, 2026-11-28: "the mouse does not work in
+ * menus at all ... switch it off and remove it from options"): Show Cursor
+ * and Cursor Scale are not in Options > Setup, m_menumouse stays 0 */
+CVAR_CMD(m_menumouse, 0) {
+	cvar->value = 0;     /* an older config.cfg's 1 too */
+	itemSelected = -1;
+}
+#else
 CVAR_CMD(m_menumouse, 1) {
 	if (cvar->value <= 0) {
 		itemSelected = -1;
 	}
 }
+#endif
 
 CVAR_CMD(m_cursorscale, 8) {
 	if (cvar->value < 0) {
@@ -1013,9 +1023,11 @@ enum {
 	misc_header1,
 	misc_menufade,
 	misc_empty1,
+#ifndef DOOM64_AMIGA
 	misc_menumouse,
 	misc_cursorsize,
 	misc_empty2,
+#endif
 	misc_header2,
 	misc_jump,
 	misc_autorun,
@@ -1045,9 +1057,11 @@ menuitem_t MiscMenu[] = {
 	{-1,"Menu Options",0 },
 	{3,"Menu Fade Speed",M_MiscChoice, 'm' },
 	{-1,"",0 },
+#ifndef DOOM64_AMIGA
 	{2,"Show Cursor:",M_MiscChoice, 'h'},
 	{3,"Cursor Scale:",M_MiscChoice,'u'},
 	{-1,"",0 },
+#endif
 	{-1,"Gameplay",0 },
 	{2,"Jumping:",M_MiscChoice, 'j'},
 	{2,"Always Run:",M_MiscChoice, 'z' },
@@ -1076,9 +1090,11 @@ char* MiscHints[misc_end] = {
 	NULL,
 	"change transition speeds between switching menus",
 	NULL,
+#ifndef DOOM64_AMIGA
 	"enable menu cursor",
 	"set the size of the menu cursor",
 	NULL,
+#endif
 	NULL,
 	"toggle the ability to jump",
 	"enable autorun",
@@ -1105,7 +1121,11 @@ char* MiscHints[misc_end] = {
 
 menudefault_t MiscDefault[] = {
 	{ &m_menufadetime, 0 },
+#ifdef DOOM64_AMIGA
+	{ &m_menumouse, 0 },
+#else
 	{ &m_menumouse, 1 },
+#endif
 	{ &m_cursorscale, 8 },
 	{ &p_allowjump, 0 },
 	{ &p_autorun, 1 },
@@ -1127,7 +1147,9 @@ menudefault_t MiscDefault[] = {
 
 menuthermobar_t SetupBars[] = {
 	{ misc_empty1, 80, &m_menufadetime },
+#ifndef DOOM64_AMIGA
 	{ misc_empty2, 50, &m_cursorscale },
+#endif
 	{ -1, 0 }
 };
 
@@ -1174,6 +1196,7 @@ void M_MiscChoice(int choice) {
 		}
 		break;
 
+#ifndef DOOM64_AMIGA
 	case misc_cursorsize:
 		if (choice) {
 			if (m_cursorscale.value < 50) {
@@ -1196,6 +1219,7 @@ void M_MiscChoice(int choice) {
 	case misc_menumouse:
 		M_SetOptionValue(choice, 0, 1, 1, &m_menumouse);
 		break;
+#endif
 
 	case misc_jump:
 		M_SetOptionValue(choice, 0, 1, 1, &p_allowjump);
@@ -1272,11 +1296,13 @@ void M_DrawMisc(void) {
 		M_DrawThermo(MiscDef.x, MiscDef.y + LINEHEIGHT * (y + 1), 80, m_menufadetime.value);
 	}
 
+#ifndef DOOM64_AMIGA
 	if (currentMenu->menupageoffset <= misc_cursorsize + 1 &&
 		(misc_cursorsize + 1) - currentMenu->menupageoffset < currentMenu->numpageitems) {
 		y = misc_cursorsize - currentMenu->menupageoffset;
 		M_DrawThermo(MiscDef.x, MiscDef.y + LINEHEIGHT * (y + 1), 50, m_cursorscale.value);
 	}
+#endif
 
 #define DRAWMISCITEM(a, b, c) \
     if(currentMenu->menupageoffset <= a && \
@@ -1287,7 +1313,9 @@ void M_DrawMisc(void) {
             c[(int)b]); \
     }
 
+#ifndef DOOM64_AMIGA
 	DRAWMISCITEM(misc_menumouse, m_menumouse.value, msgNames);
+#endif
 	DRAWMISCITEM(misc_jump, p_allowjump.value, msgNames);
 	DRAWMISCITEM(misc_context, p_usecontext.value, mapdisplaytype);
 	DRAWMISCITEM(misc_wipe, r_wipe.value, msgNames);

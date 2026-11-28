@@ -112,7 +112,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 HISTORY
 
 1.0  the first full release: Options > Sound shows its values in full;
-     the manual brought up to date
+     no mouse pointer on the game's screen; the manual brought up to date
 0.11 switches on walls no longer flicker on RadeonGL
 0.10 the music: played by the game itself from DOOMSND.DLS through Paula
      or AHI (the default), or as MIDI to an mt32-pi (GOGExtract makes and
