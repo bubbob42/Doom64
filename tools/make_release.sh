@@ -21,17 +21,21 @@
 # config.cfg the tests leave there -- so the package is a NAMED list, and the
 # staged tree is checked for them before anything is packed.
 #
-# Layout (GLTron's grid, which follows GLQuake's release that the user had
-# aligned): columns centred on x 72, 184, 296, 408 (112 apart), images
-# bottom-aligned on y 68 (the size Workbench 3.2 shows: the GlowIcon's), so
-# the labels share a line.
+# Layout: the columns sized for the labels at 11 pixels a letter (Hamiller's
+# icon font, MEASURED 2026-11-28: "Install" 78 px; at the old 112-pixel
+# pitch, sized for Topaz 8, "Doom64.guide" and "Doom64.readme" overlapped),
+# 20 px from the frame and 24 px between labels (memory drawer-layout-
+# measured): centres x 59, 187, 349, 483; images bottom-aligned on y 68
+# (the size Workbench 3.2 shows: the GlowIcon's), so the labels share a
+# line. The guide's icon is installed as it is, so its column (187) is the
+# same in both drawers.
 #   release drawer Doom64:    Install   Doom64.guide   Doom64.readme   COPYING
 #   installed drawer Doom64:  Doom64    Doom64.guide
 # The Aminet readme sits in the release drawer as RadeonGL's does: readable
 # before anything is installed (the user, 2026-11-28: "doom64 lacks an
 # aminet readme inside the archive").
-# Windows: inner 480 (four columns) or 252 (two) x 108, plus the borders;
-# both fit a 640 x 256 PAL screen; "show only icons" (the drawers Files,
+# Windows: inner 542 (four columns) or 273 (two) x 108, plus the borders
+# (left 4, right 18 on 3.2.3); both fit a 640 x 256 PAL screen; "show only icons" (the drawers Files,
 # Icons and Source have none).
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,13 +90,13 @@ find "$STAGE" -type f -exec chmod 644 {} +
 chmod 755 "$F/Doom64" "$F/GOGExtract"
 
 P="python3 -I tools/set_icon_pos.py"
-$P "$D/Install.info"        --center-x  72 23     # glow 45 x 45
-$P "$D/Doom64.guide.info"   --center-x 184 26     # glow 38 x 42
-$P "$D/Doom64.readme.info"  --center-x 296 26     # glow 38 x 42
-$P "$D/COPYING.info"        --center-x 408 26     # glow 38 x 42
-$P "$F/Doom64.info"         --center-x  72 22     # glow 46 x 46 (Mason's)
-$P "$STAGE/Doom64.info"     --no-pos --window  60 40 502 142 --show-icons
-$P "$D/Icons/Doom64Drawer.info" --no-pos --window 120 70 274 142 --show-icons
+$P "$D/Install.info"        --center-x  59 23     # glow 45 x 45
+$P "$D/Doom64.guide.info"   --center-x 187 26     # glow 38 x 42
+$P "$D/Doom64.readme.info"  --center-x 349 26     # glow 38 x 42
+$P "$D/COPYING.info"        --center-x 483 26     # glow 38 x 42
+$P "$F/Doom64.info"         --center-x  59 22     # glow 46 x 46 (Mason's)
+$P "$STAGE/Doom64.info"     --no-pos --window  40 40 564 142 --show-icons
+$P "$D/Icons/Doom64Drawer.info" --no-pos --window 120 70 295 142 --show-icons
 
 if [ $STAGEONLY = 1 ]; then
 	rm -rf dist/Release/Doom64 dist/Release/Doom64.info
