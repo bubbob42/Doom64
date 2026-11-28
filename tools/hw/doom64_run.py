@@ -81,6 +81,16 @@ def fetch_big(a, path):
     return get(a, path, DEST + '/FileSplit')
 
 
+def drop(a, path):
+    """a run's file deleted on the Amiga once it is on the Mac: every tag's
+    .out/-lib.log/.prof/shots used to stay in DEST for good (4,000+ files
+    left in one drawer ran Workbench out of chip RAM, MiniGL 2026-11-25)"""
+    try:
+        a.exec_command('Delete >NIL: "%s" QUIET' % path, timeout=20)
+    except Exception as e:
+        print('  left on the Amiga:', path, e)
+
+
 def amiga_size(a, path):
     rc, out = a.exec_command('List "%s" LFORMAT "%%L"' % path, timeout=20)
     try:
@@ -275,22 +285,30 @@ def main():
         # not done: the log is still in RAM: (the copy comes after the program)
         data = fetch_big(a, '%s/%s.out' % (DEST if done else LOG, tag))
         open(os.path.join(OUT, tag + '.out'), 'wb').write(data)
+        if done:
+            # not done: the run may still be writing it in RAM:
+            drop(a, '%s/%s.out' % (DEST, tag))
+            drop(a, DEST + '/done')
         print('=== %s.out' % tag)
         print(data.decode('latin-1').replace('\r', '\n'))
     except Exception as e:
         print('no output', e)
     try:
-        data = fetch_big(connect_slow(), '%s/%s-lib.log' % (DEST, tag))
+        cs = connect_slow()
+        data = fetch_big(cs, '%s/%s-lib.log' % (DEST, tag))
         open(os.path.join(OUT, tag + '-lib.log'), 'wb').write(data)
+        drop(cs, '%s/%s-lib.log' % (DEST, tag))
         print('=== %s-lib.log (%d bytes)' % (tag, len(data)))
         print(data.decode('latin-1').replace('\r', '\n')[-3000:])
     except Exception:
         pass
     if prof and done:
         try:
-            data = fetch_big(connect_slow(), '%s/%s.prof' % (DEST, tag))
+            cs = connect_slow()
+            data = fetch_big(cs, '%s/%s.prof' % (DEST, tag))
             path = os.path.join(OUT, tag + '.prof')
             open(path, 'wb').write(data)
+            drop(cs, '%s/%s.prof' % (DEST, tag))
             # the profile is only readable with the binary that ran
             exe = os.path.join(OUT, tag + '.Doom64')
             if os.environ.get('DUPLOAD', '1') == '0':
@@ -308,9 +326,11 @@ def main():
         for one in shot.split(','):      # DSHOT=N or N,M,...
             name = 'Doom64Shot-%s.ppm' % one.strip()
             try:
-                data = fetch_big(connect_slow(), DEST + '/' + name)
+                cs = connect_slow()
+                data = fetch_big(cs, DEST + '/' + name)
                 path = os.path.join(OUT, '%s-%s' % (tag, name))
                 open(path, 'wb').write(data)
+                drop(cs, DEST + '/' + name)
                 print('shot', path, len(data))
             except Exception as e:
                 print('no shot', name, e)
@@ -320,9 +340,11 @@ def main():
         for k in range(1, 5):
             name = 'Doom64Shot-menu-%d.ppm' % k
             try:
-                data = fetch_big(connect_slow(), DEST + '/' + name)
+                cs = connect_slow()
+                data = fetch_big(cs, DEST + '/' + name)
                 path = os.path.join(OUT, '%s-%s' % (tag, name))
                 open(path, 'wb').write(data)
+                drop(cs, DEST + '/' + name)
                 print('shot', path, len(data))
             except Exception as e:
                 print('no shot', name, e)
