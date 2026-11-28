@@ -449,7 +449,11 @@ Setup format as Daniel Scharrer's innoextract describes it.
 
 Doom 64 EX+ and this port are under the @{b}GNU General Public License@{ub},
 version 2 or later (COPYING); the complete source is in the archive's
-Source drawer. zlib is under the zlib licence, stb_image public domain or
+Source drawer and on GitHub:
+
+    https://github.com/bubbob42/Doom64
+
+zlib is under the zlib licence, stb_image public domain or
 MIT, the LZMA SDK public domain. The game's data is not part of this package and not covered by
 its licence.
 

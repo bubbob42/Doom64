@@ -98,9 +98,12 @@ format as Daniel Scharrer's innoextract describes it.
 LICENCE
 
 GNU General Public License version 2 or later, as Doom 64 EX+ (COPYING);
-the complete source is in the archive's Source drawer. The LZMA SDK is
-public domain. The game's data is not part of this archive and not
-covered by its licence.
+the complete source is in the archive's Source drawer and on GitHub:
+
+  https://github.com/bubbob42/Doom64
+
+The LZMA SDK is public domain. The game's data is not part of this
+archive and not covered by its licence.
 
 
 MADE WITH AI
