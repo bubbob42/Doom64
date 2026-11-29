@@ -8,8 +8,8 @@ PiStorm3D on a PiStorm's VideoCore.
 
 The engine is Doom 64 EX+ as of commit `97f363c2` (5 June 2025), the last
 state before its licence files were changed to id's non-commercial Doom
-Source Licence; everything here is GPL. The upstream `README.md` is the
-engine's own documentation.
+Source Licence; everything here is GPL. `README.upstream.md` is upstream's
+own README (the PC versions); `README.md` is the overview.
 
 Status: 1.0 released. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in

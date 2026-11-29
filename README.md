@@ -1,190 +1,177 @@
-# Doom 64 EX+
+# Doom 64 for AmigaOS
 
-Doom 64 EX+ is a continuation project of Samuel "Kaiser" Villarreal's Doom 64 EX aimed to recreate DOOM 64 as closely as possible with additional modding features.
+DOOM 64, the 1997 Doom for the Nintendo 64, as its 2020 remaster brought it
+back -- in 3D on an Amiga. This is [Doom 64 EX+](https://github.com/atsb/Doom64EX-Plus),
+the PC engine for the remaster's data, ported to AmigaOS 3.x as a
+`minigl.library` 29.1 program: the same binary runs with
+[RadeonGL](https://aminet.net/package/driver/video/RadeonGL) on an R200
+Radeon and with [PiStorm3D](https://github.com/SteffenHaeuser/MiniGL_Library_68k)
+on a PiStorm.
 
-Note for Linux users: Get it on Flathub!
+**Download:** [Aminet](https://aminet.net/package/game/shoot/Doom64) or
+[GitHub Releases](https://github.com/bubbob42/Doom64/releases) (version 1.0).
 
-https://flathub.org/apps/io.github.atsb.Doom64EX-Plus
+**The game is not included.** Doom 64 plays the files of your own copy of
+the 2020 remaster of DOOM 64 (GOG, Steam or Epic): `DOOM64.WAD`,
+`DOOMSND.DLS` and `Doom64.kpf` from its installation drawer. Without a PC,
+the included GOGExtract unpacks them on the Amiga straight from GOG's
+offline installer (`setup_doom_64_*.exe`).
 
-## Differences from Kaiser's C++ version of EX on GitHub:
+## Features
 
-* Support for the IWAD from Nightdive Studios' official remaster.  Just so it is clear for everyone (NO IT DOES NOT SUPPORT THE OLD EX ROM DUMP IWAD).
-* Support for the Lost Levels campaign
-* Support for loading PWADs
-* FMOD Studio audio (no more fluidsynth!!!)
-* Better performance (especially when compared to Nightdive Studios' official version)
-* Messages for discovering secret areas
-* Support of MAP slots up to MAP40
-* The "medkit you REALLY need!" message fix
-* Many bugfixes
-* KEX - This is pretty much removed.  The only remnants are some comments with [kex] and the rendering stuff that is used in later versions. I wanted to keep Doom 64 EX+ very close in format to other source ports for familiarity purposes and for ease of porting code from Erick's DOOM64-RE project.
-* SDL3 - I believe DOOM64 EX+ is the first Doom source port to officially move to SDL3 as standard.
+- One program for both: RadeonGL (Radeon 8500 to 9250) and PiStorm3D
+  (PiStorm with a Raspberry Pi 4 or CM4)
+- Screen mode, depth (16 or 32 bit) and display sync change from the menu
+  at once, up to 1920 x 1080; tear-free by default
+- Sound through Paula (the default) or AHI, with the remaster's own effects
+- Music played by the game itself from the remaster's `DOOMSND.DLS`, or as
+  MIDI through camd.library to an mt32-pi or a General MIDI module
+- A joystick or CD32 pad in the joystick port
+- An Installer that takes the game's files straight from GOG's installer
+  (GOGExtract, checked against the installer's checksums) and, if you
+  like, makes the mt32-pi's SoundFont from `DOOMSND.DLS` and uploads it
+- A loading screen while the game starts and a level loads
+- An AmigaGuide manual (`guide/Doom64.guide`)
 
-* NOTE for NVIDIA users, disable vsync from the control panel to fix stuttering.  No idea why it only happens on NVidia cards, though I can't say I'm surprised.
-* NOTE - for the launcher, you MUST have .NET 6 or higher installed as the launcher was programmed using .NET 6.0 and anything below won't work.
+## Requirements
 
-## Mod Support
-
-For modders wanting to make their mods work with EX+, there are a few things that deviate from ancient EX:
-
-1. DM_START and DM_END tags are used (like the remaster) instead of DS_START and DS_END.
-2. G_START and G_END graphics tags aren't implemented (like the remaster).
-
-Instead:
-
-* The **first** tag for graphics **MUST BE** called SYMBOLS.
-* The **last** tag for graphics **MUST BE** called MOUNTC.
-
-They can either be a tag or a graphic.  This is due to me not flat-out reading all PNGs in a WAD but instead, to support the official IWAD, I read the content like this to catch all the graphics that EX+ needs from the IWAD.
-
-No other changes are needed.
-
-## Where are the PWADs?
-
-Since most EX PWADS would be incompatible with EX+ for many reasons, I have been adapting them one-by-one for use on EX+
-You can find them on moddb, just look for the EX+ / EX Plus wads:
-https://www.moddb.com/games/doom-64/downloads/
-
-## Dehacked Support
-
-For modders interested in dehacked for DOOM64EX+, please refer to the 'modding' directory for reference.
-
-## [Discord server](https://discord.gg/Ktxz8nz)
-
-## Dependencies
-
-* SDL3
-* ZLib
-* LibPNG
-* FMOD Studio
-* OpenGL
+- AmigaOS 3.1 or newer; a 68040 or 68060 with FPU (the program is 68060
+  code; it also runs on a PiStorm's Emu68)
+- `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or later (0.17
+  or later recommended) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
+  PiStorm3D 30.0 on a PiStorm
+- About 33 MB of fast memory, 3.5 MB more for the built-in music (a
+  PiStorm uses about 70 MB)
+- The remaster's `DOOM64.WAD`, `DOOMSND.DLS` and `Doom64.kpf`, or GOG's
+  offline installer of it (GOGExtract's window needs ReAction, AmigaOS
+  3.5 or newer; on 3.1 it works from the Shell; about 46 MB free on the
+  disk)
 
 ## Installation
 
-Windows
+Copy the remaster's three files -- or GOG's offline installer,
+`setup_doom_64_*.exe` -- to the Amiga, then double-click **Install** in
+the Doom64 drawer. The Installer asks where Doom 64 goes, copies the
+program and the manual, unpacks the game's files from GOG's installer or
+copies them from a drawer you choose, and says at the end whether a
+`minigl.library` is installed and what is still missing.
 
-- Windows does not yet support installing the software, however you are able to manually put the software in any directory
-	of your choosing and it will work fine.
+## Playing
 
-GNU/Linux / BSD
+Double-click **Doom64**: it opens a 640 x 480 screen of its own. From a
+Shell:
 
-When compiling `doom64ex-plus`, you can use compile-time macros to control where the game engine looks for its data files (like IWADs and supporting resources).
+    Doom64                         the game, 640 x 480 on a screen of its own
+    Doom64 -window                 in a window on the Workbench screen
+    Doom64 -width 1280 -height 720 another size
+    Doom64 -warp 1 -skill 3        straight into MAP01
+    Doom64 -nosound                no sound
+    Doom64 -ahi / -paula           sound through AHI / Paula
+    Doom64 -setvars v_vsync 0      a setting for this run (here: no sync)
 
-### `-DDOOM_UNIX_INSTALL`
+Ctrl-C, Quit Game in the menu, or the window's close gadget end it
+cleanly; the settings are saved. The manual has the keys, the joystick,
+the video options and the music.
 
-- When enabled, the game will store and search for its data in `~/.local/share/doom64ex-plus`.
-  - `~` represents the user’s home directory.
-  - `~/.local/share` is a standard location for user-specific data on Linux and BSD systems.
-- For single-user installations without needing special permissions to write to system directories.
+## Speed
 
-### `-DDOOM_UNIX_SYSTEM_DATADIR="/some/system/path"`
+Frames a second in MAP01, without sync and without sound (measured on
+29 November 2026):
 
-- Sets a system-wide directory where the game should look for its data files.
-- When set, the game will search the specified directory (e.g., `/usr/share/games/doom64ex-plus`) for mandatory game files like `doom64ex-plus.wad` and `doomsnd.sf2`.
-- Suitable for system administrators or packagers who want the game installed for all users on the system.
+| Machine | Present | Tour 640x480 | Start 640x480 | Start 1280x720 | Start 1920x1080 |
+|---|---|---:|---:|---:|---:|
+| A1200 + PiStorm CM4, PiStorm3D 30.0, 32 bit | Doom 64's own (default) | 112 | 100 | 82 | 41 |
+| A1200 + PiStorm CM4, PiStorm3D 30.0, 32 bit | the library's (`v_panflip 0`, tears) | 130 | 122 | 93 | 57 |
+| A4000D, 68060/50 + Radeon 9200, RadeonGL 0.20, 16 bit | Display Sync: Off | 50 | 26 | - | - |
 
-## How to Use These Macros
+*Tour* is the average of a camera tour through the level; *Start* is the
+starting position, looking into the great hall -- almost three times the
+geometry of the tour's average. On the A4000D the 68060 does that
+geometry work itself, so its frame rate halves there; the PiStorm hardly
+notices. With sync on (the default) the PiStorm shows every frame without
+tearing in step with the display: up to 59 frames a second at 60 Hz,
+about 30 at 1920 x 1080.
 
-### 1. Command Line Compilation
+## Known limits
 
-To compile the software manually using `gcc` or `make`, specify the macros directly:
+- The built-in music costs processor time: on a 68060/50 about 7% in a
+  level, 16% in the intro (Options > Sound > Music: Off saves it).
+- The remaster's demos (Nintendo 64 format) are not played.
+- Joysticks and pads only in the joystick port, as a digital stick; no
+  network play.
+- General MIDI: the remaster's sounds are replaced by a first, not yet
+  tuned choice of GM instruments; an mt32-pi with the SoundFont comes
+  closer.
+- RadeonGL before 0.17 has no mirrored texture repeat: such walls repeat
+  their texture.
 
-- For user-specific installation:
-  ```bash
-  gcc -DDOOM_UNIX_INSTALL -o doom64ex-plus <c files> <library links>
-  ```
+## The original
 
-- To set a specific system-wide directory:
-  ```bash
-  gcc -DDOOM_UNIX_SYSTEM_DATADIR=\"/usr/share/games/doom64ex-plus\" -o doom64ex-plus <c files> <library links>
-  ```
+This port is based on **Doom 64 EX+** by Adam "Gibbon" Bilbrough and
+contributors ([github.com/atsb/Doom64EX-Plus](https://github.com/atsb/Doom64EX-Plus)),
+the continuation of Samuel "Kaiser" Villarreal's **Doom 64 EX**
+([github.com/svkaiser/Doom64EX](https://github.com/svkaiser/Doom64EX)).
+The engine here is Doom 64 EX+ as of commit
+[`97f363c2`](https://github.com/atsb/Doom64EX-Plus/commit/97f363c2f456e53769a41dce4f68db3d2ece8a7f)
+(5 June 2025), the last state before its licence files were changed to
+id's non-commercial Doom Source Licence; everything in this repository is
+under the GPL.
 
-### 2. Using a Makefile
+For the PC versions of Doom 64 EX+ (Windows, Linux, macOS, BSD) go to
+upstream. Its own README, as it was at that commit, is kept here as
+[README.upstream.md](README.upstream.md); the PC build files it describes
+(`Windows/`, `XCode/`, `Setup/`, `building_special_configs/`,
+`Makefile.linux`) are left as they were and are not maintained here.
 
-If the software uses a `Makefile`, you can add these macros as options:
+## Building
 
-- For user-specific installation:
-  ```makefile
-  CFLAGS += DOOM_UNIX_INSTALL
-  ```
+Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's
+`sdk/minigl-29.1` and `sdk/ahi`.
 
-- For specifying a system-wide directory:
-  ```makefile
-  CFLAGS += DOOM_UNIX_SYSTEM_DATADIR=/usr/share/games/doom64ex-plus
-  ```
+    gmake                    dist/Doom64/Doom64, GOGExtract and the test aids
+    gmake release-archive    release/Doom64.lha and its Aminet readme
 
-Finally, if a data file cannot be found in one of the two folders above, it will look inside the current directory.
+[README.amiga.md](README.amiga.md) is the developer documentation: every
+build and test target, the FS-UAE autotests, the measurements, and what
+the port changes in the engine.
 
-Packaging will not be done by myself, but any contributor is welcome to package the software for GNU/Linux or macOS.
+| Path | What |
+|---|---|
+| `amiga/` | the Amiga layer that replaces SDL3, FMOD and libpng: video, input, joystick, Paula/AHI sound, the music, PNG reading, the loading screen; shim headers in `amiga/include/` |
+| `amiga/gogextract/` | GOGExtract: GOG's installer unpacked, the mt32-pi's SoundFont made and uploaded |
+| `amiga/icons/` | the program and drawer icons by Martin "Mason" Merz |
+| `src/engine/` | the Doom 64 EX+ engine; the port's changes are marked `DOOM64_AMIGA` |
+| `guide/` | the AmigaGuide manual |
+| `package/` | the Installer script and the Aminet readme |
+| `test/`, `tools/` | host tests, Amiga probes, FS-UAE autotests and host tools |
+| `docs/` | concept papers (music, joystick, mt32-pi upload) |
 
-## Compiling
+## Credits
 
-Clone this repo
+- DOOM 64 by Midway; the 2020 remaster by Nightdive Studios; Doom by id
+  Software.
+- Samuel "Kaiser" Villarreal: Doom 64 EX; Adam "Gibbon" Bilbrough and
+  contributors: Doom 64 EX+.
+- Frank Wille: the Paula sound driver, from his Amiga port of Quake (its
+  interrupt with changes by Matt Hey).
+- Martin "Mason" Merz: the Doom 64 program and drawer icons, drawn for
+  this port. The Install and AmigaGuide icons are AmigaOS 3.2's own (his
+  artwork too), the text icon's GlowIcon from his AmigaOS 3.2 icon pack,
+  by his permission.
+- Jean-loup Gailly and Mark Adler: zlib 1.3.1 (inflate); Sean Barrett:
+  stb_image (inflate, as a fallback).
+- Igor Pavlov: the LZMA SDK's decoder (public domain) in GOGExtract, which
+  reads the Inno Setup format as Daniel Scharrer's innoextract describes
+  it.
 
-    $ git clone https://github.com/atsb/Doom64EX-Plus
+## Licence
 
-## Linux
+GNU General Public License version 2 or later, as Doom 64 EX+
+([COPYING](COPYING)). zlib is under the zlib licence; stb_image is public
+domain or MIT; the LZMA SDK is public domain. The game's data is not part
+of this repository and not covered by its licence.
 
-Use the `build.sh` script for a native build.
+## Made with AI
 
-## macOS
-Install it from MacSourcePorts:
-https://macsourceports.com/game/doom64
-
-Or if you feel adventurous, read below:
-Install MacPorts and get the dependencies.
-
-Then use the XCode project file, which is the only supported way to compile on macOS.  Everything is already defined.
-The IWAD needs to be placed in: /Users/*user*/Library/Application Support/doom64ex-plus directory along with the files found within the Resources directory inside the bundle (.wad and .sf2).
-
-## Raspberry Pi 3
-
-Use `build_rpi3_raspbian.sh` for a native build of Raspberry Pi 3B
-
-## FreeBSD
-
-Use the `build_freebsd.sh` script for a native build of FreeBSD
-
-## OpenBSD
-
-Use the `build_openbsd.sh` script for a native build of OpenBSD
-
-## Windows
-
-Use the Visual Studio solution and project files provided in the `Windows` directory of the repository for both 32-bit or 64-bit builds.
-
-## Usage
-
-Doom 64 EX+ needs the DOOM 64 asset data files to be present for you to be able to play the game. The data files are:
-
-* `DOOM64.wad`
-* `doom64ex-plus.wad`
-* `doomsnd.sf2`
-
-## Linux, FreeBSD/OpenBSD and Raspberry pi3
-
-You can place the asset data described above into any of the following directories,
-searched in that order:
-
-* `~/.local/share/doom64ex-plus` if compiled with the *DOOM_UNIX_INSTALL* macro
-* the folder specified by the *DOOM_UNIX_SYSTEM_DATADIR* compile macro, or `/usr/local/share/doom64ex-plus` if not specified
-
-If data files are not found in these directories, it will search in the current directory.
-
-## macOS
-
-You can place the asset data described above to:
-
-* `/Users/*user*/Library/Application Support/doom64ex-plus`
-
-Then, you can start playing:
-
- $ DOOM64EX+
-
-**NOTE for Linux and FreeBSD/OpenBSD users:** As of Nov. 5, 2022, the save data is located in the same directory as the Linux executable and not in 
-`~/.local/share/doom64ex-plus`. The files can be securely moved into their new place.  Note: This assumes you have not compiled the software with the *-DDOOM_UNIX_INSTALL*
-
-### Windows
-
-The asset data files need to be located in the same directory as `DOOM64EX+.exe`.
-Then, you can start playing by launching `DOOM64EX+.exe` (or optionally by using `DOOM64EX+ Launcher.exe` instead).
+This port was made with the help of AI. Claude, an AI model by Anthropic,
+wrote the Amiga layer, the changes, the tests and the documentation.
