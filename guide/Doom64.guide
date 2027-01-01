@@ -48,9 +48,9 @@ or 68882 does not have; it runs on a 68040 too, and on a PiStorm's Emu68.
   default Display Sync at full speed, 0.17 the walls that mirror their
   texture.
 
-  @{b}PiStorm3D@{ub} 30.0, the PiStorm's library for its VideoCore.
+  @{b}PiStorm3D@{ub} 30.0 or later, the PiStorm's library for its VideoCore.
 
-@{b}Memory@{ub}: about 33 MB of fast memory in a level, 3.5 MB more with
+@{b}Memory@{ub}: about 38 MB of fast memory in a level, 3.5 MB more with
 the built-in music (a PiStorm uses about 70 MB, PiStorm3D's own buffers
 included).
 
@@ -372,10 +372,10 @@ Its messages go to the Shell; add >RAM:Doom64.log to keep them.
 
 MAP01 at 640 x 480, a camera tour through the level:
 
-    A4000D, 68060/50, Radeon 9200, RadeonGL 0.14
-      ScrollVPort (default)   about 53 frames a second
-      vertical sync           about 49
-    A1200, PiStorm CM4 (Emu68), PiStorm3D 30.0
+    A4000D, 68060/50, Radeon 9200, RadeonGL 0.81
+      ScrollVPort (default)   about 48 frames a second
+      without sync            about 48
+    A1200, PiStorm CM4 (Emu68), PiStorm3D 31.0
       own present, 60 Hz      58 to 59 (the display's limit)
       without sync            about 110
 
@@ -473,8 +473,9 @@ The Amiga port: Marcus Gerards.
 1.0.1 (01.01.2027) the level has its light again with PiStorm3D 31.0
                   (a new installation drew it washed out and too
                   bright); new installations are faster with RadeonGL
-                  (A4000D, Radeon 9200, the first map: 38 -> 49 frames
-                  a second)
+                  (A4000D, Radeon 9200, the first map: 38 -> 48 frames
+                  a second): the texture combiners stay off, the
+                  picture is the same
 1.0 (28.11.2026)  the first full release: Options > Sound shows Sound
                   Output and Music in full (they ran off the screen);
                   no mouse pointer on the game's screen (the menus go

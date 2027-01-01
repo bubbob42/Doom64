@@ -11,7 +11,7 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. `README.upstream.md` is upstream's
 own README (the PC versions); `README.md` is the overview.
 
-Status: 1.0 released. Plays on real hardware -- an A4000D with
+Status: 1.0.1 released. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
 FS-UAE on RadeonGL's null card. The remaster's sound effects play through
 Paula or AHI; the music by default in the same mixer (Music: Built-in,
@@ -163,7 +163,8 @@ textures ~0.45 s more on the PiStorm, ~5.6 s on the A4000D (its 68060
 decodes the remaster's PNGs). The log has `[mem]` lines: memory in
 use at the start, the level, a screen change and `-quitafter` -- the
 whole system's AvailMem since the start, the library's allocations
-included (A4000D: about 33 MB in a level, 36.5 MB in the intro with the
+included (A4000D: about 33 MB in a level, 37.5 MB with RadeonGL 0.81 and
+three buffers, 36.5 MB in the intro with the
 built-in music's 3.1 MB bank; PiStorm: about 70 MB, PiStorm3D's own
 buffers included). Over many restarts of a level it stays flat with
 RadeonGL (`test/auto/MemCreep`); the PiStorm's small growth (~1 KB a
@@ -474,6 +475,14 @@ Engine fixes, all marked:
   (minigl.library's `GL_MGL_ARB_multitexture`);
 - `GL_GetBool` passed a byte where MiniGL writes a 4-byte `GLboolean`;
 - `I_Warning` no longer draws forever once GL is up;
+- the texture combiners stay off (`r_texturecombiner` 0; GL_Init sets it,
+  an older `config.cfg` or `-setvars` cannot turn it on). With
+  GL_ARB_multitexture the picture is the same either way, but they cost the
+  A4000D a quarter of its speed (RadeonGL 0.81, the MAP01 tour 640 x 480:
+  37.7 fps with them, 49.2 without, four runs each); without it (PiStorm3D
+  31.0 has combiners but names only `GL_MGL_ARB_multitexture`) the unit that
+  multiplies the vertex light in is missing and levels lose their light.
+  `Doom64Tune=b` takes upstream's path (with multitexture only);
 - the UI graphics of `doom64ex-plus.wad` (console font, menu cursor, gamepad
   buttons) are optional: that WAD holds game data and is not shipped;
 - the small font (`Draw_Text`: the Bindings page, the menus' small texts,

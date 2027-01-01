@@ -24,6 +24,8 @@ CROSS    ?= $(HOME)/amiga-arm/bin/m68k-amigaos-
 CC       := $(CROSS)gcc
 OBJDUMP  := $(CROSS)objdump
 PYTHON   ?= python3
+# macOS: copies without extended attributes; GNU cp has no -X and needs none
+CPX      := $(if $(filter Darwin,$(shell uname -s)),cp -X,cp)
 
 # the minigl.library 29.1 client SDK and AHI headers (RadeonGL's copies, not
 # part of this repository)
@@ -86,11 +88,11 @@ all: $(EXE) $(ICON_EXE) $(ICON_DRAWER) $(OUT)/GOGExtract dist/Test/FileSplit dis
 
 $(ICON_EXE): amiga/icons/$(PROJECT_NAME).info
 	@mkdir -p $(OUT)
-	cp -X $< $@
+	$(CPX) $< $@
 
 $(ICON_DRAWER): amiga/icons/$(PROJECT_NAME)Drawer.info
 	@mkdir -p dist
-	cp -X $< $@
+	$(CPX) $< $@
 
 # i_main.c's main() runs on main_amiga.c's own stack
 build/src/engine/i_main.o: CFLAGS += -Dmain=doom64_main
@@ -245,7 +247,7 @@ $(SYNTH_BENCH): test/host/synth_test.c $(SYNTH_SRC) $(wildcard amiga/smf_seq.h a
 
 synth-bench: $(SYNTH_HOST) $(SYNTH_BENCH)
 	@mkdir -p dist/Test
-	cp -X $(SYNTH_BENCH) dist/Test/SynthBench
+	$(CPX) $(SYNTH_BENCH) dist/Test/SynthBench
 
 # the music's master gain at Music Volume 100 (Q16): the loudest song
 # (MUSAMB20) peaks at -3 dBFS (MEASURED 2026-11-17 on the host renders)
@@ -279,8 +281,8 @@ gog-data:
 	@command -v innoextract >/dev/null || { echo "innoextract missing (brew install innoextract)"; exit 2; }
 	@mkdir -p $(OUT) build/gog
 	innoextract -q -e -d build/gog $(addprefix -I ,$(GOG_FILES)) "$(GOG)"
-	cp -X $(addprefix build/gog/,$(GOG_FILES)) $(OUT)/
-	@md5 -q $(OUT)/DOOM64.WAD | grep -q -e 0aaba212339c72250f8a53a0a2b6189e -e 654c57d19f5c4a52cf8c63e34caa2fd2 \
+	$(CPX) $(addprefix build/gog/,$(GOG_FILES)) $(OUT)/
+	@{ md5 -q $(OUT)/DOOM64.WAD 2>/dev/null || md5sum $(OUT)/DOOM64.WAD; } | grep -q -e 0aaba212339c72250f8a53a0a2b6189e -e 654c57d19f5c4a52cf8c63e34caa2fd2 \
 	    && echo "DOOM64.WAD: a known remaster version" || echo "DOOM64.WAD: unknown version (not 0aaba212.../654c57d1...)"
 	@# the attract-mode demos as files, for -playdemo in tests
 	$(PYTHON) -I tools/wadlump.py $(OUT)/DOOM64.WAD DEMO1LMP=$(OUT)/demo1.lmp DEMO2LMP=$(OUT)/demo2.lmp \
@@ -310,9 +312,9 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
 	@test -f $(OUT)/DOOM64.WAD || { echo "no $(OUT)/DOOM64.WAD (gmake gog-data)"; exit 2; }
 	@mkdir -p dist/Test
-	cp -X $(AUTOTEST_SCRIPTS) dist/Test/
+	$(CPX) $(AUTOTEST_SCRIPTS) dist/Test/
 	@# RadeonGL's screen grab and input injection (the Installer and menu tests)
-	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp -X ../RadeonGL/dist/Test/$$t dist/Test/; done
+	@for t in Grab InputPoke; do test -f dist/Test/$$t || $(CPX) ../RadeonGL/dist/Test/$$t dist/Test/; done
 	@# InstallRun and InstallGOG install from the staged package drawer,
 	@# DEV:Release/Doom64 (InstallGOG and GOGExtractRun also need a copy of
 	@# GOG's installer: dist/Release/ and dist/GOG/, cp -c by hand)

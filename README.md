@@ -9,7 +9,7 @@ Radeon and with [PiStorm3D](https://github.com/SteffenHaeuser/MiniGL_Library_68k
 on a PiStorm.
 
 **Download:** [Aminet](https://aminet.net/package/game/shoot/Doom64) or
-[GitHub Releases](https://github.com/bubbob42/Doom64/releases) (version 1.0).
+[GitHub Releases](https://github.com/bubbob42/Doom64/releases) (version 1.0.1).
 
 **The game is not included.** Doom 64 plays the files of your own copy of
 the 2020 remaster of DOOM 64 (GOG, Steam or Epic): `DOOM64.WAD`,
@@ -39,8 +39,8 @@ offline installer (`setup_doom_64_*.exe`).
   code; it also runs on a PiStorm's Emu68)
 - `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or later (0.17
   or later recommended) for a Radeon 8500, 9000, 9100, 9200 or 9250, or
-  PiStorm3D 30.0 on a PiStorm
-- About 33 MB of fast memory, 3.5 MB more for the built-in music (a
+  PiStorm3D 30.0 or later on a PiStorm
+- About 38 MB of fast memory, 3.5 MB more for the built-in music (a
   PiStorm uses about 70 MB)
 - The remaster's `DOOM64.WAD`, `DOOMSND.DLS` and `Doom64.kpf`, or GOG's
   offline installer of it (GOGExtract's window needs ReAction, AmigaOS
@@ -75,14 +75,14 @@ the video options and the music.
 
 ## Speed
 
-Frames a second in MAP01, without sync and without sound (measured on
-29 November 2026):
+Frames a second in MAP01, without sync and without sound (version 1.0.1,
+measured on 1 January 2027):
 
 | Machine | Present | Tour 640x480 | Start 640x480 | Start 1280x720 | Start 1920x1080 |
 |---|---|---:|---:|---:|---:|
-| A1200 + PiStorm CM4, PiStorm3D 30.0, 32 bit | Doom 64's own (default) | 112 | 100 | 82 | 41 |
-| A1200 + PiStorm CM4, PiStorm3D 30.0, 32 bit | the library's (`v_panflip 0`, tears) | 130 | 122 | 93 | 57 |
-| A4000D, 68060/50 + Radeon 9200, RadeonGL 0.20, 16 bit | Display Sync: Off | 50 | 26 | - | - |
+| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | Doom 64's own (default) | 110 | 107 | 78 | 41 |
+| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | the library's (`v_panflip 0`, tears) | 125 | 103 | 88 | 53 |
+| A4000D, 68060/50 + Radeon 9200, RadeonGL 0.81, 16 bit | Display Sync: Off | 48 | 27 | - | - |
 
 *Tour* is the average of a camera tour through the level; *Start* is the
 starting position, looking into the great hall -- almost three times the
@@ -90,7 +90,8 @@ geometry of the tour's average. On the A4000D the 68060 does that
 geometry work itself, so its frame rate halves there; the PiStorm hardly
 notices. With sync on (the default) the PiStorm shows every frame without
 tearing in step with the display: up to 59 frames a second at 60 Hz,
-about 30 at 1920 x 1080.
+about 30 at 1920 x 1080. On the A4000D the default (ScrollVPort, no
+tearing) is as fast as Off.
 
 ## Known limits
 
