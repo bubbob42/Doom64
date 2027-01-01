@@ -39,7 +39,7 @@ REQUIREMENTS
   later recommended (driver/video/RadeonGL) for a Radeon 8500, 9000,
   9100, 9200 or 9250, or PiStorm3D 30.0 or later on a
   PiStorm
-- about 38 MB of fast memory, 3.5 MB more for the built-in music (a
+- 38 to 41 MB of fast memory, 3.5 MB more for the built-in music (a
   PiStorm uses about 70 MB)
 - the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf, or GOG's
   offline installer of it (GOGExtract's window needs ReAction, AmigaOS
@@ -63,7 +63,7 @@ Doom64.guide is the manual.
 SPEED
 
 MAP01, 640 x 480, a camera tour: A4000D (68060/50, Radeon 9200, RadeonGL
-0.81) about 48 frames a second without tearing; A1200 with a PiStorm
+0.81) 54 frames a second without tearing, 60 without sync; A1200 with a PiStorm
 CM4 and PiStorm3D 31.0 58 to 59 with its own present on a 60 Hz display
 (the display's limit), about 110 without sync.
 
@@ -116,6 +116,9 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+1.1 (1.1.2027)
+  - RadeonGL: the walls and floors stay on the card (A4000D: 48 -> 60 fps)
+  - crowded levels much faster on a 68060 (MAP37: 11 -> 52 fps)
 1.0.1 (1.1.2027)
   - levels have their light again with PiStorm3D 31.0
   - new installations faster with RadeonGL (A4000D: 38 -> 48 fps)

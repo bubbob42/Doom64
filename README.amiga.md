@@ -11,7 +11,7 @@ state before its licence files were changed to id's non-commercial Doom
 Source Licence; everything here is GPL. `README.upstream.md` is upstream's
 own README (the PC versions); `README.md` is the overview.
 
-Status: 1.0.1 released. Plays on real hardware -- an A4000D with
+Status: 1.1. Plays on real hardware -- an A4000D with
 RadeonGL (Radeon 9200) and a PiStorm (Emu68) with PiStorm3D -- and in
 FS-UAE on RadeonGL's null card. The remaster's sound effects play through
 Paula or AHI; the music by default in the same mixer (Music: Built-in,
@@ -163,8 +163,8 @@ textures ~0.45 s more on the PiStorm, ~5.6 s on the A4000D (its 68060
 decodes the remaster's PNGs). The log has `[mem]` lines: memory in
 use at the start, the level, a screen change and `-quitafter` -- the
 whole system's AvailMem since the start, the library's allocations
-included (A4000D: about 33 MB in a level, 37.5 MB with RadeonGL 0.81 and
-three buffers, 36.5 MB in the intro with the
+included (A4000D: about 33 MB in a level, 38 MB with RadeonGL 0.81 and
+three buffers, 41 in MAP37, 36.5 MB in the intro with the
 built-in music's 3.1 MB bank; PiStorm: about 70 MB, PiStorm3D's own
 buffers included). Over many restarts of a level it stays flat with
 RadeonGL (`test/auto/MemCreep`); the PiStorm's small growth (~1 KB a
@@ -475,6 +475,20 @@ Engine fixes, all marked:
   (minigl.library's `GL_MGL_ARB_multitexture`);
 - `GL_GetBool` passed a byte where MiniGL writes a 4-byte `GLboolean`;
 - `I_Warning` no longer draws forever once GL is up;
+- with RadeonGL the level's walls and flats stay on the card
+  (`amiga/worldstat_amiga.c`, cvar `r_cardworld`): made at the level's load by
+  the engine's own functions, with the lights the fade-in ends at; a frame
+  sends the indices of what is visible. What looks different from then (a
+  moving floor, a flickering light, a switched texture) goes the old way.
+  A4000D, 640 x 480, no sync, off and on: MAP01's tour 48.1 and 55.3 fps, its
+  start view 26.8 and 38.1. `Doom64Tune=u` turns it off, `=y` makes every piece
+  the old way as well and compares them, `=f` changes the brightness at tic 200
+  (a new set is made in play);
+- a monster's sight check is made when its answer is read, not in every tic
+  (`p_sight.c`, Amiga_SightPay; `Doom64Tune=e`: upstream's way): MAP37's tour
+  11.9 and, with the fields of `mobj_t` that every tic reads side by side,
+  52.1 fps. The world hash is the same; `Doom64WorldHash=1000000+N` hashes
+  only every Nth tic, so that answers stay open from tic to tic;
 - the texture combiners stay off (`r_texturecombiner` 0; GL_Init sets it,
   an older `config.cfg` or `-setvars` cannot turn it on). With
   GL_ARB_multitexture the picture is the same either way, but they cost the

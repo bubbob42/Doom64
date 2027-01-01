@@ -534,6 +534,17 @@ void Amiga_WorldStatDraw(drawlist_t *dl, int tag, boolean (*proc)(vtxlist_t *, i
 	    (ws_ok == 0 ? AskContext() : ws_ok) < 0)
 		return;
 	if (tag == DLT_WALL) {
+		/* test aid, Doom64Tune=f: another brightness 200 tics into a run,
+		 * so that a new set is made while the level is played */
+		static int aid = -1;
+
+		if (aid < 0)
+			aid = Amiga_Tune('f');
+		if (aid > 0 && gametic >= 200) {
+			aid = 0;
+			CON_CvarSetValue("i_brightness", i_brightness.value + 40.0f);
+			R_RefreshBrightness();
+		}
 		ws_frame++;
 		st_frames++;
 	}
