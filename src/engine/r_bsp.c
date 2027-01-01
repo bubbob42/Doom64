@@ -541,6 +541,15 @@ static boolean R_GenerateMiddleSegPlane(seg_t* line, vtx_t* v) {
 // AddSegToDrawlist
 //
 
+#ifdef DOOM64_AMIGA
+/* the walls' three kinds, for worldstat_amiga.c */
+void Amiga_WallCallbacks(vtxlist_callback_t* cb) {
+	cb[0] = (vtxlist_callback_t)R_GenerateLowerSegPlane;
+	cb[1] = (vtxlist_callback_t)R_GenerateUpperSegPlane;
+	cb[2] = (vtxlist_callback_t)R_GenerateMiddleSegPlane;
+}
+#endif
+
 static void AddSegToDrawlist(drawlist_t* dl, seg_t* line, int texid, int sidetype) {
 	vtxlist_t* list;
 

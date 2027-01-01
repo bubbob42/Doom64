@@ -405,6 +405,11 @@ void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*)) {
 			if (oldsort || !Amiga_SortDrawList(dl))
 #endif
 			qsort(dl->list, dl->index, sizeof(vtxlist_t), SortDrawList);
+#ifdef DOOM64_AMIGA
+			if (tag == DLT_WALL || tag == DLT_FLAT) {
+				Amiga_WorldStatDraw(dl, tag, procfunc);
+			}
+#endif
 		}
 		else if (dl->index >= 2) {
 			qsort(dl->list, dl->index, sizeof(vtxlist_t), SortSprites);

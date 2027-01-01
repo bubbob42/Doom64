@@ -178,6 +178,11 @@ static int amiga_dgl_tune = -1;     /* -1: not yet read for this context */
 
 /* a new GL context (Options > Video, Amiga_VideoRestart): the array
  * pointers and the dynamic-arrays hint are set again on the first draw */
+void Amiga_DglResetPointers(void)
+{
+	dgl_prevptr = NULL;
+}
+
 void Amiga_DglNewContext(void)
 {
 	amiga_dgl_tune = -1;

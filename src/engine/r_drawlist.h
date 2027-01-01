@@ -75,6 +75,11 @@ int DL_GetDrawListSize(int tag);
 void DL_BeginDrawList(boolean t, boolean a);
 void DL_ProcessDrawList(int tag, boolean(*procfunc)(vtxlist_t*, int*));
 void DL_RenderDrawList(void);
+#ifdef DOOM64_AMIGA
+/* worldstat_amiga.c, r_bsp.c */
+void Amiga_WorldStatDraw(drawlist_t* dl, int tag, boolean(*proc)(vtxlist_t*, int*));
+void Amiga_WallCallbacks(vtxlist_callback_t* cb);
+#endif
 void DL_Init(void);
 
 #endif

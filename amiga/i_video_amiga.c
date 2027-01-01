@@ -570,6 +570,7 @@ static void VideoRestart(void)
 	}
 	GL_Init();
 	Amiga_DglNewContext();
+	Amiga_WorldStatContext();
 	I_Printf("[video] opened anew in %lu ms\n", Amiga_Ticks() - t0);
 	/* the level's textures and sprites uploaded at once, as at the level's
 	 * start: decoded in the frames instead, they cost the next 10-15 s of

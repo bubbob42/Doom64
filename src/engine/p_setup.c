@@ -1043,6 +1043,7 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 #ifdef DOOM64_AMIGA
 	/* the sight check's compact copies of the nodes and segs (p_sight.c) */
 	Amiga_SightSetup();
+	Amiga_WorldStatLevel();
 #endif
 	D64TRACE("P_LoadThings");
 	P_LoadThings(ML_THINGS);

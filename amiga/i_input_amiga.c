@@ -377,6 +377,7 @@ void I_StartTic(void)
 			 in_buttons, in_moves);
 		Amiga_ProfStop();
 		Amiga_DglReport(frames_shown);
+		Amiga_WorldStatReport();
 		Amiga_PhaseReport();
 		Amiga_ZoneReport();
 		Amiga_FlatsReport();
