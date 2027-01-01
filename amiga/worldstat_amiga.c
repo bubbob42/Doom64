@@ -450,11 +450,15 @@ static int AskContext(void)
 
 static void Check(vtxlist_t *vl, unsigned long first, boolean (*proc)(vtxlist_t *, int *))
 {
+	const vtx_t *made = drawVertex;
 	int i, n = Make(vl, proc);
 
+	/* a pointer in a register: no (bd.l,An) address with drawVertex as its
+	 * base, a form Emu68 froze on (2026-11-13) */
+	__asm__ ("" : "+a" (made));
 	st_checked++;
 	for (i = 0; i < n; i++) {
-		const vtx_t *s = &drawVertex[i], *d = &ws_cur.vert[first + i];
+		const vtx_t *s = &made[i], *d = &ws_cur.vert[first + i];
 
 		if (memcmp(s, d, 20) != 0 || d->r != s->a || d->g != s->r || d->b != s->g || d->a != s->b) {
 			if (st_bad++ < 8)
