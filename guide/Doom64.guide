@@ -477,9 +477,9 @@ The Amiga port: Marcus Gerards.
 
 1.1 (01.01.2027)  faster on a 68060: with RadeonGL the walls and floors
                   stay on the card (A4000D, Radeon 9200, the first
-                  map: 48 -> 60 frames a second without sync), and the
+                  map: 48 -> 55 frames a second without sync), and the
                   monsters look for their target only when they act
-                  (MAP37: 11 -> 52). The picture and the game are the
+                  (the first map 55 -> 60, MAP37 12 -> 52). The picture and the game are the
                   same
 1.0.1 (01.01.2027) the level has its light again with PiStorm3D 31.0
                   (a new installation drew it washed out and too
