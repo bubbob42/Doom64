@@ -958,6 +958,9 @@ int EV_FadeOutMobj(line_t* line) {
 
 		if (mo->flags & MF_TRIGDEATH) {
 			mo->flags = 0;
+#ifdef DOOM64_AMIGA
+			mo->sightdue = 0;
+#endif
 		}
 
 		if (netgame && respawnspecials) {

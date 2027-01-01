@@ -157,7 +157,7 @@ boolean P_CheckMeleeRange(mobj_t* actor) {
 	mobj_t* pl;
 	fixed_t    dist;
 
-	if (!(actor->flags & MF_SEETARGET)) {
+	if (!SEES_TARGET(actor)) {
 		return false;
 	}
 
@@ -182,7 +182,7 @@ boolean P_CheckMeleeRange(mobj_t* actor) {
 boolean P_CheckMissileRange(mobj_t* actor) {
 	fixed_t		dist;
 
-	if (!(actor->flags & MF_SEETARGET))
+	if (!SEES_TARGET(actor))
 		return false;
 
 	if (actor->flags & MF_JUSTHIT)
@@ -555,7 +555,7 @@ boolean P_LookForPlayers(mobj_t* actor, boolean allaround) {
 	fixed_t     dist;
 
 	if (!actor->target || actor->target->health <= 0 ||
-		!(actor->flags & MF_SEETARGET)) {
+		!SEES_TARGET(actor)) {
 		if (actor->type > MT_PLAYERBOT3) { // for monsters
 			int index = 0;
 
@@ -774,7 +774,7 @@ void A_Chase(mobj_t* actor) {
 
 nomissile:
 	// possibly choose another target
-	if (netgame && !actor->threshold && !(actor->flags & MF_SEETARGET)) {
+	if (netgame && !actor->threshold && !SEES_TARGET(actor)) {
 		if (P_LookForPlayers(actor, true)) {
 			return;    // got a new target
 		}
@@ -1068,7 +1068,7 @@ void A_SpidRefire(mobj_t* actor) {
 		return;
 	}
 
-	if ((!actor->target || actor->target->health <= 0) || !(actor->flags & MF_SEETARGET)) {
+	if ((!actor->target || actor->target->health <= 0) || !SEES_TARGET(actor)) {
 		P_SetMobjState(actor, actor->info->seestate);
 		actor->reactiontime = 5;
 		return;
@@ -2112,6 +2112,9 @@ void A_VileChase(mobj_t* actor)
 
 					P_SetMobjState(corpsehit, info->raisestate);
 					corpsehit->height <<= 2;
+#ifdef DOOM64_AMIGA
+					corpsehit->sightdue = 0;
+#endif
 					corpsehit->flags = info->flags;
 					corpsehit->health = info->spawnhealth;
 					corpsehit->target = NULL;

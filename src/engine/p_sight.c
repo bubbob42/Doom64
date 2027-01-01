@@ -814,6 +814,8 @@ static amiga_sseg_t* amiga_ssegs;
 static amiga_snode_t* amiga_snodes;
 static boolean amiga_sight_compact;
 
+void Amiga_SightReset(void);
+
 void Amiga_SightSetup(void) {
 	int i;
 	byte* mem;
@@ -823,6 +825,7 @@ void Amiga_SightSetup(void) {
 	const seg_t* sg;
 	amiga_sseg_t* ss;
 
+	Amiga_SightReset();
 	amiga_sight_compact = false;
 	amiga_ssegs = NULL;
 	amiga_snodes = NULL;
@@ -1112,7 +1115,12 @@ static boolean Amiga_SightWalk(void) {
 
 static unsigned long amiga_sight_checks, amiga_sight_bad;
 
+static unsigned long amiga_sight_noted, amiga_sight_paid;
+
 void Amiga_SightReport(void) {
+	if (amiga_sight_noted) {
+		I_Printf("[sight] the monsters' checks: %lu due, %lu made\n", amiga_sight_noted, amiga_sight_paid);
+	}
 	if (amiga_sight_checks) {
 		I_Printf("[sight] Doom64Tune=K: %lu checks against upstream's, %lu different\n",
 			amiga_sight_checks, amiga_sight_bad);
@@ -1127,7 +1135,33 @@ void Amiga_SightReport(void) {
 // Uses REJECT.
 //
 
+#ifdef DOOM64_AMIGA
+static boolean Amiga_SightFrom(const amiga_sight_t* si);
+
+static void Amiga_SightState(amiga_sight_t* si, const mobj_t* t1, const mobj_t* t2) {
+	si->sec1 = t1->subsector->sector - sectors;
+	si->sec2 = t2->subsector->sector - sectors;
+	si->x1 = t1->x;
+	si->y1 = t1->y;
+	si->z1 = t1->z;
+	si->height1 = t1->height;
+	si->x2 = t2->x;
+	si->y2 = t2->y;
+	si->z2 = t2->z;
+	si->height2 = t2->height;
+}
+
 boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
+	amiga_sight_t si;
+
+	Amiga_SightState(&si, t1, t2);
+	return Amiga_SightFrom(&si);
+}
+
+static boolean Amiga_SightFrom(const amiga_sight_t* si) {
+#else
+boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
+#endif
 	int     s1;
 	int     s2;
 	int     pnum;
@@ -1137,8 +1171,13 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 	// First check for trivial rejection.
 
 	// Determine subsector entries in REJECT table.
+#ifdef DOOM64_AMIGA
+	s1 = si->sec1;
+	s2 = si->sec2;
+#else
 	s1 = (t1->subsector->sector - sectors);
 	s2 = (t2->subsector->sector - sectors);
+#endif
 	pnum = s1 * numsectors + s2;
 	bytenum = pnum >> 3;
 	bitnum = 1 << (pnum & 7);
@@ -1157,16 +1196,31 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 
 	validcount++;
 
+#ifdef DOOM64_AMIGA
+	sightzstart = si->z1 + si->height1 - (si->height1 >> 2);
+	topslope = (si->z2 + si->height2) - sightzstart;
+	bottomslope = si->z2 - sightzstart;
+#else
 	sightzstart = t1->z + t1->height - (t1->height >> 2);
 	topslope = (t2->z + t2->height) - sightzstart;
 	bottomslope = (t2->z) - sightzstart;
+#endif
 
+#ifdef DOOM64_AMIGA
+	strace.x = si->x1;
+	strace.y = si->y1;
+	t2x = si->x2;
+	t2y = si->y2;
+	strace.dx = si->x2 - si->x1;
+	strace.dy = si->y2 - si->y1;
+#else
 	strace.x = t1->x;
 	strace.y = t1->y;
 	t2x = t2->x;
 	t2y = t2->y;
 	strace.dx = t2->x - t1->x;
 	strace.dy = t2->y - t1->y;
+#endif
 
 	// the head node is the last node output
 #ifdef DOOM64_AMIGA
@@ -1201,6 +1255,134 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 	return P_CrossBSPNode(numnodes - 1);
 }
 
+#ifdef DOOM64_AMIGA
+//
+// The sight checks of P_ScanSights, made when their answer is read
+// (2027-01-01). Upstream checks in every tic for every monster with a target
+// whether it sees it, and the next tic's check overwrites the answer: only a
+// monster that acts reads it, every few tics, and a corpse never. On MAP37
+// that was about half of the A4000D's time.
+//
+// So P_ScanSights only notes where the two are (mobj->sight) and that the
+// answer is due; whoever reads MF_SEETARGET (SEES_TARGET, the saved game,
+// the world hash) has it worked out first, from those places. What else the
+// check reads can change before the next scan only in one way: a floor or a
+// ceiling moves. Its heights at the scan are kept (Amiga_SightMoves, called
+// before every move) and put back for the check. A note that the next scan
+// does not replace is paid there, before the heights are forgotten. So every
+// answer is the one upstream had; the world hash, which has the flag in it, is
+// the same. Doom64Tune=e: every check in the scan, as upstream.
+//
+
+#define AMIGA_SIGHT_MOVES 64
+
+static struct {
+	sector_t* sector;
+	fixed_t floor;
+	fixed_t ceiling;
+} amiga_moves[AMIGA_SIGHT_MOVES];
+static int amiga_nmoves;
+
+static void Amiga_SwapMoves(void) {
+	int i;
+
+	for (i = 0; i < amiga_nmoves; i++) {
+		sector_t* s = amiga_moves[i].sector;
+		fixed_t f = s->floorheight;
+		fixed_t c = s->ceilingheight;
+
+		s->floorheight = amiga_moves[i].floor;
+		s->ceilingheight = amiga_moves[i].ceiling;
+		amiga_moves[i].floor = f;
+		amiga_moves[i].ceiling = c;
+	}
+}
+
+void Amiga_SightPay(mobj_t* mobj) {
+	mobj->sightdue = 0;
+	amiga_sight_paid++;
+	if (amiga_nmoves) {
+		Amiga_SwapMoves();
+	}
+	if (Amiga_SightFrom(&mobj->sight)) {
+		mobj->flags |= MF_SEETARGET;
+	}
+	else {
+		mobj->flags &= ~MF_SEETARGET;
+	}
+	if (amiga_nmoves) {
+		Amiga_SwapMoves();
+	}
+}
+
+void Amiga_SightPayAll(void) {
+	mobj_t* mobj;
+
+	for (mobj = mobjhead.next; mobj != &mobjhead; mobj = mobj->next) {
+		if (mobj->sightdue) {
+			Amiga_SightPay(mobj);
+		}
+	}
+}
+
+// sector's floor or ceiling is about to move
+void Amiga_SightMoves(sector_t* sector) {
+	int i;
+
+	for (i = 0; i < amiga_nmoves; i++) {
+		if (amiga_moves[i].sector == sector) {
+			return;
+		}
+	}
+	if (amiga_nmoves == AMIGA_SIGHT_MOVES) {
+		// no room: nothing may be due any more, then none of them matters
+		Amiga_SightPayAll();
+		amiga_nmoves = 0;
+	}
+	amiga_moves[amiga_nmoves].sector = sector;
+	amiga_moves[amiga_nmoves].floor = sector->floorheight;
+	amiga_moves[amiga_nmoves].ceiling = sector->ceilingheight;
+	amiga_nmoves++;
+}
+
+// a new level: its sectors are others
+void Amiga_SightReset(void) {
+	amiga_nmoves = 0;
+}
+
+static void Amiga_ScanSights(void) {
+	mobj_t* mobj;
+
+	// what the last scan left due and this one will not note anew; the
+	// heights as they were then
+	if (amiga_nmoves) {
+		for (mobj = mobjhead.next; mobj != &mobjhead; mobj = mobj->next) {
+			if (mobj->sightdue && (mobj->tics == 1 || !(mobj->flags & MF_COUNTKILL))) {
+				Amiga_SightPay(mobj);
+			}
+		}
+		amiga_nmoves = 0;
+	}
+
+	for (mobj = mobjhead.next; mobj != &mobjhead; mobj = mobj->next) {
+		if (!(mobj->flags & MF_COUNTKILL) || mobj->tics == 1) {
+			if (mobj->sightdue) {
+				Amiga_SightPay(mobj);
+			}
+			continue;
+		}
+		if (!mobj->target) {
+			mobj->sightdue = 0;
+			mobj->flags &= ~MF_SEETARGET;
+			continue;
+		}
+		Amiga_SightState(&mobj->sight, mobj, mobj->target);
+		mobj->sightdue = 1;
+		amiga_sight_noted++;
+	}
+}
+#endif
+
 //
 // P_ScanSights
 // Optimal mobj sight checking that check sights
@@ -1210,6 +1392,18 @@ boolean P_CheckSight(mobj_t* t1, mobj_t* t2) {
 
 void P_ScanSights(void) {
 	mobj_t* mobj;
+
+#ifdef DOOM64_AMIGA
+	static int eager = -1;
+
+	if (eager < 0) {
+		eager = Amiga_Tune('e');
+	}
+	if (!eager) {
+		Amiga_ScanSights();
+		return;
+	}
+#endif
 
 	for (mobj = mobjhead.next; mobj != &mobjhead; mobj = mobj->next) {
 		// must be killable

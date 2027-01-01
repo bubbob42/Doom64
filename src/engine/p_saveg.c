@@ -1219,6 +1219,9 @@ boolean P_WriteSaveGame(char* description, int slot) {
 
     saveg_write_header(description);
 
+#ifdef DOOM64_AMIGA
+    Amiga_SightPayAll();
+#endif
     P_ArchiveMobjs();
     P_ArchivePlayers();
     P_ArchiveWorld();

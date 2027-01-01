@@ -238,6 +238,15 @@ int			P_PlayerMove(mobj_t* thing, fixed_t x, fixed_t y);
 boolean    P_TeleportMove(mobj_t* thing, fixed_t x, fixed_t y);
 void        P_SlideMove(mobj_t* mo);
 boolean    P_CheckSight(mobj_t* t1, mobj_t* t2);
+#ifdef DOOM64_AMIGA
+// p_sight.c: the sight checks are made when their answer is read
+void    Amiga_SightPay(mobj_t* mobj);
+void    Amiga_SightPayAll(void);
+void    Amiga_SightMoves(sector_t* sector);
+#define SEES_TARGET(mo) ((mo)->sightdue ? Amiga_SightPay(mo) : (void) 0, (mo)->flags & MF_SEETARGET)
+#else
+#define SEES_TARGET(mo) ((mo)->flags & MF_SEETARGET)
+#endif
 void        P_ScanSights(void);
 boolean    P_UseLines(player_t* player, int showcontext);
 boolean    P_ChangeSector(sector_t* sector, int crunch);

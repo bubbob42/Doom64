@@ -440,9 +440,15 @@ static void Amiga_WorldHash(void) {
 	if (every < 0) {
 		every = Amiga_EnvInt("Doom64WorldHash", 0);
 	}
-	if (every <= 0) {
+	if (every == 0) {
 		return;
 	}
+	/* 1000000 + N: only every Nth tic is hashed -- what is worked out late
+	 * (Amiga_SightPay) is then not forced in the tics between */
+	if (every > 1000000 && leveltime > 1 && leveltime % (every - 1000000)) {
+		return;
+	}
+	Amiga_SightPayAll();    /* the flags are hashed */
 	if (leveltime <= 1) {
 		amiga_wh = 2166136261UL;
 	}
@@ -527,7 +533,7 @@ static void Amiga_WorldHash(void) {
 	}
 	Amiga_HashInt(rndindex);
 	Amiga_HashInt(prndindex);
-	if (leveltime % every) {
+	if (every < 1000000 && leveltime % every) {
 		return;
 	}
 	I_Printf("[world] tic %d: %08lx, %d things, random %d/%d\n",

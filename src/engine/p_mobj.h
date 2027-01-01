@@ -152,6 +152,15 @@ typedef enum {
 struct mobj_s;
 typedef void (*mobjfunc_t)(struct mobj_s* mo);
 
+#ifdef DOOM64_AMIGA
+// what P_CheckSight reads of the two things
+typedef struct {
+    int     sec1, sec2;
+    fixed_t x1, y1, z1, height1;
+    fixed_t x2, y2, z2, height2;
+} amiga_sight_t;
+#endif
+
 typedef struct mobj_s {
     // Info for drawing: position.
     fixed_t             x;
@@ -160,6 +169,24 @@ typedef struct mobj_s {
 
     // [d64] mobj tag
     int                 tid;
+
+#ifdef DOOM64_AMIGA
+    // What every tic reads of every thing, side by side: the 68060 reads
+    // memory 16 bytes at a time, and hundreds of things do not stay in its
+    // cache from one tic to the next (x, y, z stay first: degenmobj_t).
+    struct mobj_s*      next;
+    int                 flags;
+    struct player_s*    player;
+    mobjfunc_t          mobjfunc;
+    fixed_t             momx;
+    fixed_t             momy;
+    fixed_t             momz;
+    fixed_t             floorz;
+    int                 tics;    // state tic counter
+    fixed_t             frame_x;
+    fixed_t             frame_y;
+    fixed_t             frame_z;
+#endif
 
     // More list: links in sector (if needed)
     struct mobj_s*      snext;
@@ -179,7 +206,9 @@ typedef struct mobj_s {
     struct subsector_s* subsector;
 
     // The closest interval over all contacted Sectors.
+#ifndef DOOM64_AMIGA
     fixed_t             floorz;
+#endif
     fixed_t             ceilingz;
 
     // For movement checking.
@@ -187,9 +216,11 @@ typedef struct mobj_s {
     fixed_t             height;
 
     // Momentums, used to update position.
+#ifndef DOOM64_AMIGA
     fixed_t             momx;
     fixed_t             momy;
     fixed_t             momz;
+#endif
 
     // If == validcount, already checked.
     int                 validcount;
@@ -197,9 +228,13 @@ typedef struct mobj_s {
     mobjtype_t          type;
     mobjinfo_t*         info;    // &mobjinfo[mobj->type]
 
+#ifndef DOOM64_AMIGA
     int			        tics;	// state tic counter
+#endif
     state_t*            state;
+#ifndef DOOM64_AMIGA
     int			        flags;
+#endif
     int			        health;
 
     // [d64] alpha value for rendering
@@ -226,7 +261,9 @@ typedef struct mobj_s {
 
     // Additional info record for player avatars only.
     // Only valid if type == MT_PLAYER
+#ifndef DOOM64_AMIGA
     struct player_s*    player;
+#endif
 
     // For nightmare respawn.
     mapthing_t          spawnpoint;
@@ -236,21 +273,34 @@ typedef struct mobj_s {
 
     // [d64] Mobj linked list: used to seperate from thinkers
     struct mobj_s*      prev;
+#ifndef DOOM64_AMIGA
     struct mobj_s*      next;
+#endif
 
     // [d64] callback routine called at end of P_Tick
+#ifndef DOOM64_AMIGA
     mobjfunc_t          mobjfunc;
+#endif
 
     // [d64] misc data for various actions
     void*               extradata;
 
     // [kex] stuff that happens in between tics
+#ifndef DOOM64_AMIGA
     fixed_t             frame_x;
     fixed_t             frame_y;
     fixed_t             frame_z;
+#endif
 
     // [kex] mobj reference id
     unsigned int        refcount;
+
+#ifdef DOOM64_AMIGA
+    // the sight check P_ScanSights owes this thing (p_sight.c): where it
+    // and its target were then
+    int                 sightdue;
+    amiga_sight_t       sight;
+#endif
 
 } mobj_t;
 

@@ -48,6 +48,10 @@ result_e T_MovePlane(sector_t* sector, fixed_t speed, fixed_t dest,
 	boolean flag;
 	fixed_t lastpos;
 
+#ifdef DOOM64_AMIGA
+	Amiga_SightMoves(sector);
+#endif
+
 	switch (floorOrCeiling) {
 	case 0:
 		// FLOOR
@@ -499,6 +503,10 @@ void T_MoveSplitPlane(splitmove_t* split) {
 	fixed_t lastflrpos = 0;
 	boolean cdone = false;
 	boolean fdone = false;
+
+#ifdef DOOM64_AMIGA
+	Amiga_SightMoves(sector);
+#endif
 
 	if (split->ceildir == -1) {
 		lastceilpos = sector->ceilingheight;
