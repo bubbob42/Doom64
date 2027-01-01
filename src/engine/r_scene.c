@@ -368,6 +368,14 @@ static boolean ProcessFlats(vtxlist_t* vl, int* drawcount) {
 }
 #endif
 
+#ifdef DOOM64_AMIGA
+/* for worldstat_amiga.c */
+void Amiga_WorldProcs(boolean(**walls)(vtxlist_t*, int*), boolean(**flats)(vtxlist_t*, int*)) {
+	*walls = ProcessWalls;
+	*flats = ProcessFlats;
+}
+#endif
+
 //
 // ProcessSprites
 //

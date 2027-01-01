@@ -79,6 +79,7 @@ void DL_RenderDrawList(void);
 /* worldstat_amiga.c, r_bsp.c */
 void Amiga_WorldStatDraw(drawlist_t* dl, int tag, boolean(*proc)(vtxlist_t*, int*));
 void Amiga_WallCallbacks(vtxlist_callback_t* cb);
+void Amiga_WorldProcs(boolean(**walls)(vtxlist_t*, int*), boolean(**flats)(vtxlist_t*, int*));
 #endif
 void DL_Init(void);
 

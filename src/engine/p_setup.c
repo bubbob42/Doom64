@@ -963,6 +963,7 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 
 	CON_DPrintf("--------P_SetupLevel--------\n");
 #ifdef DOOM64_AMIGA
+	Amiga_WorldStatFree();
 	/* the loading screen (loadscreen_amiga.c; shown only if it takes long) */
 	{
 		char title[48];
@@ -1043,7 +1044,6 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 #ifdef DOOM64_AMIGA
 	/* the sight check's compact copies of the nodes and segs (p_sight.c) */
 	Amiga_SightSetup();
-	Amiga_WorldStatLevel();
 #endif
 	D64TRACE("P_LoadThings");
 	P_LoadThings(ML_THINGS);
@@ -1097,6 +1097,7 @@ void P_SetupLevel(int map, int playermask, skill_t skill) {
 			Amiga_ProfStop();
 		}
 		I_Printf("[amiga] the level's textures uploaded in %lu ms\n", Amiga_Ticks() - t0);
+		Amiga_WorldStatLevel();
 		Amiga_MemLog("level loaded");
 	}
 #else

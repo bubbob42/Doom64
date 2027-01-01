@@ -116,6 +116,8 @@ static char open_flip[8];
 /* PiStorm3D without a synced flip (VideoCore.card below 2.0): Doom 64
  * presents itself on a screen of its own (amiga/panflip_amiga.c) */
 CVAR(v_panflip, 1);
+/* walls and flats kept on the card (worldstat_amiga.c; RadeonGL only) */
+CVAR_EXTERNAL(r_cardworld);
 /* the screen's depth asked of the library: 16 or 32 (Options > Video >
  * Screen Depth, from the next start; a size without a 32-bit mode gets 16) */
 CVAR(v_depth, 16);
@@ -664,5 +666,6 @@ void V_RegisterCvars(void)
 	CON_CvarRegister(&v_buffers);
 	CON_CvarRegister(&v_flip);
 	CON_CvarRegister(&v_panflip);
+	CON_CvarRegister(&r_cardworld);
 	CON_CvarRegister(&v_depth);
 }

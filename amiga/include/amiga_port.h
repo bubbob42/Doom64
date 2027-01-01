@@ -162,7 +162,8 @@ void Amiga_DglSetIndexCount(int n);
 const unsigned short *Amiga_DglIndices(void);
 /* dgl.c: the array pointers are set again by the next dglSetVertex */
 void Amiga_DglResetPointers(void);
-/* worldstat_amiga.c: walls and flats kept on the card (Doom64Tune=u, y) */
+/* worldstat_amiga.c: walls and flats kept on the card (r_cardworld) */
+void Amiga_WorldStatFree(void);
 void Amiga_WorldStatLevel(void);
 void Amiga_WorldStatContext(void);
 void Amiga_WorldStatReport(void);
