@@ -472,7 +472,9 @@ The Amiga port: Marcus Gerards.
 
 1.0.1 (01.01.2027) the level has its light again with PiStorm3D 31.0
                   (a new installation drew it washed out and too
-                  bright)
+                  bright); new installations are faster with RadeonGL
+                  (A4000D, Radeon 9200, the first map: 38 -> 49 frames
+                  a second)
 1.0 (28.11.2026)  the first full release: Options > Sound shows Sound
                   Output and Music in full (they ran off the screen);
                   no mouse pointer on the game's screen (the menus go

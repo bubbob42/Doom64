@@ -677,17 +677,27 @@ void GL_Init(void) {
      * GL_ARB_multitexture those units are virtual here (gl_texture.c) and
      * the level would be drawn without its light: PiStorm3D 31.0 has the
      * combiners but names only GL_MGL_ARB_multitexture (seen 2027-01-01).
-     * So combiners count only together with multitexture. */
-    if(!has_GL_ARB_multitexture) {
+     * With multitexture (RadeonGL) the picture is the same either way, but
+     * the combiners cost a quarter of the speed: MEASURED 2027-01-01, A4000D,
+     * RadeonGL 0.81, the MAP01 tour 37.7 fps with them, 49.2 without, the
+     * start view 19.6 and 27.1. So they stay off, also where an older
+     * config.cfg has r_texturecombiner 1; Doom64Tune=b takes upstream's path
+     * (with multitexture only). */
+    if(!has_GL_ARB_multitexture || !Amiga_Tune('b')) {
         gl_has_combiner = false;
     }
-#endif
 
+    if(!gl_has_combiner) {
+        I_Printf("[gl] texture combiners: not used (r_texturecombiner 0)\n");
+        CON_CvarSetValue(r_texturecombiner.name, 0.0f);
+    }
+#else
     if(!gl_has_combiner) {
         CON_Warnf("Texture combiners not supported...\n");
         CON_Warnf("Setting r_texturecombiner to 0\n");
         CON_CvarSetValue(r_texturecombiner.name, 0.0f);
     }
+#endif
 
     dglEnableClientState(GL_VERTEX_ARRAY);
     dglEnableClientState(GL_TEXTURE_COORD_ARRAY);

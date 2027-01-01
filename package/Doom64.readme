@@ -115,7 +115,8 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 HISTORY
 
 1.0.1 the level has its light again with PiStorm3D 31.0 (a new
-     installation drew it washed out and too bright)
+     installation drew it washed out and too bright); new installations
+     are faster with RadeonGL (A4000D, the first map: 38 -> 49 fps)
 1.0  the first full release: Options > Sound shows its values in full;
      no mouse pointer on the game's screen; the manual brought up to date
 0.11 switches on walls no longer flicker on RadeonGL

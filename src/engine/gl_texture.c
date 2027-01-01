@@ -102,8 +102,8 @@ CVAR_CMD(r_texturecombiner, 1) {
 	int i;
 
 #ifdef DOOM64_AMIGA
-	/* not to be switched on (console, -setvars) where GL_Init found no
-	 * usable combiners; the call below comes back here with 0 */
+	/* not to be switched on (console, -setvars) where GL_Init leaves the
+	 * combiners off; the call below comes back here with 0 */
 	if (usingGL && !gl_has_combiner && r_texturecombiner.value > 0) {
 		CON_CvarSetValue(r_texturecombiner.name, 0.0f);
 		return;
