@@ -671,6 +671,18 @@ void GL_Init(void) {
 
     gl_has_combiner = (has_GL_ARB_texture_env_combine | has_GL_EXT_texture_env_combine);
 
+#ifdef DOOM64_AMIGA
+    /* The combiner path multiplies the vertex light in on texture unit 1
+     * (R_RenderWorld) and adds the flash colour on unit 2. Without
+     * GL_ARB_multitexture those units are virtual here (gl_texture.c) and
+     * the level would be drawn without its light: PiStorm3D 31.0 has the
+     * combiners but names only GL_MGL_ARB_multitexture (seen 2027-01-01).
+     * So combiners count only together with multitexture. */
+    if(!has_GL_ARB_multitexture) {
+        gl_has_combiner = false;
+    }
+#endif
+
     if(!gl_has_combiner) {
         CON_Warnf("Texture combiners not supported...\n");
         CON_Warnf("Setting r_texturecombiner to 0\n");
