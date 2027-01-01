@@ -2,13 +2,14 @@ Short:        DOOM 64 (remaster) for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       Doom 64 EX+ contributors, M. Gerards (Amiga port)
 Type:         game/shoot
-Version:      1.0
+Version:      1.0.1
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
+Replaces:     game/shoot/Doom64.lha
 Requires:     driver/video/RadeonGL.lha or PiStorm3D, 040/060 FPU, game files
 Kurz:         DOOM 64 (Remaster) fuer minigl.library
 
-Doom 64 for AmigaOS  --  1.0  --  28.11.2026
+Doom 64 for AmigaOS  --  1.0.1  --  01.01.2027
 
 
 WHAT IT IS
@@ -36,8 +37,9 @@ REQUIREMENTS
   code; it also runs on a PiStorm's Emu68)
 - minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later, 0.17 or
   later recommended (driver/video/RadeonGL) for a Radeon 8500, 9000,
-  9100, 9200 or 9250, or PiStorm3D 30.0 on a PiStorm
-- about 33 MB of fast memory, 3.5 MB more for the built-in music (a
+  9100, 9200 or 9250, or PiStorm3D 30.0 or later on a
+  PiStorm
+- about 38 MB of fast memory, 3.5 MB more for the built-in music (a
   PiStorm uses about 70 MB)
 - the remaster's DOOM64.WAD, DOOMSND.DLS and Doom64.kpf, or GOG's
   offline installer of it (GOGExtract's window needs ReAction, AmigaOS
@@ -61,9 +63,9 @@ Doom64.guide is the manual.
 SPEED
 
 MAP01, 640 x 480, a camera tour: A4000D (68060/50, Radeon 9200, RadeonGL
-0.14) about 53 frames a second without tearing; A1200 with a PiStorm
-CM4 and PiStorm3D 58 to 59 with its own present on a 60 Hz display (the
-display's limit), about 110 without sync.
+0.81) about 48 frames a second without tearing; A1200 with a PiStorm
+CM4 and PiStorm3D 31.0 58 to 59 with its own present on a 60 Hz display
+(the display's limit), about 110 without sync.
 
 
 KNOWN LIMITS
@@ -114,6 +116,9 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+1.0.1 (1.1.2027)
+  - levels have their light again with PiStorm3D 31.0
+  - new installations faster with RadeonGL (A4000D: 38 -> 48 fps)
 1.0  the first full release: Options > Sound shows its values in full;
      no mouse pointer on the game's screen; the manual brought up to date
 0.11 switches on walls no longer flicker on RadeonGL
