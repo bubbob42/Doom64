@@ -148,9 +148,10 @@ display's 32-bit modes), Screen Depth (16 or 32 bit) and Display Sync (Off,
 ScrollVPort, VSync, Steady, ChangeScreenBuffer, each with its cost: the two
 three-buffer ways as GLQuake for R200 offers them, handed to RadeonGL as
 the variable RadeonGLFlip, `pan` or `csb`, set local to Doom 64; cvar
-`v_flip`). Measured on the A4000D with RadeonGL 0.14 (the MAP01 tour, 640 x
-480): Off 53.5 fps, ScrollVPort 53.2 (no tearing: the best choice from 0.14
-on), VSync 49.4, ChangeScreenBuffer 27.6. Every change counts at once.
+`v_flip`). Measured with 1.1 on the A4000D with RadeonGL 0.81 (the MAP01
+tour, 640 x 480, 60 Hz, two runs each, 2 January 2027): Off 59.7 fps,
+ScrollVPort 53.7 (no tearing: the best choice from 0.14 on), VSync 50.6,
+Steady 34.5, ChangeScreenBuffer 20.1. Every change counts at once.
 A new mode, depth, three buffers or the window toggle open the screen anew
 after the frame: the GL context is deleted and a new one made
 (minigl.library stays open), the engine's textures are uploaded again as
@@ -180,8 +181,8 @@ Display sync (no tearing by default):
     v_panflip 1    PiStorm3D: Doom 64 presents by itself (see below)
 
 Set them for one run with `-setvars v_vsync 0 v_buffers 2`. ScrollVPort is
-the default since 0.3 (as fast as no sync with RadeonGL 0.14, see Options >
-Video above); with RadeonGL 0.13 the panning is slower, VSync then the
+the default since 0.3 (the fastest without tearing, see Options > Video
+above); with RadeonGL 0.13 the panning is slower, VSync then the
 faster tear-free choice. On RadeonGL
 0.12 the copy waits for the beam (0.11 leaves a torn wedge at the top);
 measured on the A4000D (`-tour`): off 47.2 fps, sync 44.7, three buffers

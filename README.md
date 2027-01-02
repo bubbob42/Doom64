@@ -76,22 +76,25 @@ the video options and the music.
 ## Speed
 
 Frames a second in MAP01, without sync and without sound (version 1.1,
-measured on 1 January 2027):
+measured on 2 January 2027):
 
 | Machine | Present | Tour 640x480 | Start 640x480 | Start 1280x720 | Start 1920x1080 |
 |---|---|---:|---:|---:|---:|
-| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | Doom 64's own (default) | 111 | 102 | 79 | 40 |
-| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | the library's (`v_panflip 0`, tears) | 121 | 100 | 89 | 52 |
-| A4000D, 68060/50 + Radeon 9200, RadeonGL 0.81, 16 bit | Display Sync: Off | 60 | 41 | - | - |
+| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | Doom 64's own (default) | 109 | 107 | 79 | 42 |
+| A1200 + PiStorm CM4, PiStorm3D 31.0, 32 bit | the library's (`v_panflip 0`, tears) | 126 | 100 | 88 | 52 |
+| A4000D, 68060/50 + Radeon 9200, RadeonGL 0.81, 16 bit | Display Sync: Off | 60 | 40 | - | - |
 
 *Tour* is the average of a camera tour through the level; *Start* is the
 starting position, looking into the great hall -- almost three times the
 geometry of the tour's average. On RadeonGL the walls and floors stay on
-the card, and the 68060 only says which of them are visible. With sync on (the default) the PiStorm shows every frame without
-tearing in step with the display: up to 59 frames a second at 60 Hz,
-about 30 at 1920 x 1080. On the A4000D the default (ScrollVPort, no
-tearing) gives 54 in the tour, and 51 on MAP37, the level with the most
-walls and 734 things in it.
+the card, and the 68060 only says which of them are visible.
+
+With sync on (the default) the PiStorm shows every frame without tearing
+in step with the display: up to 59 frames a second at 60 Hz, about 30 at
+1920 x 1080. On the A4000D the default (ScrollVPort, no tearing) gives 54
+in the tour, and 50 on MAP37, the level with the most walls and 734
+things in it. The other Display Sync modes in the tour there: VSync 51,
+Steady 35, ChangeScreenBuffer 20.
 
 ## Known limits
 

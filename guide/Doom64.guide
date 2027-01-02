@@ -243,20 +243,21 @@ Options > Video has the Amiga's settings, laid out as in GLQuake:
 
     Off          at once: the fastest, but a turn may show a tear line
     ScrollVPort  three pictures in turn, the screen panned in the blank:
-                 no tearing and as fast as Off with RadeonGL 0.14 (the
-                 default)
+                 no tearing and the fastest way without it (the
+                 default; RadeonGL 0.14 or later)
     VSync        once the beam has left the picture: no tearing, about
-                 one frame in twelve slower
+                 one frame in seven slower than Off
     Steady       each frame waits until it is on the screen: whole
                  refreshes, steady but slower
-    ChangeScrBuf three pictures switched by Intuition: half the speed
+    ChangeScrBuf three pictures switched by Intuition: a third of
+                 the speed
 
-  On the A4000D with RadeonGL 0.14 (MAP01): Off 53.5 frames a second,
-  ScrollVPort 53.2, VSync 49.4, ChangeScrBuf 27.6. With RadeonGL 0.13
-  the panning is slower; choose VSync there. On a PiStorm, Doom 64 shows
-  its frames by itself, by panning a screen of its own at the blank: 58
-  to 59 frames a second on a 60 Hz display, without tearing, whatever is
-  chosen.
+  On the A4000D with RadeonGL 0.81 (MAP01, 60 Hz): Off 60 frames a
+  second, ScrollVPort 54, VSync 51, Steady 35, ChangeScrBuf 20. With
+  RadeonGL 0.13 the panning is slower; choose VSync there. On a PiStorm,
+  Doom 64 shows its frames by itself, by panning a screen of its own at
+  the blank: 58 to 59 frames a second on a 60 Hz display, without
+  tearing, whatever is chosen.
 
 Every change counts at once: the screen opens again after the frame, and
 in a level its textures load again (half a second on a PiStorm, about
@@ -375,7 +376,7 @@ MAP01 at 640 x 480, a camera tour through the level:
     A4000D, 68060/50, Radeon 9200, RadeonGL 0.81
       ScrollVPort (default)   54 frames a second (60 Hz display)
       without sync            60
-      MAP37, ScrollVPort      51 (the most walls, 734 things)
+      MAP37, ScrollVPort      50 (the most walls, 734 things)
     A1200, PiStorm CM4 (Emu68), PiStorm3D 31.0
       own present, 60 Hz      58 to 59 (the display's limit)
       without sync            about 110
@@ -479,8 +480,9 @@ The Amiga port: Marcus Gerards.
                   stay on the card (A4000D, Radeon 9200, the first
                   map: 48 -> 55 frames a second without sync), and the
                   monsters look for their target only when they act
-                  (the first map 55 -> 60, MAP37 12 -> 52). The picture and the game are the
-                  same
+                  (the first map 55 -> 60, MAP37 12 -> 52). The
+                  picture and the game are the same; this guide has
+                  new speed figures for every Display Sync mode
 1.0.1 (01.01.2027) the level has its light again with PiStorm3D 31.0
                   (a new installation drew it washed out and too
                   bright); new installations are faster with RadeonGL
