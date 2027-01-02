@@ -65,7 +65,8 @@ SPEED
 MAP01, 640 x 480, a camera tour: A4000D (68060/50, Radeon 9200, RadeonGL
 0.81) 54 frames a second without tearing, 60 without sync; A1200 with a
 PiStorm CM4 and PiStorm3D 31.0 58 to 59 with its own present on a 60 Hz
-display (the display's limit), about 110 without sync.
+display (the display's limit), about 110 without sync. The fullest level,
+MAP37, on the A4000D: 50 without tearing (1.0.1: 11, without sync).
 
 
 KNOWN LIMITS
@@ -119,6 +120,7 @@ HISTORY
 1.1 (1.1.2027)
   - RadeonGL: the walls and floors stay on the card (A4000D: 48 -> 55 fps)
   - monsters look for you only when they act (MAP01 60, MAP37 11 -> 52)
+  - the manual has new speed figures, for every Display Sync mode
 1.0.1 (1.1.2027)
   - levels have their light again with PiStorm3D 31.0
   - new installations faster with RadeonGL (A4000D: 38 -> 48 fps)
